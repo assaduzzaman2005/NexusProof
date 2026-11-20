@@ -25,7 +25,7 @@ You can experience the fully functional **NexusProof** platform live directly in
    ```
 
 2. **Copy the Public URL:**  
-   Once the server starts, copy the **first PUBLIC API URL** (e.g. `https://xxxx.trycloudflare.com`).
+   Once the server starts, copy the **first PUBLIC API URL** (e.g., `https://xxxx.trycloudflare.com`).
 
 3. **Connect to the Live Frontend:**  
    Visit **[NexusProof Live Demo](https://nexus-proof.vercel.app/)**, go to the **API** section in the header, paste the copied URL, and click **Save & Connect**.
