@@ -6,7 +6,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-3178C6?logo=typescript)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/License-Proprietary-red)]()
 
-> **NexusProof** is an institutional forensic verification engine designed to detect tender manipulation, circular financial transaction cycles, hidden beneficial ownership, and conflict of interest across **6 public and restricted registries**.
+> **NexusProof** is an institutional forensic verification engine designed to detect tender  manipulation, circular financial transaction cycles, hidden beneficial ownership, and conflict of interest across **6 public and restricted registries**.
 
 ---
 
