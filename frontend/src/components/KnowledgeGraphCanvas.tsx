@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Background,
   BaseEdge,
@@ -142,17 +143,15 @@ function VibrantEntityNode({ data, selected }: NodeProps) {
   );
 
   return (
-    <motion.div
-      whileHover={{ y: -2, scale: 1.01 }}
-      transition={springSnappy}
-      className={`w-[228px] cursor-grab active:cursor-grabbing rounded-2xl border-2 bg-white shadow-sm transition-all duration-200 ${
+    <div
+      className={`w-[228px] cursor-grab active:cursor-grabbing rounded-2xl border-2 bg-white shadow-sm transition-shadow duration-150 select-none ${
         highlightState === "dimmed"
-          ? "opacity-25 scale-[0.97]"
+          ? "opacity-25"
           : highlightState === "focused"
-          ? "border-[#0B0F12] ring-4 ring-[#D99B26]/70 shadow-lg scale-[1.03]"
+          ? "border-[#0B0F12] ring-4 ring-[#D99B26]/70 shadow-lg"
           : selected
-          ? "border-[#0B0F12] ring-4 ring-[#F3D89B]/60"
-          : `${palette.border} hover:shadow-md`
+          ? "border-[#0B0F12] ring-4 ring-[#F3D89B]/60 shadow-md"
+          : `${palette.border} hover:shadow-md hover:border-slate-800`
       }`}
     >
       <Handle
@@ -210,7 +209,7 @@ function VibrantEntityNode({ data, selected }: NodeProps) {
         position={Position.Right}
         className="!h-3 !w-3 !border-2 !border-white !bg-[#D99B26]"
       />
-    </motion.div>
+    </div>
   );
 }
 
@@ -1130,18 +1129,16 @@ export function KnowledgeGraphCanvas({
     },
   ];
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24 }}
+  const canvasContent = (
+    <div
+      id="nexusproof-er-diagram-container"
       className={
         isFullscreen
-          ? "fixed inset-0 z-50 flex flex-col bg-[#FAF9F6] p-4 sm:p-6 space-y-4 overflow-y-auto"
+          ? "fixed inset-0 z-[9999] w-screen h-screen flex flex-col bg-[#FAF9F6] p-4 sm:p-6 gap-3 overflow-hidden select-none"
           : "rounded-3xl border border-[#E4E0D8] bg-white p-5 sm:p-7 shadow-[0_2px_8px_rgba(28,26,23,0.03)] space-y-5 min-w-0"
       }
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 shrink-0">
         <div className="space-y-1">
           <h3 className="text-lg font-bold text-[#1C1A17]">
             {lang === "bn"
@@ -1254,7 +1251,7 @@ export function KnowledgeGraphCanvas({
       </div>
 
       {/* Click-to-Focus & Zoom Interactive Legend Pills */}
-      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold shrink-0">
         {legendItems.map((item) => {
           const isActive = activeLegendFilter === item.key;
           const isDisabled = item.count === 0;
@@ -1313,7 +1310,7 @@ export function KnowledgeGraphCanvas({
         <div
           className={
             isFullscreen
-              ? "flex-1 min-h-[460px] w-full overflow-hidden rounded-2xl border border-[#D9D4CA] bg-white shadow-sm"
+              ? "flex-1 min-h-0 w-full h-full overflow-hidden rounded-2xl border border-[#D9D4CA] bg-white shadow-sm relative"
               : "h-[460px] sm:h-[520px] w-full overflow-hidden rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6]"
           }
         >
@@ -1607,6 +1604,12 @@ export function KnowledgeGraphCanvas({
           </div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
+
+  if (isFullscreen && typeof document !== "undefined") {
+    return createPortal(canvasContent, document.body);
+  }
+
+  return canvasContent;
 }
