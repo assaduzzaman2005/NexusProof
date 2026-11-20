@@ -10,7 +10,7 @@
 
 ---
 
-## 🌟 Key Capabilities
+##  🌟 Key Capabilities
 
 * **Deterministic Cross-Registry Audit Engine:** Deterministic rule-based checks spanning 6 simulated and live registries:
   1. `BPPA_EGP` — Public Procurement & e-Tenders
