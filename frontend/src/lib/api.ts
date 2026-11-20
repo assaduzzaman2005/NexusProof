@@ -8,11 +8,29 @@ import type {
   ReviewQueueItem,
 } from "./types";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://127.0.0.1:8000";
+export function getApiBase(): string {
+  if (typeof window !== "undefined") {
+    const local = window.localStorage.getItem("nexusproof_api_url")?.trim();
+    if (local) return local.replace(/\/+$/, "");
+  }
+  return (
+    process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://127.0.0.1:8000"
+  );
+}
+
+export function setCustomApiUrl(url: string) {
+  if (typeof window !== "undefined") {
+    if (!url.trim()) {
+      window.localStorage.removeItem("nexusproof_api_url");
+    } else {
+      window.localStorage.setItem("nexusproof_api_url", url.trim().replace(/\/+$/, ""));
+    }
+  }
+}
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const base = getApiBase();
+  const res = await fetch(`${base}${path}`, {
     ...init,
     cache: "no-store",
   });
@@ -205,7 +223,7 @@ export function getExportUrl(
   if (options?.maskPii !== undefined) {
     qs.set("mask_pii", String(options.maskPii));
   }
-  return `${API_BASE}/api/reports/${encodeURIComponent(caseId)}/export?${qs.toString()}`;
+  return `${getApiBase()}/api/reports/${encodeURIComponent(caseId)}/export?${qs.toString()}`;
 }
 
 export function formatBdtExact(amount?: number | null): string {
