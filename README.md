@@ -8,7 +8,7 @@
 
 > **NexusProof** is an institutional  forensic verification engine designed to detect tender  manipulation, circular financial transaction cycles, hidden beneficial ownership, and conflict of interest across **6 public and restricted registries**.
 
----
+----
 
 ##  🌟 Key Capabilities
 
