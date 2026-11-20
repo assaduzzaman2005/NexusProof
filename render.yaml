@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: nexusproof-backend
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.0
+      - key: NEXUSPROOF_ALLOWED_ORIGINS
+        value: "https://*.vercel.app,http://localhost:3000"
