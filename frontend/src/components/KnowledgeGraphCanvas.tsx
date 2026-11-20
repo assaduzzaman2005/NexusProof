@@ -1,0 +1,1612 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Background,
+  BaseEdge,
+  ControlButton,
+  Controls,
+  EdgeLabelRenderer,
+  Handle,
+  MarkerType,
+  Panel,
+  Position,
+  ReactFlow,
+  getBezierPath,
+  useEdgesState,
+  useNodesState,
+  useReactFlow,
+  type Edge,
+  type EdgeProps,
+  type Node,
+  type NodeProps,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowDown,
+  Building2,
+  Database,
+  FileCheck2,
+  FileText,
+  GitBranch,
+  GripHorizontal,
+  Landmark,
+  ListTree,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  MousePointerClick,
+  RotateCcw,
+  User,
+  UserCheck,
+  X,
+} from "lucide-react";
+
+import { formatBdt } from "@/lib/api";
+import type { Language } from "@/lib/i18n";
+import {
+  cleanEntityDisplayName,
+  formatSourceCitation,
+  getEdgeDatabaseStyle,
+  getPlainEdgeLabel,
+  getPlainNodeRole,
+  maskIdentifier,
+} from "@/lib/plainLanguage";
+import type { GraphEdge, GraphNode, GraphResponse } from "@/lib/types";
+import { AnimatedIcon, springSnappy } from "./MotionPrimitives";
+import { StatusBadge } from "./StatusBadge";
+
+interface KnowledgeGraphCanvasProps {
+  graph: GraphResponse | null;
+  selectedCaseId: string;
+  lang?: Language;
+  maskPii?: boolean;
+}
+
+type LegendFilterKey =
+  | "Official"
+  | "Company"
+  | "Person"
+  | "Contract"
+  | "PaymentFlow"
+  | "Unverified"
+  | "SoftClue";
+
+type HighlightState = "normal" | "focused" | "dimmed";
+
+const NODE_PALETTE: Record<
+  string,
+  {
+    accent: string;
+    border: string;
+    headerBg: string;
+    iconColor: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  GovernmentAgency: {
+    accent: "#0B0F12",
+    border: "border-[#D9D4CA]",
+    headerBg: "bg-[#EEECE6]",
+    iconColor: "text-[#0B0F12]",
+    icon: Landmark,
+  },
+  Official: {
+    accent: "#0F766E",
+    border: "border-[#99F6E4]",
+    headerBg: "bg-[#F0FDFA]",
+    iconColor: "text-[#0F766E]",
+    icon: UserCheck,
+  },
+  Contract: {
+    accent: "#1E293B",
+    border: "border-[#CBD5E1]",
+    headerBg: "bg-[#F5F4F0]",
+    iconColor: "text-[#1E293B]",
+    icon: FileText,
+  },
+  Company: {
+    accent: "#6D28D9",
+    border: "border-[#DDD6FE]",
+    headerBg: "bg-[#F5F3FF]",
+    iconColor: "text-[#6D28D9]",
+    icon: Building2,
+  },
+  Person: {
+    accent: "#059669",
+    border: "border-[#A7F3D0]",
+    headerBg: "bg-[#ECFDF5]",
+    iconColor: "text-[#059669]",
+    icon: User,
+  },
+  Address: {
+    accent: "#C68B1C",
+    border: "border-[#F3D89B]",
+    headerBg: "bg-[#FDF8EE]",
+    iconColor: "text-[#C68B1C]",
+    icon: MapPin,
+  },
+};
+
+function VibrantEntityNode({ data, selected }: NodeProps) {
+  const gnode = data.raw as GraphNode;
+  const lang = (data.lang as Language) || "en";
+  const maskPii = Boolean(data.maskPii);
+  const highlightState = (data.highlightState as HighlightState) || "normal";
+  const palette = NODE_PALETTE[gnode.node_type] ?? NODE_PALETTE.Person;
+  const Icon = palette.icon;
+  const roleLabel = getPlainNodeRole(gnode.node_type, lang);
+  const displayName = cleanEntityDisplayName(
+    lang === "bn" ? gnode.label_bn || gnode.label_en : gnode.label_en || gnode.label_bn
+  );
+
+  return (
+    <motion.div
+      whileHover={{ y: -2, scale: 1.01 }}
+      transition={springSnappy}
+      className={`w-[228px] cursor-grab active:cursor-grabbing rounded-2xl border-2 bg-white shadow-sm transition-all duration-200 ${
+        highlightState === "dimmed"
+          ? "opacity-25 scale-[0.97]"
+          : highlightState === "focused"
+          ? "border-[#0B0F12] ring-4 ring-[#D99B26]/70 shadow-lg scale-[1.03]"
+          : selected
+          ? "border-[#0B0F12] ring-4 ring-[#F3D89B]/60"
+          : `${palette.border} hover:shadow-md`
+      }`}
+    >
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="!h-3 !w-3 !border-2 !border-white !bg-[#059669]"
+      />
+
+      <div
+        className={`flex items-center justify-between gap-2 rounded-t-[13px] px-3 py-1.5 ${palette.headerBg}`}
+      >
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Icon className={`h-3.5 w-3.5 shrink-0 ${palette.iconColor}`} />
+          <span
+            style={{ color: palette.accent }}
+            className="text-[11px] font-bold tracking-wide wrap-anywhere"
+          >
+            {roleLabel}
+          </span>
+        </div>
+        <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[#8C857B]/70" />
+      </div>
+
+      <div className="p-3 space-y-1">
+        <p className="text-[13px] font-bold text-[#0F172A] leading-snug wrap-anywhere">
+          {displayName}
+        </p>
+
+        {gnode.nid_10_digit &&
+          gnode.nid_10_digit !== "UNVERIFIED_OCR_MISSING" && (
+            <p className="text-[11px] font-medium text-[#475569] tabular-nums wrap-anywhere font-mono">
+              NID: {maskIdentifier(gnode.nid_10_digit, maskPii)}
+            </p>
+          )}
+        {gnode.company_reg_no && (
+          <p className="text-[11px] font-medium text-[#475569] wrap-anywhere font-mono">
+            Reg: {gnode.company_reg_no}
+          </p>
+        )}
+
+        {gnode.award_amount_bdt > 0 && (
+          <div className="rounded-lg border border-[#F3D89B] bg-[#FDF8EE] px-2 py-0.5 text-[11px] font-bold text-[#9A670D] tabular-nums wrap-anywhere">
+            {formatBdt(gnode.award_amount_bdt, lang)}
+          </div>
+        )}
+        {gnode.vital_status === "DECEASED_VERIFIED" && (
+          <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-bold text-[#991B1B] wrap-anywhere">
+            BDRIS Deceased: {gnode.death_date_bdris}
+          </div>
+        )}
+      </div>
+
+      <Handle
+        type="source"
+        position={Position.Right}
+        className="!h-3 !w-3 !border-2 !border-white !bg-[#D99B26]"
+      />
+    </motion.div>
+  );
+}
+
+function ProvenanceFlowEdge({
+  id,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  sourcePosition,
+  targetPosition,
+  data,
+  markerEnd,
+  selected,
+}: EdgeProps) {
+  const { getZoom } = useReactFlow();
+  const gedge = data?.raw as GraphEdge | undefined;
+  const lang = (data?.lang as Language) || "en";
+  const highlightState = (data?.highlightState as HighlightState) || "normal";
+  const siblingIndex = Number(data?.siblingIndex ?? 0);
+  const siblingCount = Number(data?.siblingCount ?? 1);
+  const minGraphY = Number(data?.minGraphY ?? Math.min(sourceY, targetY));
+  const maxGraphY = Number(data?.maxGraphY ?? Math.max(sourceY, targetY));
+  const labelOffset =
+    (data?.labelOffset as { dx: number; dy: number } | undefined) || { dx: 0, dy: 0 };
+  const onDragLabel = data?.onDragLabel as
+    | ((edgeId: string, dx: number, dy: number) => void)
+    | undefined;
+  const onSelectEdge = data?.onSelectEdge as ((edge: GraphEdge) => void) | undefined;
+
+  const isPayment = gedge?.edge_type === "PAID_TO";
+  const isUnverified = gedge?.verification_status === "Unverified link";
+  const isSoftClue = Boolean(
+    gedge?.is_soft_clue ||
+      gedge?.edge_type === "SHARES_ADDRESS_WITH" ||
+      gedge?.edge_type === "ASSOCIATED_IN_DOCUMENT"
+  );
+
+  const dbStyle = getEdgeDatabaseStyle(gedge, lang);
+  const label = getPlainEdgeLabel(
+    gedge?.edge_type || "",
+    gedge?.verification_status,
+    lang
+  );
+
+  const isCrossBand = Math.abs(targetY - sourceY) >= 130;
+  const isReturnEdge = !isCrossBand && targetX <= sourceX + 20;
+  const isLongJump = !isCrossBand && !isReturnEdge && Math.abs(targetX - sourceX) > 480;
+  const siblingOffset =
+    siblingCount > 1 ? (siblingIndex - (siblingCount - 1) / 2) * 48 : 0;
+
+  let edgePath = "";
+  let baseLabelX = (sourceX + targetX) / 2;
+  let baseLabelY = (sourceY + targetY) / 2;
+
+  if (isReturnEdge) {
+    const arcY = Math.max(maxGraphY + 110, Math.max(sourceY, targetY) + 110) + siblingOffset;
+    edgePath = `M ${sourceX} ${sourceY} C ${sourceX + 20} ${arcY}, ${targetX - 20} ${arcY}, ${targetX} ${targetY}`;
+    baseLabelX = (sourceX + targetX) / 2;
+    baseLabelY = arcY * 0.74 + ((sourceY + targetY) / 2) * 0.26 - 8;
+  } else if (isLongJump) {
+    const liftY = Math.min(minGraphY - 88, Math.min(sourceY, targetY) - 88) + siblingOffset;
+    edgePath = `M ${sourceX} ${sourceY} C ${sourceX + 50} ${liftY}, ${targetX - 50} ${liftY}, ${targetX} ${targetY}`;
+    baseLabelX = (sourceX + targetX) / 2;
+    baseLabelY = liftY * 0.72 + ((sourceY + targetY) / 2) * 0.28;
+  } else if (isCrossBand) {
+    const midY = (sourceY + targetY) / 2 + siblingOffset * 0.45;
+    const midX = (sourceX + targetX) / 2;
+    const pullX = sourceX <= targetX ? 55 : 75;
+    edgePath = `M ${sourceX} ${sourceY} C ${sourceX + pullX} ${midY}, ${targetX - pullX} ${midY}, ${targetX} ${targetY}`;
+    baseLabelX = midX;
+    baseLabelY = midY;
+  } else if (siblingCount > 1) {
+    const midX = (sourceX + targetX) / 2;
+    const ctrlY = (sourceY + targetY) / 2 + siblingOffset * 1.3;
+    edgePath = `M ${sourceX} ${sourceY} Q ${midX} ${ctrlY} ${targetX} ${targetY}`;
+    baseLabelX = midX;
+    baseLabelY = ((sourceY + targetY) / 2 + ctrlY) / 2;
+  } else {
+    const [bPath, bx, by] = getBezierPath({
+      sourceX,
+      sourceY,
+      sourcePosition,
+      targetX,
+      targetY,
+      targetPosition,
+    });
+    edgePath = bPath;
+    baseLabelX = bx;
+    // Elevate label above the horizontal axis by default so it never collides with node cards or side handles
+    const isLevelEdge = Math.abs(sourceY - targetY) < 40;
+    baseLabelY = isLevelEdge ? by - 22 : by;
+  }
+
+  // Automatic Collision Avoidance with Source and Target Node Cards:
+  // Card dimensions: width = 228px, height = ~88px.
+  const pillHalfW = 68;
+  const pillHalfH = 20;
+
+  let safeX = baseLabelX + labelOffset.dx;
+  let safeY = baseLabelY + labelOffset.dy;
+
+  // If investigator has not manually dragged this specific pill, apply smart collision avoidance
+  if (Math.abs(labelOffset.dx) < 2 && Math.abs(labelOffset.dy) < 2) {
+    // Target card boundary
+    const tgtLeft = targetPosition === Position.Left ? targetX : targetX - 228;
+    const tgtRight = targetPosition === Position.Left ? targetX + 228 : targetX;
+    const tgtTop = targetY - 48;
+    const tgtBottom = targetY + 48;
+
+    const collidesTarget =
+      safeX + pillHalfW > tgtLeft &&
+      safeX - pillHalfW < tgtRight &&
+      safeY + pillHalfH > tgtTop &&
+      safeY - pillHalfH < tgtBottom;
+
+    if (collidesTarget) {
+      if (Math.abs(sourceY - targetY) < 40) {
+        safeY = targetY - 56;
+      } else if (targetPosition === Position.Left) {
+        safeX = tgtLeft - pillHalfW - 12;
+      } else {
+        safeX = tgtRight + pillHalfW + 12;
+      }
+    }
+
+    // Source card boundary
+    const srcLeft = sourcePosition === Position.Right ? sourceX - 228 : sourceX;
+    const srcRight = sourcePosition === Position.Right ? sourceX : sourceX + 228;
+    const srcTop = sourceY - 48;
+    const srcBottom = sourceY + 48;
+
+    const collidesSource =
+      safeX + pillHalfW > srcLeft &&
+      safeX - pillHalfW < srcRight &&
+      safeY + pillHalfH > srcTop &&
+      safeY - pillHalfH < srcBottom;
+
+    if (collidesSource) {
+      if (Math.abs(sourceY - targetY) < 40) {
+        safeY = srcTop - pillHalfH - 8;
+      } else if (sourcePosition === Position.Right) {
+        safeX = srcRight + pillHalfW + 12;
+      } else {
+        safeX = srcLeft - pillHalfW - 12;
+      }
+    }
+  }
+
+  const finalLabelX = safeX;
+  const finalLabelY = safeY;
+
+  if (Math.abs(labelOffset.dx) > 1 || Math.abs(labelOffset.dy) > 1) {
+    const ctrlX = 2 * finalLabelX - 0.5 * (sourceX + targetX);
+    const ctrlY = 2 * finalLabelY - 0.5 * (sourceY + targetY);
+    edgePath = `M ${sourceX} ${sourceY} Q ${ctrlX} ${ctrlY} ${targetX} ${targetY}`;
+  }
+
+  const strokeColor = selected
+    ? "#0B0F12"
+    : highlightState === "focused"
+    ? isPayment
+      ? "#B91C1C"
+      : "#0B0F12"
+    : isUnverified
+    ? "#C68B1C"
+    : isSoftClue
+    ? "#8C857B"
+    : isPayment
+    ? "#B91C1C"
+    : dbStyle.accentHex;
+
+  const strokeDash = isUnverified ? "6 4" : isSoftClue ? "3 4" : undefined;
+
+  return (
+    <>
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        markerEnd={markerEnd}
+        style={{
+          stroke: strokeColor,
+          strokeWidth:
+            selected || highlightState === "focused"
+              ? 3.4
+              : isPayment
+              ? 2.4
+              : 1.9,
+          strokeDasharray: strokeDash,
+          opacity: highlightState === "dimmed" ? 0.16 : 1,
+          transition: "opacity 180ms ease, stroke-width 180ms ease",
+        }}
+        className={isPayment && !isUnverified && highlightState !== "dimmed" ? "nexus-edge-pulse" : ""}
+      />
+      <EdgeLabelRenderer>
+        <div
+          style={{
+            position: "absolute",
+            transform: `translate(-50%, -50%) translate(${finalLabelX}px,${finalLabelY}px)`,
+            pointerEvents: "all",
+            zIndex: selected || highlightState === "focused" ? 30 : 12,
+            opacity: highlightState === "dimmed" ? 0.2 : 1,
+          }}
+          onPointerDown={(evt) => {
+            evt.stopPropagation();
+            const startX = evt.clientX;
+            const startY = evt.clientY;
+            const baseDx = labelOffset.dx;
+            const baseDy = labelOffset.dy;
+            const zoom = Math.max(0.18, getZoom());
+            let moved = false;
+
+            const onMove = (moveEvt: PointerEvent) => {
+              const sdx = moveEvt.clientX - startX;
+              const sdy = moveEvt.clientY - startY;
+              if (Math.hypot(sdx, sdy) > 4) {
+                moved = true;
+              }
+              if (moved && onDragLabel) {
+                onDragLabel(id, baseDx + sdx / zoom, baseDy + sdy / zoom);
+              }
+            };
+
+            const onUp = () => {
+              window.removeEventListener("pointermove", onMove);
+              window.removeEventListener("pointerup", onUp);
+              if (!moved && gedge && onSelectEdge) {
+                onSelectEdge(gedge);
+              }
+            };
+
+            window.addEventListener("pointermove", onMove);
+            window.addEventListener("pointerup", onUp);
+          }}
+          title={
+            lang === "bn"
+              ? "টেনে সরান বা ক্লিক করে তথ্যসূত্র দেখুন"
+              : "Drag pill to reposition • Click to inspect registry source"
+          }
+          className={`nopan select-none cursor-grab active:cursor-grabbing rounded-xl border bg-white/95 px-2 py-0.5 shadow-sm transition-shadow max-w-[134px] text-center backdrop-blur-xs ${
+            highlightState === "focused"
+              ? "border-[#0B0F12] ring-2 ring-[#D99B26]"
+              : selected
+              ? "border-[#0B0F12] ring-2 ring-[#F3D89B]"
+              : isUnverified
+              ? "border-[#E8C478] bg-[#FDF8EE]/95"
+              : isSoftClue
+              ? "border-[#D9D4CA] bg-[#EEECE6]/95"
+              : isPayment
+              ? "border-[#FECACA]"
+              : "border-[#E4E0D8] hover:border-[#D99B26]"
+          }`}
+        >
+          <div
+            className={`text-[10px] sm:text-[10.5px] font-bold leading-tight wrap-anywhere ${
+              isUnverified
+                ? "text-[#9A670D]"
+                : isSoftClue
+                ? "text-[#5C564E]"
+                : isPayment
+                ? "text-[#B91C1C]"
+                : "text-[#1C1A17]"
+            }`}
+          >
+            {label}
+          </div>
+          {gedge?.amount_bdt ? (
+            <div className="mt-0.5 text-[11px] font-bold text-[#1C1A17] tabular-nums">
+              {formatBdt(gedge.amount_bdt, lang)}
+            </div>
+          ) : null}
+        </div>
+      </EdgeLabelRenderer>
+    </>
+  );
+}
+
+const nodeTypes = { vibrantEntity: VibrantEntityNode };
+const edgeTypes = { provenanceEdge: ProvenanceFlowEdge };
+
+function FitViewHelper({
+  triggerKey,
+  disabled,
+}: {
+  triggerKey: string;
+  disabled: boolean;
+}) {
+  const { fitView } = useReactFlow();
+  useEffect(() => {
+    if (disabled) return;
+    const id = window.setTimeout(() => {
+      fitView({ padding: 0.12, duration: 280, maxZoom: 1.15 });
+    }, 70);
+    return () => window.clearTimeout(id);
+  }, [fitView, triggerKey, disabled]);
+  return null;
+}
+
+function FocusZoomController({
+  activeFilter,
+  focusNodeIds,
+}: {
+  activeFilter: LegendFilterKey | null;
+  focusNodeIds: string[];
+}) {
+  const { fitView } = useReactFlow();
+  const prevFilterRef = useRef<LegendFilterKey | null>(null);
+
+  useEffect(() => {
+    if (activeFilter && focusNodeIds.length > 0) {
+      const id = window.setTimeout(() => {
+        fitView({
+          nodes: focusNodeIds.map((nid) => ({ id: nid })),
+          padding: 0.22,
+          duration: 480,
+          maxZoom: 1.35,
+        });
+      }, 45);
+      prevFilterRef.current = activeFilter;
+      return () => window.clearTimeout(id);
+    }
+
+    if (prevFilterRef.current !== null && activeFilter === null) {
+      const id = window.setTimeout(() => {
+        fitView({ padding: 0.12, duration: 360, maxZoom: 1.15 });
+      }, 45);
+      prevFilterRef.current = null;
+      return () => window.clearTimeout(id);
+    }
+
+    prevFilterRef.current = activeFilter;
+    return undefined;
+  }, [activeFilter, focusNodeIds, fitView]);
+
+  return null;
+}
+
+function layoutReadableMap(
+  nodes: GraphNode[],
+  edges: GraphEdge[]
+): { positions: Record<string, { x: number; y: number }>; minY: number; maxY: number } {
+  const mainRankMap: Record<string, number> = {
+    GovernmentAgency: 0,
+    Official: 1,
+    Contract: 2,
+    Company: 3,
+  };
+
+  const flowEdges = edges.filter(
+    (e) => e.edge_type === "PAID_TO" || e.edge_type === "SUBCONTRACTED_TO"
+  );
+  const companyIds = nodes.filter((n) => n.node_type === "Company").map((n) => n.node_id);
+  const companySet = new Set(companyIds);
+  const companyFlowEdges = flowEdges.filter(
+    (e) => companySet.has(e.source_node) && companySet.has(e.target_node)
+  );
+  const companyColOverride: Record<string, number> = {};
+
+  // Only spread companies horizontally across columns when connected in a real payment/subcontract chain.
+  // Unchained companies stay stacked vertically in compact columns instead of stringing horizontally.
+  if (companyFlowEdges.length >= 1) {
+    const chainedSet = new Set<string>();
+    for (const fe of companyFlowEdges) {
+      chainedSet.add(fe.source_node);
+      chainedSet.add(fe.target_node);
+    }
+    const orderedChained: string[] = [];
+    const startComp =
+      Array.from(chainedSet).find((cid) =>
+        edges.some((e) => e.edge_type === "TENDER_AWARDED_TO" && e.target_node === cid)
+      ) || Array.from(chainedSet)[0];
+
+    const queue = startComp ? [startComp] : [];
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      if (orderedChained.includes(curr)) continue;
+      orderedChained.push(curr);
+      for (const fe of companyFlowEdges) {
+        if (fe.source_node === curr && !orderedChained.includes(fe.target_node)) {
+          queue.push(fe.target_node);
+        }
+      }
+    }
+    for (const cid of chainedSet) {
+      if (!orderedChained.includes(cid)) orderedChained.push(cid);
+    }
+    orderedChained.forEach((cid, i) => {
+      companyColOverride[cid] = 3 + Math.min(i, 2);
+    });
+  }
+
+  const unchainedCompanies = companyIds.filter((cid) => companyColOverride[cid] === undefined);
+  unchainedCompanies.forEach((cid, idx) => {
+    companyColOverride[cid] = 3 + Math.min(1, Math.floor(idx / 3));
+  });
+
+  const mainColumns: Record<number, GraphNode[]> = {};
+  const secondaryNodes: GraphNode[] = [];
+
+  for (const n of nodes) {
+    if (n.node_type === "Person" || n.node_type === "Address") {
+      secondaryNodes.push(n);
+    } else {
+      let col = companyColOverride[n.node_id] ?? mainRankMap[n.node_type] ?? 2;
+      if (col <= 2 && mainColumns[col] && mainColumns[col].length >= 3) {
+        col = col;
+      }
+      if (!mainColumns[col]) mainColumns[col] = [];
+      mainColumns[col].push(n);
+    }
+  }
+
+  const positions: Record<string, { x: number; y: number }> = {};
+  const colKeys = Object.keys(mainColumns)
+    .map(Number)
+    .sort((a, b) => a - b);
+
+  const nodeVisualCol: Record<string, number> = {};
+  const maxMainRows = Math.max(1, ...colKeys.map((k) => mainColumns[k].length));
+  const colGap = 350;
+  const rowGap = 160;
+  let minY = 100;
+  let maxY = 180;
+
+  colKeys.forEach((colKey, visualCol) => {
+    const group = mainColumns[colKey];
+    const colHeightOffset = ((maxMainRows - group.length) * rowGap) / 2;
+    group.forEach((n, rowIdx) => {
+      const cycleArchOffset =
+        companyFlowEdges.length >= 2 &&
+        companyColOverride[n.node_id] !== undefined &&
+        group.length === 1
+          ? visualCol % 2 === 0
+            ? 0
+            : -36
+          : 0;
+      const y = Math.max(60, colHeightOffset + rowIdx * rowGap + 70 + cycleArchOffset);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y + 120);
+      nodeVisualCol[n.node_id] = visualCol;
+      positions[n.node_id] = {
+        x: visualCol * colGap + 30,
+        y,
+      };
+    });
+  });
+
+  // Clean Lower Band for Person / Address nodes placed horizontally side-by-side so lines never cross stacked cards
+  const lowerStartY = (colKeys.length > 0 ? maxY : 80) + 115;
+  const lowerColBuckets: Record<number, GraphNode[]> = {};
+
+  for (const n of secondaryNodes) {
+    const neighborIds = edges
+      .filter((e) => e.source_node === n.node_id || e.target_node === n.node_id)
+      .map((e) => (e.source_node === n.node_id ? e.target_node : e.source_node));
+
+    const matchedVisualCol = neighborIds
+      .map((nid) => nodeVisualCol[nid])
+      .find((vc) => vc !== undefined);
+
+    const bucketCol =
+      matchedVisualCol !== undefined
+        ? matchedVisualCol
+        : n.node_type === "Address"
+        ? Math.max(1, Math.min(2, colKeys.length - 1))
+        : 0;
+
+    if (!lowerColBuckets[bucketCol]) lowerColBuckets[bucketCol] = [];
+    lowerColBuckets[bucketCol].push(n);
+  }
+
+  Object.keys(lowerColBuckets)
+    .map(Number)
+    .sort((a, b) => a - b)
+    .forEach((visualCol) => {
+      const group = lowerColBuckets[visualCol];
+      const perRow = Math.min(group.length, 3);
+      group.forEach((n, rowIdx) => {
+        const subRow = Math.floor(rowIdx / 3);
+        const subCol = rowIdx % 3;
+        const y = lowerStartY + subRow * rowGap;
+        const xSpreadOffset = (subCol - (perRow - 1) / 2) * 255;
+        const x = Math.max(
+          30,
+          visualCol * colGap + 30 + xSpreadOffset + (n.node_type === "Address" ? 60 : 0)
+        );
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y + 120);
+        positions[n.node_id] = { x, y };
+      });
+    });
+
+  return { positions, minY, maxY };
+}
+
+export function KnowledgeGraphCanvas({
+  graph,
+  selectedCaseId,
+  lang = "en",
+  maskPii = true,
+}: KnowledgeGraphCanvasProps) {
+  const [viewMode, setViewMode] = useState<"graph" | "linear">("graph");
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hasDraggedNodes, setHasDraggedNodes] = useState(false);
+  const [edgeLabelOffsets, setEdgeLabelOffsets] = useState<
+    Record<string, { dx: number; dy: number }>
+  >({});
+  const [activeLegendFilter, setActiveLegendFilter] = useState<LegendFilterKey | null>(
+    null
+  );
+  const [fitNonce, setFitNonce] = useState(0);
+  const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
+  const [selectedEdge, setSelectedEdge] = useState<GraphEdge | null>(null);
+
+  const userPositionsRef = useRef<Record<string, { x: number; y: number }>>({});
+
+  // Prioritize connected nodes so relationship hubs are always included within cap=14
+  const limitedNodes = useMemo(() => {
+    const rawNodes = graph?.nodes || [];
+    const rawEdges = graph?.edges || [];
+    const deg = new Map<string, number>();
+    for (const e of rawEdges) {
+      deg.set(e.source_node, (deg.get(e.source_node) || 0) + 1);
+      deg.set(e.target_node, (deg.get(e.target_node) || 0) + 1);
+    }
+    const prioritized = [...rawNodes].sort((a, b) => {
+      const da = deg.get(a.node_id) || 0;
+      const db = deg.get(b.node_id) || 0;
+      if ((da > 0 ? 0 : 1) !== (db > 0 ? 0 : 1)) {
+        return da > 0 ? -1 : 1;
+      }
+      return db - da;
+    });
+    return prioritized.slice(0, 14);
+  }, [graph]);
+
+  const allowedNodeSet = useMemo(
+    () => new Set(limitedNodes.map((n) => n.node_id)),
+    [limitedNodes]
+  );
+
+  // Ensure zero disconnected islands on the canvas (even for older cached History runs)
+  const limitedEdges = useMemo(() => {
+    const baseEdges = (graph?.edges || []).filter(
+      (e) => allowedNodeSet.has(e.source_node) && allowedNodeSet.has(e.target_node)
+    );
+    if (limitedNodes.length <= 1) return baseEdges;
+
+    const deg = new Map<string, number>();
+    for (const n of limitedNodes) deg.set(n.node_id, 0);
+    for (const e of baseEdges) {
+      deg.set(e.source_node, (deg.get(e.source_node) || 0) + 1);
+      deg.set(e.target_node, (deg.get(e.target_node) || 0) + 1);
+    }
+    const isolated = limitedNodes.filter((n) => (deg.get(n.node_id) || 0) === 0);
+    if (isolated.length === 0) return baseEdges;
+
+    const focalHub =
+      [...limitedNodes].sort((a, b) => {
+        const score = (n: GraphNode) =>
+          n.node_type === "Contract" ? 0 : n.node_type === "GovernmentAgency" ? 1 : 2;
+        const sa = score(a);
+        const sb = score(b);
+        if (sa !== sb) return sa - sb;
+        return (deg.get(b.node_id) || 0) - (deg.get(a.node_id) || 0);
+      })[0];
+
+    const synthetic: GraphEdge[] = isolated
+      .filter((n) => n.node_id !== focalHub.node_id)
+      .map((iso, idx) => {
+        const isUpstream =
+          iso.node_type === "GovernmentAgency" || iso.node_type === "Official";
+        const excerpt =
+          "Co-extracted in this document alongside the focal record; independent registry verification required.";
+        return {
+          edge_id: `SYN-CTX-${selectedCaseId}-${idx + 1}`,
+          edge_type: "ASSOCIATED_IN_DOCUMENT",
+          source_node: isUpstream ? iso.node_id : focalHub.node_id,
+          target_node: isUpstream ? focalHub.node_id : iso.node_id,
+          effective_date: "",
+          effective_date_range: "",
+          source_authority: "Document Contextual Link",
+          document_reference: `${selectedCaseId}#page=1`,
+          source_excerpt: excerpt,
+          extraction_method_raw: "document_cooccurrence_link",
+          human_reviewer_verified: false,
+          data_classification: "synthetic",
+          verification_status: "Unverified link" as const,
+          db_code: "BPPA_EGP",
+          database_badge: "Document Context",
+          database_badge_bn: "নথির প্রাসঙ্গিক সংযোগ",
+          is_soft_clue: true,
+          metadata: {
+            source_document: `${selectedCaseId}#page=1`,
+            page_or_record_id: `${selectedCaseId}#page=1`,
+            effective_date_range: "",
+            text_excerpt: excerpt,
+            extraction_method: "model_extracted" as const,
+            verification_status: "unverified" as const,
+            formal_status: "Unverified link" as const,
+            data_classification: "synthetic" as const,
+          },
+        };
+      });
+
+    return [...baseEdges, ...synthetic];
+  }, [graph, limitedNodes, allowedNodeSet, selectedCaseId]);
+
+  const topologyKey = useMemo(
+    () =>
+      `${selectedCaseId}|${limitedNodes.map((n) => n.node_id).join(",")}|${limitedEdges
+        .map((e) => e.edge_id)
+        .join(",")}`,
+    [selectedCaseId, limitedNodes, limitedEdges]
+  );
+
+  const prevTopologyRef = useRef<string>("");
+
+  const legendMatches = useMemo(() => {
+    const empty = () => ({ nodeIds: new Set<string>(), edgeIds: new Set<string>() });
+    const map: Record<LegendFilterKey, { nodeIds: Set<string>; edgeIds: Set<string> }> = {
+      Official: empty(),
+      Company: empty(),
+      Person: empty(),
+      Contract: empty(),
+      PaymentFlow: empty(),
+      Unverified: empty(),
+      SoftClue: empty(),
+    };
+
+    for (const n of limitedNodes) {
+      if (n.node_type === "Official") map.Official.nodeIds.add(n.node_id);
+      if (n.node_type === "Company") map.Company.nodeIds.add(n.node_id);
+      if (n.node_type === "Person") map.Person.nodeIds.add(n.node_id);
+      if (n.node_type === "Contract" || n.node_type === "GovernmentAgency") {
+        map.Contract.nodeIds.add(n.node_id);
+      }
+      if (n.verification_status === "Unverified link") {
+        map.Unverified.nodeIds.add(n.node_id);
+      }
+    }
+
+    for (const e of limitedEdges) {
+      const isSoft = Boolean(
+        e.is_soft_clue ||
+          e.edge_type === "SHARES_ADDRESS_WITH" ||
+          e.edge_type === "ASSOCIATED_IN_DOCUMENT"
+      );
+      if (e.edge_type === "PAID_TO") {
+        map.PaymentFlow.edgeIds.add(e.edge_id);
+        map.PaymentFlow.nodeIds.add(e.source_node);
+        map.PaymentFlow.nodeIds.add(e.target_node);
+      }
+      if (e.verification_status === "Unverified link") {
+        map.Unverified.edgeIds.add(e.edge_id);
+        map.Unverified.nodeIds.add(e.source_node);
+        map.Unverified.nodeIds.add(e.target_node);
+      }
+      if (isSoft) {
+        map.SoftClue.edgeIds.add(e.edge_id);
+        map.SoftClue.nodeIds.add(e.source_node);
+        map.SoftClue.nodeIds.add(e.target_node);
+      }
+    }
+    return map;
+  }, [limitedNodes, limitedEdges]);
+
+  const activeFocusNodeIdsArray = useMemo(() => {
+    if (!activeLegendFilter) return [];
+    return Array.from(legendMatches[activeLegendFilter].nodeIds);
+  }, [activeLegendFilter, legendMatches]);
+
+  const handleEdgeLabelDrag = useCallback((edgeId: string, dx: number, dy: number) => {
+    setHasDraggedNodes(true);
+    setEdgeLabelOffsets((prev) => ({
+      ...prev,
+      [edgeId]: { dx, dy },
+    }));
+  }, []);
+
+  const handleSelectEdgeDirect = useCallback((ed: GraphEdge) => {
+    setSelectedNode(null);
+    setSelectedEdge(ed);
+  }, []);
+
+  const computedGraph = useMemo(() => {
+    const { positions, minY, maxY } = layoutReadableMap(limitedNodes, limitedEdges);
+    const activeMatch = activeLegendFilter ? legendMatches[activeLegendFilter] : null;
+
+    const fNodes: Node[] = limitedNodes.map((n) => {
+      const highlightState: HighlightState = activeMatch
+        ? activeMatch.nodeIds.has(n.node_id)
+          ? "focused"
+          : "dimmed"
+        : "normal";
+      return {
+        id: n.node_id,
+        type: "vibrantEntity",
+        position: positions[n.node_id] || { x: 30, y: 85 },
+        data: { raw: n, lang, maskPii, highlightState },
+      };
+    });
+
+    const pairCounts = new Map<string, number>();
+    const pairSeen = new Map<string, number>();
+    for (const e of limitedEdges) {
+      const k = [e.source_node, e.target_node].sort().join("::");
+      pairCounts.set(k, (pairCounts.get(k) || 0) + 1);
+    }
+
+    const fEdges: Edge[] = limitedEdges.map((e) => {
+      const k = [e.source_node, e.target_node].sort().join("::");
+      const idx = pairSeen.get(k) || 0;
+      pairSeen.set(k, idx + 1);
+      const count = pairCounts.get(k) || 1;
+      const isUnverified = e.verification_status === "Unverified link";
+      const isSoft = Boolean(
+        e.is_soft_clue ||
+          e.edge_type === "SHARES_ADDRESS_WITH" ||
+          e.edge_type === "ASSOCIATED_IN_DOCUMENT"
+      );
+
+      const highlightState: HighlightState = activeMatch
+        ? activeMatch.edgeIds.has(e.edge_id) ||
+          (activeMatch.nodeIds.has(e.source_node) &&
+            activeMatch.nodeIds.has(e.target_node) &&
+            (activeLegendFilter === "Official" ||
+              activeLegendFilter === "Company" ||
+              activeLegendFilter === "Person" ||
+              activeLegendFilter === "Contract"))
+          ? "focused"
+          : "dimmed"
+        : "normal";
+
+      return {
+        id: e.edge_id,
+        source: e.source_node,
+        target: e.target_node,
+        type: "provenanceEdge",
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: isUnverified
+            ? "#C68B1C"
+            : isSoft
+            ? "#8C857B"
+            : e.edge_type === "PAID_TO"
+            ? "#B91C1C"
+            : "#059669",
+        },
+        data: {
+          raw: e,
+          lang,
+          siblingIndex: idx,
+          siblingCount: count,
+          minGraphY: minY,
+          maxGraphY: maxY,
+          highlightState,
+          labelOffset: edgeLabelOffsets[e.edge_id] || { dx: 0, dy: 0 },
+          onDragLabel: handleEdgeLabelDrag,
+          onSelectEdge: handleSelectEdgeDirect,
+        },
+      };
+    });
+
+    return { flowNodes: fNodes, flowEdges: fEdges };
+  }, [
+    limitedNodes,
+    limitedEdges,
+    lang,
+    maskPii,
+    activeLegendFilter,
+    legendMatches,
+    edgeLabelOffsets,
+    handleEdgeLabelDrag,
+    handleSelectEdgeDirect,
+  ]);
+
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(computedGraph.flowNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(computedGraph.flowEdges);
+
+  useEffect(() => {
+    const isNewTopology = prevTopologyRef.current !== topologyKey;
+    prevTopologyRef.current = topologyKey;
+
+    if (isNewTopology) {
+      userPositionsRef.current = {};
+    }
+
+    const id = window.setTimeout(() => {
+      if (isNewTopology) {
+        setHasDraggedNodes(false);
+        setEdgeLabelOffsets({});
+        setActiveLegendFilter(null);
+        setNodes(computedGraph.flowNodes);
+      } else {
+        setNodes(
+          computedGraph.flowNodes.map((fn) => ({
+            ...fn,
+            position: userPositionsRef.current[fn.id] || fn.position,
+          }))
+        );
+      }
+      setEdges(computedGraph.flowEdges);
+    }, 0);
+
+    return () => window.clearTimeout(id);
+  }, [topologyKey, computedGraph, setNodes, setEdges]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (evt: KeyboardEvent) => {
+      if (evt.key === "Escape") {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isFullscreen]);
+
+  const handleResetLayout = useCallback(() => {
+    userPositionsRef.current = {};
+    setEdgeLabelOffsets({});
+    setHasDraggedNodes(false);
+    setActiveLegendFilter(null);
+    setNodes(computedGraph.flowNodes);
+    setFitNonce((n) => n + 1);
+  }, [computedGraph.flowNodes, setNodes]);
+
+  const handleToggleFullscreen = useCallback(() => {
+    setViewMode("graph");
+    setIsFullscreen((prev) => !prev);
+  }, []);
+
+  const handleLegendClick = useCallback(
+    (key: LegendFilterKey) => {
+      if (legendMatches[key].nodeIds.size === 0 && legendMatches[key].edgeIds.size === 0) {
+        return;
+      }
+      setViewMode("graph");
+      setActiveLegendFilter((prev) => (prev === key ? null : key));
+    },
+    [legendMatches]
+  );
+
+  const nodeMap = useMemo(
+    () => new Map(limitedNodes.map((n) => [n.node_id, n])),
+    [limitedNodes]
+  );
+
+  const citation = selectedEdge
+    ? formatSourceCitation(selectedEdge.document_reference, lang)
+    : null;
+  const selectedDbStyle = selectedEdge
+    ? getEdgeDatabaseStyle(selectedEdge, lang)
+    : null;
+
+  const legendItems: Array<{
+    key: LegendFilterKey;
+    label: string;
+    count: number;
+    idleCls: string;
+    activeCls: string;
+  }> = [
+    {
+      key: "Official",
+      label: lang === "bn" ? "কর্মকর্তা" : "Official",
+      count: legendMatches.Official.nodeIds.size,
+      idleCls: "border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E] hover:border-[#0F766E]",
+      activeCls: "border-[#0B0F12] bg-[#0F766E] text-white ring-2 ring-[#D99B26]",
+    },
+    {
+      key: "Company",
+      label: lang === "bn" ? "প্রতিষ্ঠান" : "Company",
+      count: legendMatches.Company.nodeIds.size,
+      idleCls: "border-[#DDD6FE] bg-[#F5F3FF] text-[#6D28D9] hover:border-[#6D28D9]",
+      activeCls: "border-[#0B0F12] bg-[#6D28D9] text-white ring-2 ring-[#D99B26]",
+    },
+    {
+      key: "Person",
+      label: lang === "bn" ? "ব্যক্তি / মালিক" : "Person",
+      count: legendMatches.Person.nodeIds.size,
+      idleCls: "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:border-[#047857]",
+      activeCls: "border-[#0B0F12] bg-[#047857] text-white ring-2 ring-[#D99B26]",
+    },
+    {
+      key: "Contract",
+      label: lang === "bn" ? "চুক্তি / সংস্থা" : "Contract / Agency",
+      count: legendMatches.Contract.nodeIds.size,
+      idleCls: "border-[#CBD5E1] bg-[#F5F4F0] text-[#1E293B] hover:border-[#0B0F12]",
+      activeCls: "border-[#0B0F12] bg-[#1E293B] text-white ring-2 ring-[#D99B26]",
+    },
+    {
+      key: "PaymentFlow",
+      label: lang === "bn" ? "— অর্থ প্রবাহ" : "— Payment Flow",
+      count: legendMatches.PaymentFlow.edgeIds.size,
+      idleCls: "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] hover:border-[#B91C1C]",
+      activeCls: "border-[#0B0F12] bg-[#B91C1C] text-white ring-2 ring-[#D99B26]",
+    },
+    {
+      key: "Unverified",
+      label: lang === "bn" ? "- - অযাচাইকৃত" : "- - Unverified",
+      count: legendMatches.Unverified.edgeIds.size || legendMatches.Unverified.nodeIds.size,
+      idleCls: "border-[#F3D89B] bg-[#FDF8EE] text-[#9A670D] hover:border-[#9A670D]",
+      activeCls: "border-[#0B0F12] bg-[#C68B1C] text-white ring-2 ring-[#0B0F12]",
+    },
+    {
+      key: "SoftClue",
+      label: lang === "bn" ? "· · সফট ক্লু / সংযোগ" : "· · Soft Clue / Link",
+      count: legendMatches.SoftClue.edgeIds.size,
+      idleCls: "border-[#D9D4CA] bg-[#EEECE6] text-[#5C564E] hover:border-[#1C1A17]",
+      activeCls: "border-[#0B0F12] bg-[#5C564E] text-white ring-2 ring-[#D99B26]",
+    },
+  ];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24 }}
+      className={
+        isFullscreen
+          ? "fixed inset-0 z-50 flex flex-col bg-[#FAF9F6] p-4 sm:p-6 space-y-4 overflow-y-auto"
+          : "rounded-3xl border border-[#E4E0D8] bg-white p-5 sm:p-7 shadow-[0_2px_8px_rgba(28,26,23,0.03)] space-y-5 min-w-0"
+      }
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h3 className="text-lg font-bold text-[#1C1A17]">
+            {lang === "bn"
+              ? "এনটিটি সম্পর্ক ও আর্থিক প্রবাহ ডায়াগ্রাম"
+              : "Interactive Entity Relationship & Financial Flow Map"}
+          </h3>
+          <p className="text-sm text-[#5C564E]">
+            {lang === "bn"
+              ? "সব বক্স, তীর-লেবেল ও কার্ড মাউস দিয়ে টেনে সরান • নিচের ট্যাগে ক্লিক করে সরাসরি ওই অংশে জুম করুন।"
+              : "Drag any box, edge label pill, or card freely • Click any legend pill below to zoom directly onto those nodes."}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-[#E4E0D8] bg-[#EEECE6] p-1">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              transition={springSnappy}
+              onClick={() => setViewMode("graph")}
+              className="relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+            >
+              {viewMode === "graph" && (
+                <motion.span
+                  layoutId="graph-view-pill"
+                  transition={springSnappy}
+                  className="absolute inset-0 rounded-lg bg-[#0B0F12] shadow-xs"
+                />
+              )}
+              <span
+                className={`relative z-10 inline-flex items-center gap-1.5 ${
+                  viewMode === "graph" ? "text-white" : "text-[#5C564E] hover:text-[#1C1A17]"
+                }`}
+              >
+                <AnimatedIcon variant="lift" ambient={viewMode === "graph" ? "pulse" : "none"}>
+                  <GitBranch className="h-3.5 w-3.5" />
+                </AnimatedIcon>
+                <span>{lang === "bn" ? "গ্রাফ ভিউ" : "Map View"}</span>
+              </span>
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              transition={springSnappy}
+              onClick={() => setViewMode("linear")}
+              className="relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+            >
+              {viewMode === "linear" && (
+                <motion.span
+                  layoutId="graph-view-pill"
+                  transition={springSnappy}
+                  className="absolute inset-0 rounded-lg bg-[#0B0F12] shadow-xs"
+                />
+              )}
+              <span
+                className={`relative z-10 inline-flex items-center gap-1.5 ${
+                  viewMode === "linear" ? "text-white" : "text-[#5C564E] hover:text-[#1C1A17]"
+                }`}
+              >
+                <AnimatedIcon variant="lift" ambient={viewMode === "linear" ? "pulse" : "none"}>
+                  <ListTree className="h-3.5 w-3.5" />
+                </AnimatedIcon>
+                <span>{lang === "bn" ? "ধাপ ভিউ" : "Step Flow"}</span>
+              </span>
+            </motion.button>
+          </div>
+
+          {(hasDraggedNodes || activeLegendFilter) && viewMode === "graph" && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              whileHover={{ y: -1, scale: 1.02 }}
+              whileTap={{ scale: 0.96 }}
+              transition={springSnappy}
+              onClick={handleResetLayout}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E0D8] bg-white px-3 py-2 text-xs font-semibold text-[#1C1A17] hover:border-[#D99B26] cursor-pointer shadow-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-[#C68B1C]" />
+              <span>{lang === "bn" ? "সব রিসেট করুন" : "Reset Layout"}</span>
+            </motion.button>
+          )}
+
+          <motion.button
+            type="button"
+            whileHover={{ y: -1.5, scale: 1.02 }}
+            whileTap={{ scale: 0.96 }}
+            transition={springSnappy}
+            onClick={handleToggleFullscreen}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold cursor-pointer shadow-xs ${
+              isFullscreen
+                ? "border-[#0B0F12] bg-[#0B0F12] text-white hover:bg-[#1C1A17]"
+                : "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:border-[#10B981]"
+            }`}
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" />
+                <span>{lang === "bn" ? "স্বাভাবিক ভিউ (Esc)" : "Exit Full Screen (Esc)"}</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span>{lang === "bn" ? "ফিট ভিউ (পূর্ণ স্ক্রিন)" : "Fit View (Full Screen)"}</span>
+              </>
+            )}
+          </motion.button>
+        </div>
+      </div>
+
+      {/* Click-to-Focus & Zoom Interactive Legend Pills */}
+      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+        {legendItems.map((item) => {
+          const isActive = activeLegendFilter === item.key;
+          const isDisabled = item.count === 0;
+          return (
+            <motion.button
+              key={item.key}
+              type="button"
+              disabled={isDisabled}
+              whileHover={!isDisabled ? { y: -1, scale: 1.03 } : undefined}
+              whileTap={!isDisabled ? { scale: 0.95 } : undefined}
+              transition={springSnappy}
+              onClick={() => handleLegendClick(item.key)}
+              title={
+                isDisabled
+                  ? lang === "bn"
+                    ? "এই ডায়াগ্রামে কোনোটি নেই"
+                    : "None present in this diagram"
+                  : lang === "bn"
+                  ? "ক্লিক করলে সরাসরি এই নোডগুলোর ওপর জুম ও ফোকাস করবে"
+                  : "Click to highlight & zoom directly to matching nodes"
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                isActive ? item.activeCls : item.idleCls
+              }`}
+            >
+              <span>{item.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0 text-[10px] font-mono tabular-nums ${
+                  isActive ? "bg-white/20 text-white" : "bg-white/80 text-[#1C1A17]"
+                }`}
+              >
+                {item.count}
+              </span>
+            </motion.button>
+          );
+        })}
+
+        {activeLegendFilter && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            whileHover={{ y: -1, scale: 1.03 }}
+            whileTap={{ scale: 0.95 }}
+            transition={springSnappy}
+            onClick={() => setActiveLegendFilter(null)}
+            className="inline-flex items-center gap-1 rounded-full border border-[#0B0F12] bg-[#0B0F12] px-3 py-1 text-xs font-bold text-[#F5C451] cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+            <span>{lang === "bn" ? "সব দেখুন" : "Show All"}</span>
+          </motion.button>
+        )}
+      </div>
+
+      {viewMode === "graph" ? (
+        <div
+          className={
+            isFullscreen
+              ? "flex-1 min-h-[460px] w-full overflow-hidden rounded-2xl border border-[#D9D4CA] bg-white shadow-sm"
+              : "h-[460px] sm:h-[520px] w-full overflow-hidden rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6]"
+          }
+        >
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            nodesDraggable={true}
+            nodesConnectable={false}
+            elementsSelectable={true}
+            minZoom={0.22}
+            maxZoom={1.8}
+            fitView
+            fitViewOptions={{ padding: 0.23, maxZoom: 1.02 }}
+            onNodeDragStop={(_evt, node) => {
+              userPositionsRef.current[node.id] = node.position;
+              setHasDraggedNodes(true);
+            }}
+            onNodeClick={(_evt, node) => {
+              setSelectedEdge(null);
+              setSelectedNode((node.data as { raw: GraphNode }).raw);
+            }}
+            onEdgeClick={(_evt, edge) => {
+              setSelectedNode(null);
+              const rawEdge = (edge.data as { raw?: GraphEdge })?.raw;
+              if (rawEdge) setSelectedEdge(rawEdge);
+            }}
+          >
+            <FitViewHelper
+              triggerKey={`${topologyKey}-${isFullscreen ? "fs" : "in"}-${fitNonce}`}
+              disabled={activeLegendFilter !== null}
+            />
+            <FocusZoomController
+              activeFilter={activeLegendFilter}
+              focusNodeIds={activeFocusNodeIdsArray}
+            />
+            <Background color="#D9D4CA" gap={26} size={1} />
+            <Panel position="bottom-left">
+              <motion.div
+                drag
+                dragMomentum={false}
+                whileDrag={{ scale: 1.03 }}
+                className="cursor-grab active:cursor-grabbing"
+                title={
+                  lang === "bn"
+                    ? "কন্ট্রোল বারটিও টেনে সরাতে পারবেন"
+                    : "Drag toolbar anywhere"
+                }
+              >
+                <Controls
+                  showInteractive={false}
+                  showFitView={false}
+                  className="!relative !m-0 !static"
+                >
+                  <ControlButton
+                    onClick={handleToggleFullscreen}
+                    title={
+                      isFullscreen
+                        ? lang === "bn"
+                          ? "পূর্ণ স্ক্রিন বন্ধ করুন"
+                          : "Exit Full-Screen Fit View"
+                        : lang === "bn"
+                        ? "পূর্ণ স্ক্রিনে ফিট ভিউ"
+                        : "Full-Screen Fit View"
+                    }
+                  >
+                    {isFullscreen ? (
+                      <Minimize2 className="h-3.5 w-3.5" />
+                    ) : (
+                      <Maximize2 className="h-3.5 w-3.5" />
+                    )}
+                  </ControlButton>
+                  <ControlButton
+                    onClick={handleResetLayout}
+                    title={lang === "bn" ? "সেন্টারে ফিট করুন" : "Reset & Fit View"}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </ControlButton>
+                </Controls>
+              </motion.div>
+            </Panel>
+          </ReactFlow>
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 sm:p-6 space-y-3">
+          {limitedEdges.length === 0 ? (
+            <p className="text-sm text-[#5C564E]">
+              {lang === "bn"
+                ? "এই নথির জন্য কোনো সংযুক্ত সম্পর্ক পাওয়া যায়নি।"
+                : "No relationship links mapped for this record."}
+            </p>
+          ) : (
+            limitedEdges.map((ed) => {
+              const sNode = nodeMap.get(ed.source_node);
+              const tNode = nodeMap.get(ed.target_node);
+              const sName =
+                cleanEntityDisplayName(
+                  lang === "bn" ? sNode?.label_bn || sNode?.label_en : sNode?.label_en
+                ) || ed.source_node;
+              const tName =
+                cleanEntityDisplayName(
+                  lang === "bn" ? tNode?.label_bn || tNode?.label_en : tNode?.label_en
+                ) || ed.target_node;
+              const dbS = getEdgeDatabaseStyle(ed, lang);
+              return (
+                <motion.button
+                  key={ed.edge_id}
+                  type="button"
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.99 }}
+                  onClick={() => {
+                    setSelectedNode(null);
+                    setSelectedEdge(ed);
+                  }}
+                  className="w-full text-left rounded-xl border border-[#E4E0D8] bg-white p-4 hover:border-[#D99B26] hover:shadow-xs transition-all cursor-pointer space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      style={{
+                        backgroundColor: dbS.softFillHex,
+                        color: dbS.textHex,
+                        borderColor: dbS.borderHex,
+                      }}
+                      className="rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                    >
+                      {dbS.badgeText}
+                    </span>
+                    <StatusBadge status={ed.verification_status} compact lang={lang} />
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 text-sm font-bold text-[#1C1A17]">
+                    <span>{sName}</span>
+                    <span className="inline-flex items-center gap-1 text-[#059669] font-semibold text-xs">
+                      <ArrowDown className="h-3.5 w-3.5 sm:-rotate-90" />
+                      {getPlainEdgeLabel(ed.edge_type, ed.verification_status, lang)}
+                      {ed.amount_bdt ? ` (${formatBdt(ed.amount_bdt, lang)})` : ""}
+                    </span>
+                    <span>{tName}</span>
+                  </div>
+                </motion.button>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* Draggable & Click-to-Inspect Database Provenance Card */}
+      <AnimatePresence mode="wait">
+        {selectedEdge && citation && selectedDbStyle ? (
+          <motion.div
+            key={selectedEdge.edge_id}
+            drag
+            dragMomentum={false}
+            whileDrag={{ scale: 1.01 }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            style={{
+              borderColor: selectedDbStyle.borderHex,
+              backgroundColor: `${selectedDbStyle.softFillHex}66`,
+            }}
+            className="cursor-grab active:cursor-grabbing rounded-2xl border-2 p-5 relative z-20"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <GripHorizontal className="h-3.5 w-3.5 text-[#8C857B] shrink-0" />
+                  <FileCheck2
+                    style={{ color: selectedDbStyle.accentHex }}
+                    className="h-4 w-4 shrink-0"
+                  />
+                  <span className="text-sm font-bold text-[#1C1A17]">
+                    {getPlainEdgeLabel(
+                      selectedEdge.edge_type,
+                      selectedEdge.verification_status,
+                      lang
+                    )}
+                  </span>
+                  <span
+                    style={{
+                      backgroundColor: selectedDbStyle.softFillHex,
+                      color: selectedDbStyle.textHex,
+                      borderColor: selectedDbStyle.borderHex,
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                  >
+                    <Database className="h-3 w-3" />
+                    {selectedDbStyle.badgeText}
+                  </span>
+                  <StatusBadge
+                    status={selectedEdge.verification_status}
+                    compact
+                    lang={lang}
+                  />
+                </div>
+                <p className="text-sm text-[#44403C] wrap-anywhere">
+                  <strong>{lang === "bn" ? "উৎস নথি:" : "Source Document:"}</strong>{" "}
+                  {citation.documentName} ({citation.pageOrRecord})
+                  {selectedEdge.effective_date
+                    ? ` | ${lang === "bn" ? "তারিখ" : "Date"}: ${selectedEdge.effective_date}`
+                    : ""}
+                  {selectedEdge.amount_bdt
+                    ? ` | ${lang === "bn" ? "পরিমাণ" : "Amount"}: ${formatBdt(selectedEdge.amount_bdt, lang)}`
+                    : ""}
+                </p>
+                {selectedEdge.source_excerpt && (
+                  <p className="text-sm text-[#5C564E] wrap-anywhere">
+                    <strong>{lang === "bn" ? "তথ্যসূত্র উদ্ধৃতি:" : "Source Excerpt:"}</strong>{" "}
+                    {selectedEdge.source_excerpt}
+                  </p>
+                )}
+              </div>
+              <motion.button
+                type="button"
+                whileHover={{ rotate: 90, scale: 1.08 }}
+                whileTap={{ scale: 0.9 }}
+                transition={springSnappy}
+                onClick={() => setSelectedEdge(null)}
+                className="rounded-lg p-1.5 text-[#5C564E] hover:bg-white hover:text-[#B91C1C] cursor-pointer"
+                aria-label="Close source details"
+              >
+                <X className="h-4 w-4" />
+              </motion.button>
+            </div>
+          </motion.div>
+        ) : selectedNode ? (
+          <motion.div
+            key={selectedNode.node_id}
+            drag
+            dragMomentum={false}
+            whileDrag={{ scale: 1.01 }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            className="cursor-grab active:cursor-grabbing rounded-2xl border-2 border-[#D99B26]/60 bg-[#FDF8EE]/80 p-5 relative z-20"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <GripHorizontal className="h-3.5 w-3.5 text-[#8C857B] shrink-0" />
+                  <span className="text-sm font-bold text-[#1C1A17] wrap-anywhere">
+                    {cleanEntityDisplayName(
+                      lang === "bn"
+                        ? selectedNode.label_bn || selectedNode.label_en
+                        : selectedNode.label_en
+                    )}
+                  </span>
+                  <StatusBadge
+                    status={selectedNode.verification_status}
+                    compact
+                    lang={lang}
+                  />
+                </div>
+                <p className="text-sm text-[#5C564E] wrap-anywhere">
+                  <strong>{lang === "bn" ? "ভূমিকা:" : "Role:"}</strong>{" "}
+                  {getPlainNodeRole(selectedNode.node_type, lang)}
+                  {selectedNode.nid_10_digit &&
+                  selectedNode.nid_10_digit !== "UNVERIFIED_OCR_MISSING"
+                    ? ` | NID: ${maskIdentifier(selectedNode.nid_10_digit, maskPii)}`
+                    : ""}
+                  {selectedNode.company_reg_no
+                    ? ` | Reg No: ${selectedNode.company_reg_no}`
+                    : ""}
+                </p>
+              </div>
+              <motion.button
+                type="button"
+                whileHover={{ rotate: 90, scale: 1.08 }}
+                whileTap={{ scale: 0.9 }}
+                transition={springSnappy}
+                onClick={() => setSelectedNode(null)}
+                className="rounded-lg p-1.5 text-[#5C564E] hover:bg-white hover:text-[#B91C1C] cursor-pointer"
+                aria-label="Close entity details"
+              >
+                <X className="h-4 w-4" />
+              </motion.button>
+            </div>
+          </motion.div>
+        ) : (
+          <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-[#D9D4CA] bg-[#FAF9F6] px-4 py-3 text-sm text-[#5C564E]">
+            <AnimatedIcon variant="pulse" ambient="pulse">
+              <MousePointerClick className="h-4 w-4 text-[#C68B1C]" />
+            </AnimatedIcon>
+            <span>
+              {lang === "bn"
+                ? "যেকোনো বক্স বা তীরের লেবেল টেনে সাজানো যাবে • ক্লিক করলে সংশ্লিষ্ট সরকারি ডেটাবেস, তারিখ ও উদ্ধৃতি দেখা যাবে।"
+                : "Drag any box or arrow pill above • Click any card, arrow, or legend filter tag to focus and inspect sources."}
+            </span>
+          </div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}

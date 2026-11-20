@@ -1,0 +1,418 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #F8F6F0;
+  --bg-surface: #ffffff;
+  --bg-parchment: #eeece6;
+  --bg-obsidian: #0b0f12;
+  --bg-obsidian-surface: #131920;
+  --border-stone: #e4e0d8;
+  --text-primary: #1c1a17;
+  --text-muted: #5c564e;
+  --accent-emerald: #059669;
+  --accent-gold: #c68b1c;
+  --accent-crimson: #b91c1c;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(198, 139, 28, 0.085) 0%, transparent 65%),
+    radial-gradient(ellipse 65% 45% at 95% 95%, rgba(5, 150, 105, 0.045) 0%, transparent 55%),
+    radial-gradient(ellipse 55% 35% at 5% 75%, rgba(185, 28, 28, 0.035) 0%, transparent 55%),
+    radial-gradient(rgba(28, 26, 23, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
+  background-attachment: fixed;
+  color: var(--text-primary);
+  overflow-x: hidden !important;
+  max-width: 100vw !important;
+  font-size: 16px;
+  line-height: 1.65;
+  font-family: var(--font-sans), var(--font-bn), system-ui, -apple-system, sans-serif;
+}
+
+/* Institutional card classes with formal colored gradients & hover lift */
+.card-executive {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FDFCF9 55%, #FAF7F0 100%);
+  border: 1px solid #E4E0D8;
+  box-shadow: 0 1px 3px 0 rgba(11, 15, 18, 0.04), 0 1px 2px -1px rgba(11, 15, 18, 0.04);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease;
+}
+
+.card-executive:hover {
+  transform: translateY(-2px);
+  border-color: #D99B26;
+  box-shadow: 0 12px 28px -6px rgba(11, 15, 18, 0.08), 0 8px 10px -6px rgba(11, 15, 18, 0.03);
+}
+
+.card-gradient-emerald {
+  background: linear-gradient(135deg, #F0FDF4 0%, #FFFFFF 50%, #ECFDF5 100%);
+  border: 1px solid #A7F3D0;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-gradient-emerald:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px -6px rgba(5, 150, 105, 0.12);
+}
+
+.card-gradient-amber {
+  background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 50%, #FEF3C7 100%);
+  border: 1px solid #F3D89B;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-gradient-amber:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px -6px rgba(198, 139, 28, 0.14);
+}
+
+.card-gradient-crimson {
+  background: linear-gradient(135deg, #FEF2F2 0%, #FFFFFF 50%, #FEE2E2 100%);
+  border: 1px solid #FECACA;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-gradient-crimson:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px -6px rgba(185, 28, 28, 0.14);
+}
+
+.card-gradient-slate {
+  background: linear-gradient(135deg, #F8FAFC 0%, #FFFFFF 50%, #F1F5F9 100%);
+  border: 1px solid #CBD5E1;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-gradient-slate:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px -6px rgba(30, 41, 59, 0.12);
+}
+
+code,
+pre,
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.wrap-anywhere {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* Warm stone scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #eeece6;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cdc7bc;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a59d90;
+}
+
+/* React Flow controls */
+.react-flow__controls {
+  background: #ffffff !important;
+  border: 1px solid #d9d4ca !important;
+  border-radius: 10px !important;
+  box-shadow: 0 2px 8px rgba(28, 26, 23, 0.08) !important;
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  background: #ffffff !important;
+  border-bottom: 1px solid #f1eee8 !important;
+  color: #1c1a17 !important;
+  fill: #1c1a17 !important;
+}
+
+.react-flow__controls-button:hover {
+  background: #fdf8ee !important;
+  color: #c68b1c !important;
+  fill: #c68b1c !important;
+}
+
+.react-flow__attribution {
+  display: none !important;
+}
+
+@keyframes edgeFlowPulse {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.nexus-edge-pulse {
+  stroke-dasharray: 7 5;
+  animation: edgeFlowPulse 1.2s linear infinite;
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  55%,
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.shimmer-cta {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.14),
+    rgba(217, 155, 38, 0.22),
+    transparent
+  );
+  animation: shimmerSweep 3.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes nexusSignal {
+  0% {
+    stroke-dashoffset: 36;
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.45;
+  }
+}
+
+.nexus-logo-pulse {
+  stroke-dasharray: 6 4;
+  animation: nexusSignal 2.6s linear infinite;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #1c1a17 !important;
+    overflow: visible !important;
+    max-width: 100% !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-page-sheet {
+    page-break-after: always;
+    break-after: page;
+    box-shadow: none !important;
+    border: 1px solid #d9d4ca !important;
+    margin: 0 0 12px 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+
+/* Avengers Endgame Thanos-Snap Dust Language Transition (EN <-> বাংলা) */
+.thanos-vanish-ltr,
+.thanos-vanish-rtl,
+.thanos-reform-ltr,
+.thanos-reform-rtl {
+  -webkit-mask-size: 270% 100%;
+  mask-size: 270% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  will-change: opacity, transform, filter;
+}
+
+.thanos-vanish-ltr {
+  -webkit-mask-image: linear-gradient(
+    270deg,
+    #000 0%,
+    #000 42%,
+    rgba(0, 0, 0, 0.25) 54%,
+    transparent 68%
+  );
+  mask-image: linear-gradient(
+    270deg,
+    #000 0%,
+    #000 42%,
+    rgba(0, 0, 0, 0.25) 54%,
+    transparent 68%
+  );
+  animation: thanosVanishLtr 0.25s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.thanos-vanish-rtl {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 42%,
+    rgba(0, 0, 0, 0.25) 54%,
+    transparent 68%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 42%,
+    rgba(0, 0, 0, 0.25) 54%,
+    transparent 68%
+  );
+  animation: thanosVanishRtl 0.25s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.thanos-reform-ltr {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 44%,
+    rgba(0, 0, 0, 0.2) 56%,
+    transparent 70%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 44%,
+    rgba(0, 0, 0, 0.2) 56%,
+    transparent 70%
+  );
+  animation: thanosReformLtr 0.41s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.thanos-reform-rtl {
+  -webkit-mask-image: linear-gradient(
+    270deg,
+    #000 0%,
+    #000 44%,
+    rgba(0, 0, 0, 0.2) 56%,
+    transparent 70%
+  );
+  mask-image: linear-gradient(
+    270deg,
+    #000 0%,
+    #000 44%,
+    rgba(0, 0, 0, 0.2) 56%,
+    transparent 70%
+  );
+  animation: thanosReformRtl 0.41s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes thanosVanishLtr {
+  0% {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+    opacity: 1;
+    filter: url(#nexus-thanos-dust) blur(0px);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+    opacity: 0.14;
+    filter: url(#nexus-thanos-dust) blur(1.8px);
+    transform: translate3d(8px, -4px, 0) scale(1.006);
+  }
+}
+
+@keyframes thanosVanishRtl {
+  0% {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+    opacity: 1;
+    filter: url(#nexus-thanos-dust) blur(0px);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+    opacity: 0.14;
+    filter: url(#nexus-thanos-dust) blur(1.8px);
+    transform: translate3d(-8px, -4px, 0) scale(1.006);
+  }
+}
+
+@keyframes thanosReformLtr {
+  0% {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+    opacity: 0.2;
+    filter: url(#nexus-thanos-dust) blur(2px);
+    transform: translate3d(-6px, 3px, 0);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+    opacity: 1;
+    filter: none;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes thanosReformRtl {
+  0% {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+    opacity: 0.2;
+    filter: url(#nexus-thanos-dust) blur(2px);
+    transform: translate3d(6px, 3px, 0);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+    opacity: 1;
+    filter: none;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thanos-vanish-ltr,
+  .thanos-vanish-rtl,
+  .thanos-reform-ltr,
+  .thanos-reform-rtl {
+    animation: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}

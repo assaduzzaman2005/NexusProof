@@ -1,0 +1,36 @@
+# Environment & Secrets
+.env
+backend/.env
+frontend/.env.local
+*.key
+kaggle.json
+access_token
+
+# Python & Virtual Environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Large Model Weights (>100MB blocked by GitHub)
+*.safetensors
+*.bin
+*.onnx
+
+# Databases & Runtime Uploads
+*.db
+*.sqlite
+*.sqlite3
+backend/uploads/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1574 @@
+"""Colorful, diagram-driven bilingual (EN / বাংলা) 3-page Visual Investigation Brief PDF generator."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from html import escape
+import math
+from pathlib import Path
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+import pymupdf
+
+FONT_DIR = Path("C:/Windows/Fonts")
+NIRMALA_FONT = FONT_DIR / "Nirmala.ttc"
+
+PLAIN_ACTION_EN = {
+    "TENDER_AWARDED_TO": "Awarded To",
+    "OFFICIAL_PARTICIPATED_IN_DECISION": "Approved By",
+    "DECLARED_RELATION": "Family Link",
+    "OWNS": "Owns Firm",
+    "DIRECTOR_OF": "Director Of",
+    "CONTROLS": "Controls",
+    "PAID_TO": "Paid",
+    "SUBCONTRACTED_TO": "Subcontract",
+    "SHARES_ADDRESS_WITH": "Same Address",
+    "ASSOCIATED_IN_DOCUMENT": "Mentioned",
+}
+
+PLAIN_ACTION_BN = {
+    "TENDER_AWARDED_TO": "চুক্তি প্রাপ্ত",
+    "OFFICIAL_PARTICIPATED_IN_DECISION": "অনুমোদন",
+    "DECLARED_RELATION": "পারিবারিক সূত্র",
+    "OWNS": "মালিকানা",
+    "DIRECTOR_OF": "পরিচালক",
+    "CONTROLS": "নিয়ন্ত্রণ",
+    "PAID_TO": "অর্থ প্রদান",
+    "SUBCONTRACTED_TO": "সাব-কন্ট্রাক্ট",
+    "SHARES_ADDRESS_WITH": "একই ঠিকানা",
+    "ASSOCIATED_IN_DOCUMENT": "নথির তথ্য",
+}
+
+NODE_ROLE_EN = {
+    "GovernmentAgency": "GOVT AGENCY",
+    "Contract": "TENDER CONTRACT",
+    "Official": "PUBLIC OFFICIAL",
+    "PublicOfficial": "PUBLIC OFFICIAL",
+    "Person": "INDIVIDUAL",
+    "Company": "COMPANY",
+    "Address": "SHARED ADDRESS",
+    "BankAccount": "BANK ACCOUNT",
+}
+
+NODE_ROLE_BN = {
+    "GovernmentAgency": "সরকারি সংস্থা",
+    "Contract": "চুক্তি / দরপত্র",
+    "Official": "সরকারি কর্মকর্তা",
+    "PublicOfficial": "সরকারি কর্মকর্তা",
+    "Person": "ব্যক্তি / মালিক",
+    "Company": "প্রতিষ্ঠান",
+    "Address": "অভিন্ন ঠিকানা",
+    "BankAccount": "ব্যাংক হিসাব",
+}
+
+NODE_COLORS: Dict[str, Tuple[str, str]] = {
+    "GovernmentAgency": ("#ECFDF5", "#059669"),
+    "Contract": ("#F5F4F0", "#1E293B"),
+    "Official": ("#F0FDFA", "#0F766E"),
+    "PublicOfficial": ("#F0FDFA", "#0F766E"),
+    "Person": ("#F5F3FF", "#6D28D9"),
+    "Company": ("#FDF8EE", "#C68B1C"),
+    "Address": ("#FEF2F2", "#B91C1C"),
+    "BankAccount": ("#FEF2F2", "#B91C1C"),
+}
+
+DB_META: Dict[str, Tuple[str, str, str, str]] = {
+    "BPPA_EGP": ("BPPA e-GP", "BPPA ই-জিপি", "#1E293B", "#F5F4F0"),
+    "RJSC_FORM12": ("RJSC Form-12", "RJSC কোম্পানি", "#6D28D9", "#F5F3FF"),
+    "EC_NID_BDRIS": ("EC NID + Family", "EC NID ও পরিবার", "#059669", "#ECFDF5"),
+    "NBR_ETIN_DLRMS": ("NBR Tax + Land", "NBR কর ও ভূমি", "#C68B1C", "#FDF8EE"),
+    "BFIU_IBAS_BANK": ("BFIU Bank Trail", "BFIU ব্যাংক", "#B91C1C", "#FEF2F2"),
+    "MOPA_CAG_ACC": ("MoPA + Audit", "MoPA অডিট", "#0F766E", "#F0FDFA"),
+}
+
+
+def format_bdt_indian(amount: float, lang: str = "en") -> str:
+    """Format a BDT figure using South Asian lakh/crore comma grouping."""
+    n = int(round(float(amount or 0)))
+    if n <= 0:
+        return "অ-আর্থিক" if lang == "bn" else "Non-Monetary"
+    s = str(n)
+    if len(s) <= 3:
+        return f"BDT {s}"
+    last3 = s[-3:]
+    rest = s[:-3]
+    parts: List[str] = []
+    while len(rest) > 2:
+        parts.append(rest[-2:])
+        rest = rest[:-2]
+    if rest:
+        parts.append(rest)
+    parts.reverse()
+    return f"BDT {','.join(parts)},{last3}"
+
+
+def format_bdt_short(amount: float, lang: str = "en") -> str:
+    """Compact human-readable BDT amount (Cr / Lakh) for infographic pills and cards."""
+    val = float(amount or 0)
+    if val <= 0:
+        return "অ-আর্থিক" if lang == "bn" else "Non-Monetary"
+    if val >= 10_000_000:
+        cr = val / 10_000_000.0
+        return f"{cr:.2f} কোটি টাকা" if lang == "bn" else f"BDT {cr:.2f} Cr"
+    if val >= 100_000:
+        lk = val / 100_000.0
+        return f"{lk:.1f} লক্ষ টাকা" if lang == "bn" else f"BDT {lk:.1f} L"
+    return format_bdt_indian(val, lang=lang)
+
+
+def _clean_text(text: Any) -> str:
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    cleaned = re.sub(
+        r"\s*\((?:Cycle(?:\s+Shell)?\s+Node\s+[A-Z0-9]+|DFS\s*/\s*SCC\s*Detected|"
+        r"Blueprint\s+Section\s*\d+|ব্লুপ্রিন্ট\s+সেকশন\s*[০-৯0-9]+|"
+        r"Official\s+[A-Z0-9]+|কর্মকর্তা\s+[A-Z0-9]+|"
+        r"Person\s+R-\d+(?:\s*/\s*[^)]+)?|ব্যক্তি\s+R-\d+(?:\s*/\s*[^)]+)?)\)",
+        "",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    return re.sub(r"\s{2,}", " ", cleaned).strip()
+
+
+def _truncate(text: str, limit: int) -> str:
+    clean = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(clean) <= limit:
+        return clean
+    cut = clean[: max(1, limit - 1)]
+    if " " in cut and len(cut) > 16:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(" ,.;:-") + "..."
+
+
+def _resolve_db_code(edge: Dict[str, Any]) -> str:
+    explicit = str(edge.get("db_code") or "").strip().upper()
+    if explicit in DB_META:
+        return explicit
+    auth = str(edge.get("source_authority") or "").upper()
+    etype = str(edge.get("edge_type") or edge.get("event_type") or "").upper()
+    if "BFIU" in auth or "IBAS" in auth or etype == "PAID_TO":
+        return "BFIU_IBAS_BANK"
+    if "RJSC" in auth or etype in {"OWNS", "CONTROLS", "DIRECTOR_OF"}:
+        return "RJSC_FORM12"
+    if "EC" in auth or "NID" in auth or "BDRIS" in auth or etype == "DECLARED_RELATION":
+        return "EC_NID_BDRIS"
+    if "MOPA" in auth or "GEMS" in auth or "ACC" in auth or etype == "OFFICIAL_PARTICIPATED_IN_DECISION":
+        return "MOPA_CAG_ACC"
+    if "NBR" in auth or "DLRMS" in auth or etype == "SHARES_ADDRESS_WITH":
+        return "NBR_ETIN_DLRMS"
+    if "BPPA" in auth or "EGP" in auth or etype == "TENDER_AWARDED_TO":
+        return "BPPA_EGP"
+    return "DOCUMENT_CLAIM"
+
+
+def _db_badge_meta(db_code: str, lang: str) -> Tuple[str, str, str]:
+    if db_code in DB_META:
+        lbl_en, lbl_bn, fg, bg = DB_META[db_code]
+        return (lbl_bn if lang == "bn" else lbl_en), fg, bg
+    return ("নথির দাবি" if lang == "bn" else "Doc Claim"), "#64748B", "#F8FAFC"
+
+
+def _font_setup() -> Tuple[str, Optional[pymupdf.Archive]]:
+    if NIRMALA_FONT.exists():
+        archive = pymupdf.Archive(str(FONT_DIR))
+        css = (
+            "@font-face { font-family: NirmalaUI; src: url(Nirmala.ttc); } "
+            "* { font-family: NirmalaUI, 'Segoe UI', 'Microsoft YaHei', Meiryo, Arial, sans-serif; box-sizing: border-box; }"
+        )
+        return css, archive
+    return "* { font-family: 'Segoe UI', 'Microsoft YaHei', Arial, sans-serif; box-sizing: border-box; }", None
+
+
+def _hex_to_rgb(hex_color: str) -> Tuple[float, float, float]:
+    h = hex_color.lstrip("#")
+    return (
+        int(h[0:2], 16) / 255.0,
+        int(h[2:4], 16) / 255.0,
+        int(h[4:6], 16) / 255.0,
+    )
+
+
+def _draw_box(
+    page: pymupdf.Page,
+    rect: pymupdf.Rect,
+    fill_hex: Optional[str] = None,
+    stroke_hex: Optional[str] = None,
+    width: float = 1.0,
+    radius_pt: float = 8.0,
+    dashes: Optional[str] = None,
+    fill_opacity: float = 1.0,
+) -> None:
+    short_side = max(1.0, min(rect.width, rect.height))
+    radius_frac = min(0.45, radius_pt / short_side) if radius_pt > 0 else None
+    sh = page.new_shape()
+    sh.draw_rect(rect, radius=radius_frac)
+    sh.finish(
+        color=_hex_to_rgb(stroke_hex) if stroke_hex else None,
+        fill=_hex_to_rgb(fill_hex) if fill_hex else None,
+        width=width if stroke_hex else 0,
+        dashes=dashes,
+        fill_opacity=fill_opacity,
+    )
+    sh.commit()
+
+
+def _draw_arrowhead(
+    page: pymupdf.Page,
+    tip: pymupdf.Point,
+    direction: str,
+    color: Tuple[float, float, float],
+    size: float = 4.2,
+) -> None:
+    if direction == "down":
+        pts = [tip, pymupdf.Point(tip.x - size, tip.y - size * 1.4), pymupdf.Point(tip.x + size, tip.y - size * 1.4)]
+    elif direction == "up":
+        pts = [tip, pymupdf.Point(tip.x - size, tip.y + size * 1.4), pymupdf.Point(tip.x + size, tip.y + size * 1.4)]
+    elif direction == "left":
+        pts = [tip, pymupdf.Point(tip.x + size * 1.4, tip.y - size), pymupdf.Point(tip.x + size * 1.4, tip.y + size)]
+    else:
+        pts = [tip, pymupdf.Point(tip.x - size * 1.4, tip.y - size), pymupdf.Point(tip.x - size * 1.4, tip.y + size)]
+    page.draw_polyline(pts + [pts[0]], color=color, fill=color, width=0.4)
+
+
+def _draw_donut_ring(
+    page: pymupdf.Page,
+    cx: float,
+    cy: float,
+    outer_r: float,
+    inner_r: float,
+    segments: List[Tuple[str, float]],
+) -> None:
+    total = sum(max(0.0, v) for _, v in segments)
+    if total <= 0:
+        segments = [("#94A3B8", 1.0)]
+        total = 1.0
+
+    start_deg = -90.0
+    non_zero = [(c, v) for c, v in segments if v > 0]
+    for color_hex, val in non_zero:
+        sweep = (val / total) * 360.0
+        steps = max(14, int(sweep / 5.0))
+        outer_pts: List[pymupdf.Point] = []
+        inner_pts: List[pymupdf.Point] = []
+        for s in range(steps + 1):
+            ang = math.radians(start_deg + (sweep * s) / steps)
+            outer_pts.append(pymupdf.Point(cx + outer_r * math.cos(ang), cy + outer_r * math.sin(ang)))
+        for s in range(steps, -1, -1):
+            ang = math.radians(start_deg + (sweep * s) / steps)
+            inner_pts.append(pymupdf.Point(cx + inner_r * math.cos(ang), cy + inner_r * math.sin(ang)))
+        pts = outer_pts + inner_pts + [outer_pts[0]]
+        rgb = _hex_to_rgb(color_hex)
+        sh = page.new_shape()
+        sh.draw_polyline(pts)
+        sh.finish(color=_hex_to_rgb("#FFFFFF"), fill=rgb, width=1.4 if len(non_zero) > 1 else 0.2)
+        sh.commit()
+        start_deg += sweep
+
+
+def _draw_header(
+    page: pymupdf.Page,
+    page_num: int,
+    title: str,
+    ref_id: str,
+    contract_id: str,
+    lang: str,
+    mask_pii: bool,
+    font_css: str,
+    font_archive: Optional[pymupdf.Archive],
+) -> None:
+    hdr_rect = pymupdf.Rect(36, 24, 559, 78)
+    _draw_box(page, hdr_rect, fill_hex="#0B0F12", stroke_hex="#0B0F12", radius_pt=9.0)
+    # Liquid Gold accent stripe across top of Obsidian banner
+    page.draw_rect(
+        pymupdf.Rect(42, 24, 553, 27.5),
+        color=None,
+        fill=_hex_to_rgb("#FBBF24"),
+    )
+
+    brand_sub = (
+        f"NEXUSPROOF ভিজ্যুয়াল ব্রিফ • পৃষ্ঠা {page_num} / ৩"
+        if lang == "bn"
+        else f"NEXUSPROOF VISUAL BRIEF • PAGE {page_num} OF 3"
+    )
+    privacy = (
+        ("গোপনীয়তা সুরক্ষিত" if mask_pii else "পূর্ণ তথ্য")
+        if lang == "bn"
+        else ("PII Protected" if mask_pii else "Unmasked")
+    )
+    ref_lbl = "রেফারেন্স" if lang == "bn" else "Ref"
+    subj_lbl = "বিষয় আইডি" if lang == "bn" else "Subject ID"
+
+    html = f"""
+    <table style="width:100%; border-collapse:collapse; color:#FFFFFF;">
+      <tr>
+        <td style="vertical-align:middle;">
+          <div style="font-size:7.4pt; font-weight:700; color:#FBBF24; line-height:1.4; letter-spacing:0.04em;">
+            {escape(brand_sub)} &nbsp;&bull;&nbsp; <span style="color:#6EE7B7;">{escape(privacy)}</span>
+          </div>
+          <div style="font-size:12.6pt; font-weight:700; color:#FFFFFF; line-height:1.35; margin-top:1px;">
+            {escape(title)}
+          </div>
+        </td>
+        <td style="text-align:right; vertical-align:middle; font-size:7.7pt; color:#D6D3CD; line-height:1.45;">
+          <div><strong style="color:#FFFFFF;">{escape(ref_lbl)}:</strong> {escape(ref_id)}</div>
+          <div><strong style="color:#FFFFFF;">{escape(subj_lbl)}:</strong> {escape(contract_id)}</div>
+        </td>
+      </tr>
+    </table>
+    """
+    page.insert_htmlbox(pymupdf.Rect(48, 30, 547, 75), html, css=font_css, archive=font_archive)
+
+
+def _draw_footer(
+    page: pymupdf.Page,
+    page_num: int,
+    generated_at: str,
+    lang: str,
+    font_css: str,
+    font_archive: Optional[pymupdf.Archive],
+) -> None:
+    page.draw_line(
+        pymupdf.Point(36, 790),
+        pymupdf.Point(559, 790),
+        color=_hex_to_rgb("#E4E0D8"),
+        width=0.8,
+    )
+    left = (
+        "NexusProof • সহজবোধ্য প্রমাণ-ভিত্তিক অনুসন্ধানী ব্রিফ (চূড়ান্ত আইনি রায় নয়)"
+        if lang == "bn"
+        else "NexusProof • Visual Evidence Brief (Investigative Lead Only — Final Judgment Rests With Humans)"
+    )
+    right = (
+        f"{generated_at} • পৃষ্ঠা {page_num}/৩"
+        if lang == "bn"
+        else f"{generated_at} • Page {page_num}/3"
+    )
+    html = (
+        f"<table style='width:100%; border-collapse:collapse; font-size:7.2pt; color:#5C564E; line-height:1.4;'>"
+        f"<tr><td>{escape(left)}</td><td style='text-align:right;'>{escape(right)}</td></tr></table>"
+    )
+    page.insert_htmlbox(pymupdf.Rect(36, 794, 559, 818), html, css=font_css, archive=font_archive)
+
+
+def _compute_venn_groups(db_matrix: List[Dict[str, Any]], lang: str) -> List[Dict[str, Any]]:
+    by_id = {(d.get("db_code") or d.get("db_id") or ""): d for d in db_matrix}
+
+    def _group_state(ids: List[str]) -> str:
+        cards = [by_id[i] for i in ids if i in by_id]
+        if not cards:
+            return "skipped"
+        statuses = {c.get("status", "verified_clean") for c in cards}
+        if "anomaly_detected" in statuses:
+            return "signal"
+        if "identity_hold" in statuses:
+            return "hold"
+        if all(s == "restricted_avoided" for s in statuses):
+            return "skipped"
+        return "clean"
+
+    groups = [
+        {
+            "key": "proc_audit",
+            "title": "দরপত্র ও অডিট" if lang == "bn" else "Tenders & Audit",
+            "sub": "BPPA + MoPA",
+            "color": "#0F766E",
+            "state": _group_state(["BPPA_EGP", "MOPA_CAG_ACC"]),
+        },
+        {
+            "key": "owners_id",
+            "title": "মালিক ও পরিচয়" if lang == "bn" else "Owners & ID",
+            "sub": "RJSC + NID",
+            "color": "#6D28D9",
+            "state": _group_state(["RJSC_FORM12", "EC_NID_BDRIS"]),
+        },
+        {
+            "key": "money_tax",
+            "title": "অর্থ ও কর তথ্য" if lang == "bn" else "Money & Tax",
+            "sub": "BFIU + NBR",
+            "color": "#B91C1C",
+            "state": _group_state(["BFIU_IBAS_BANK", "NBR_ETIN_DLRMS"]),
+        },
+    ]
+    return groups
+
+
+def _render_page1(
+    page: pymupdf.Page,
+    detail: Dict[str, Any],
+    ref_id: str,
+    generated_at: str,
+    lang: str,
+    mask_pii: bool,
+    font_css: str,
+    font_archive: Optional[pymupdf.Archive],
+) -> None:
+    page_title = "সহজ ফলাফল ও ভিজ্যুয়াল বিশ্লেষণ" if lang == "bn" else "Visual Summary & Cross-Database Match"
+    _draw_header(page, 1, page_title, ref_id, detail.get("contract_id", "-"), lang, mask_pii, font_css, font_archive)
+
+    banner = detail.get("decision_banner") or {}
+    urgency = banner.get("urgency_level", "audit_recommended")
+    if urgency == "no_audit_needed":
+        card_bg, card_bd, badge_bg = "#ECFDF5", "#059669", "#059669"
+    elif urgency == "identity_check_required":
+        card_bg, card_bd, badge_bg = "#FDF8EE", "#C68B1C", "#C68B1C"
+    else:
+        card_bg, card_bd, badge_bg = "#FEF2F2", "#DC2626", "#B91C1C"
+
+    # Zone 2: Simple Layman Verdict Banner (y = 86..164)
+    verdict_rect = pymupdf.Rect(36, 86, 559, 164)
+    _draw_box(page, verdict_rect, fill_hex=card_bg, stroke_hex=card_bd, width=1.4, radius_pt=9.0)
+    page.draw_rect(pymupdf.Rect(36, 86, 41.5, 164), color=None, fill=_hex_to_rgb(card_bd))
+
+    badge_txt = banner.get("verdict_badge_bn" if lang == "bn" else "verdict_badge_en", "REVIEW")
+    verdict_title = _clean_text(
+        banner.get("verdict_title_bn" if lang == "bn" else "verdict_title_en")
+        or detail.get("title_bn" if lang == "bn" else "title_en", "")
+    )
+    short_reason = _truncate(
+        _clean_text(banner.get("direct_reason_bn" if lang == "bn" else "direct_reason_en") or ""),
+        136,
+    )
+
+    reviews = detail.get("human_reviews") or []
+    approved_cnt = sum(1 for r in reviews if r.get("status") == "approved")
+    rejected_cnt = sum(1 for r in reviews if r.get("status") == "rejected")
+    hitl_badge = ""
+    if approved_cnt > 0:
+        hitl_badge = f'<span style="display:inline-block; background:#059669; color:#FFFFFF; font-size:7.2pt; font-weight:700; padding:2px 7px; border-radius:8px; line-height:1.35; margin-left:6px;">✓ {"তদন্তকারী অনুমোদিত" if lang == "bn" else "OFFICER CONFIRMED"} ({approved_cnt})</span>'
+    elif rejected_cnt > 0:
+        hitl_badge = f'<span style="display:inline-block; background:#B91C1C; color:#FFFFFF; font-size:7.2pt; font-weight:700; padding:2px 7px; border-radius:8px; line-height:1.35; margin-left:6px;">✕ {"ভিন্ন ব্যক্তি (বাতিল)" if lang == "bn" else "OFFICER DISMISSED"} ({rejected_cnt})</span>'
+
+    verdict_html = f"""
+    <div>
+      <div style="margin-bottom:4px;">
+        <span style="display:inline-block; background:{badge_bg}; color:#FFFFFF; font-size:7.3pt; font-weight:700; padding:2px 8px; border-radius:8px; line-height:1.35;">
+          {escape(badge_txt)}
+        </span>
+        {hitl_badge}
+      </div>
+      <div style="font-size:10.6pt; font-weight:700; color:#1C1A17; line-height:1.32;">
+        {escape(_truncate(verdict_title, 72))}
+      </div>
+      <div style="font-size:8pt; color:#44403C; line-height:1.4; margin-top:2px;">
+        {escape(short_reason)}
+      </div>
+    </div>
+    """
+    page.insert_htmlbox(pymupdf.Rect(48, 91, 416, 160), verdict_html, css=font_css, archive=font_archive)
+
+    db_matrix = detail.get("database_verification_matrix") or []
+    flagged_cnt = sum(1 for d in db_matrix if d.get("status") == "anomaly_detected")
+    hold_cnt = sum(1 for d in db_matrix if d.get("status") == "identity_hold")
+    clean_cnt = sum(1 for d in db_matrix if d.get("status") == "verified_clean")
+    skipped_cnt = sum(1 for d in db_matrix if d.get("status") == "restricted_avoided")
+    award_amt = float(detail.get("award_amount_bdt", 0) or 0)
+    award_short = format_bdt_short(award_amt, lang=lang)
+
+    kpi_rect = pymupdf.Rect(424, 94, 549, 156)
+    _draw_box(page, kpi_rect, fill_hex="#FFFFFF", stroke_hex=card_bd, width=1.0, radius_pt=7.0)
+    val_lbl = "মোট চুক্তিমূল্য" if lang == "bn" else "REVIEWED VALUE"
+    sig_txt = (
+        f"{flagged_cnt + hold_cnt}টি সতর্ক সংকেত"
+        if (flagged_cnt + hold_cnt > 0 and lang == "bn")
+        else (f"{flagged_cnt + hold_cnt} Signal(s)" if flagged_cnt + hold_cnt > 0 else ("কোনো ঝুঁকি নেই" if lang == "bn" else "All Clear"))
+    )
+    kpi_html = f"""
+    <div style="text-align:center;">
+      <div style="font-size:6.8pt; font-weight:700; color:#5C564E; line-height:1.3;">{escape(val_lbl)}</div>
+      <div style="font-size:10.5pt; font-weight:700; color:#1C1A17; line-height:1.35; margin-top:2px;">{escape(award_short)}</div>
+      <div style="font-size:7.6pt; font-weight:700; color:{badge_bg}; line-height:1.35; margin-top:2px;">{escape(sig_txt)}</div>
+    </div>
+    """
+    page.insert_htmlbox(pymupdf.Rect(428, 99, 545, 152), kpi_html, css=font_css, archive=font_archive)
+
+    # Zone 3: Dual Visual Infographic Charts (y = 172..386)
+    left_card = pymupdf.Rect(36, 172, 292, 386)
+    right_card = pymupdf.Rect(303, 172, 559, 386)
+    _draw_box(page, left_card, fill_hex="#FAF9F6", stroke_hex="#E4E0D8", width=1.0, radius_pt=9.0)
+    _draw_box(page, right_card, fill_hex="#FAF9F6", stroke_hex="#E4E0D8", width=1.0, radius_pt=9.0)
+
+    # 3A Left Card: Colorful Donut / Pie Chart
+    left_hdr = "৬টি ডেটাবেস যাচাইয়ের অনুপাত" if lang == "bn" else "Database Check Breakdown (Pie Chart)"
+    page.insert_htmlbox(
+        pymupdf.Rect(46, 177, 282, 198),
+        f"<div style='font-size:8.8pt; font-weight:700; color:#1C1A17; line-height:1.35;'>{escape(left_hdr)}</div>",
+        css=font_css,
+        archive=font_archive,
+    )
+    _draw_donut_ring(
+        page,
+        cx=164.0,
+        cy=260.0,
+        outer_r=50.0,
+        inner_r=29.0,
+        segments=[
+            ("#DC2626", float(flagged_cnt)),
+            ("#D97706", float(hold_cnt)),
+            ("#059669", float(clean_cnt)),
+            ("#94A3B8", float(skipped_cnt)),
+        ],
+    )
+    hole_num = f"{flagged_cnt + hold_cnt} / {len(db_matrix) or 6}" if (flagged_cnt + hold_cnt) > 0 else f"{clean_cnt} / {len(db_matrix) or 6}"
+    hole_lbl = (
+        ("সতর্ক" if (flagged_cnt + hold_cnt) > 0 else "স্বাভাবিক")
+        if lang == "bn"
+        else ("SIGNAL" if (flagged_cnt + hold_cnt) > 0 else "CLEAN")
+    )
+    hole_col = "#B91C1C" if flagged_cnt > 0 else ("#C68B1C" if hold_cnt > 0 else "#059669")
+    page.insert_htmlbox(
+        pymupdf.Rect(136, 241, 192, 279),
+        f"<div style='text-align:center;'>"
+        f"<div style='font-size:10.5pt; font-weight:700; color:#1C1A17; line-height:1.2;'>{escape(hole_num)}</div>"
+        f"<div style='font-size:7.2pt; font-weight:700; color:{hole_col}; line-height:1.25;'>{escape(hole_lbl)}</div>"
+        f"</div>",
+        css=font_css,
+        archive=font_archive,
+    )
+
+    legend_items = [
+        ("#DC2626", f"{'সংযোগ পাওয়া' if lang == 'bn' else 'Signal Found'}: {flagged_cnt}"),
+        ("#059669", f"{'স্বাভাবিক' if lang == 'bn' else 'Clean Match'}: {clean_cnt}"),
+        ("#D97706", f"{'যাচাই বাকি' if lang == 'bn' else 'Identity Hold'}: {hold_cnt}"),
+        ("#94A3B8", f"{'বাদ / সীমাবদ্ধ' if lang == 'bn' else 'Skipped'}: {skipped_cnt}"),
+    ]
+    for idx, (dot_col, lbl) in enumerate(legend_items):
+        lx = 48.0 if idx % 2 == 0 else 170.0
+        ly = 326.0 if idx < 2 else 350.0
+        _draw_box(page, pymupdf.Rect(lx, ly + 4, lx + 9, ly + 13), fill_hex=dot_col, stroke_hex=None, radius_pt=4.5)
+        page.insert_htmlbox(
+            pymupdf.Rect(lx + 13, ly, lx + 118, ly + 20),
+            f"<div style='font-size:7.5pt; font-weight:600; color:#1C1A17; line-height:1.35;'>{escape(lbl)}</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+
+    # 3B Right Card: Colorful 3-Circle Overlapping Venn Diagram
+    right_hdr = "ভেন ডায়াগ্রাম: যেভাবে সংযোগ ধরা পড়েছে" if lang == "bn" else "Venn Diagram: How Databases Caught Links"
+    page.insert_htmlbox(
+        pymupdf.Rect(313, 177, 549, 198),
+        f"<div style='font-size:8.8pt; font-weight:700; color:#1C1A17; line-height:1.35;'>{escape(right_hdr)}</div>",
+        css=font_css,
+        archive=font_archive,
+    )
+    groups = _compute_venn_groups(db_matrix, lang)
+    venn_specs = [
+        (431.0, 243.0, 43.0, groups[0], pymupdf.Rect(388, 208, 474, 244)),
+        (396.0, 292.0, 42.0, groups[1], pymupdf.Rect(352, 286, 422, 326)),
+        (466.0, 292.0, 42.0, groups[2], pymupdf.Rect(440, 286, 510, 326)),
+    ]
+    for cx, cy, r, grp, _ in venn_specs:
+        st = grp["state"]
+        col_hex = "#94A3B8" if st == "skipped" else grp["color"]
+        op = 0.08 if st == "skipped" else (0.24 if st in {"signal", "hold"} else 0.14)
+        w = 1.2 if st == "skipped" else (2.0 if st in {"signal", "hold"} else 1.4)
+        dashes = "[3 2] 0" if st == "skipped" else None
+        sh = page.new_shape()
+        sh.draw_circle(pymupdf.Point(cx, cy), r)
+        sh.finish(
+            color=_hex_to_rgb(col_hex),
+            fill=_hex_to_rgb(col_hex),
+            fill_opacity=op,
+            width=w,
+            dashes=dashes,
+        )
+        sh.commit()
+
+    for _, _, _, grp, lbl_rect in venn_specs:
+        st = grp["state"]
+        st_word = (
+            ("সংকেত!" if st == "signal" else ("হোল্ড" if st == "hold" else ("বাদ" if st == "skipped" else "স্বাভাবিক")))
+            if lang == "bn"
+            else ("HIT" if st == "signal" else ("HOLD" if st == "hold" else ("SKIP" if st == "skipped" else "OK")))
+        )
+        st_col = "#B91C1C" if st == "signal" else ("#C68B1C" if st == "hold" else ("#64748B" if st == "skipped" else grp["color"]))
+        page.insert_htmlbox(
+            lbl_rect,
+            f"<div style='text-align:center;'>"
+            f"<div style='font-size:6.8pt; font-weight:700; color:#1C1A17; line-height:1.25;'>{escape(grp['title'])}</div>"
+            f"<div style='font-size:6.2pt; font-weight:700; color:{st_col}; line-height:1.2;'>{escape(grp['sub'])} ({escape(st_word)})</div>"
+            f"</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+
+    center_pill = pymupdf.Rect(393, 257, 469, 278)
+    _draw_box(page, center_pill, fill_hex=badge_bg, stroke_hex="#FFFFFF", width=1.4, radius_pt=9.0)
+    center_word = (
+        ("সংযোগ শনাক্ত" if urgency == "audit_recommended" else ("পরিচয় বাকি" if urgency == "identity_check_required" else "সব স্বাভাবিক"))
+        if lang == "bn"
+        else ("LINK CAUGHT" if urgency == "audit_recommended" else ("ID HOLD" if urgency == "identity_check_required" else "ALL CLEAR"))
+    )
+    page.insert_htmlbox(
+        pymupdf.Rect(395, 259, 467, 276),
+        f"<div style='text-align:center; font-size:6.8pt; font-weight:700; color:#FFFFFF; line-height:1.35;'>{escape(center_word)}</div>",
+        css=font_css,
+        archive=font_archive,
+    )
+
+    venn_cap = (
+        "একাধিক স্বাধীন ডেটাবেস একসাথে মিলিয়েই লুকানো সংযোগ ধরা হয়।"
+        if lang == "bn"
+        else "Overlapping independent databases reveals links hidden in any single document."
+    )
+    page.insert_htmlbox(
+        pymupdf.Rect(313, 344, 549, 381),
+        f"<div style='text-align:center; font-size:7.2pt; color:#5C564E; line-height:1.38;'>{escape(venn_cap)}</div>",
+        css=font_css,
+        archive=font_archive,
+    )
+
+    # Zone 4: Compact 3x2 Colorful 6-Database Tiles (y = 394..644)
+    sec_title = "৬টি সরকারি ও আর্থিক ডেটাবেসের ফলাফল" if lang == "bn" else "All 6 Registry Databases at a Glance"
+    page.insert_htmlbox(
+        pymupdf.Rect(36, 393, 559, 412),
+        f"<div style='font-size:9.1pt; font-weight:700; color:#1C1A17; line-height:1.35;'>{escape(sec_title)}</div>",
+        css=font_css,
+        archive=font_archive,
+    )
+
+    for idx, card in enumerate(db_matrix[:6]):
+        col_i = idx % 3
+        row_i = idx // 3
+        tx = 36.0 + col_i * 177.0
+        ty = 415.0 + row_i * 116.0
+        tw, th = 169.0, 108.0
+
+        st = card.get("status", "verified_clean")
+        _, accent_hex, _ = _db_badge_meta(card.get("db_id", card.get("db_code", "")), lang)
+        if st == "restricted_avoided":
+            tbg, tbd, pill_bg, pill_fg = "#FAF9F6", "#CBD5E1", "#E2E8F0", "#475569"
+            hdr_col = "#64748B"
+        elif st == "identity_hold":
+            tbg, tbd, pill_bg, pill_fg = "#FDF8EE", "#EADBC0", "#FEF3C7", "#9A6B12"
+            hdr_col = "#C68B1C"
+        elif st == "anomaly_detected":
+            tbg, tbd, pill_bg, pill_fg = "#FEF2F2", "#FECACA", "#FFE4E6", "#B91C1C"
+            hdr_col = "#B91C1C"
+        else:
+            tbg, tbd, pill_bg, pill_fg = "#ECFDF5", "#A7F3D0", "#DCFCE7", "#047857"
+            hdr_col = accent_hex
+
+        _draw_box(
+            page,
+            pymupdf.Rect(tx, ty, tx + tw, ty + th),
+            fill_hex=tbg,
+            stroke_hex=tbd,
+            width=1.0,
+            radius_pt=8.0,
+            dashes="[3 2] 0" if st == "restricted_avoided" else None,
+        )
+        # Colored header strip inside top of tile
+        _draw_box(page, pymupdf.Rect(tx, ty, tx + tw, ty + 20), fill_hex=hdr_col, stroke_hex=None, radius_pt=7.0)
+        page.draw_rect(pymupdf.Rect(tx, ty + 12, tx + tw, ty + 20), color=None, fill=_hex_to_rgb(hdr_col))
+
+        portal_short = _truncate(card.get("portal_name", card.get("db_code", "")), 26)
+        tier_lbl = str(card.get("access_tier", "public")).upper()
+        page.insert_htmlbox(
+            pymupdf.Rect(tx + 7, ty + 3, tx + tw - 7, ty + 19),
+            f"<table style='width:100%; border-collapse:collapse; color:#FFFFFF;'><tr>"
+            f"<td style='font-size:6.5pt; font-weight:700;'>{escape(portal_short)}</td>"
+            f"<td style='text-align:right; font-size:5.6pt; color:#FDE68A; font-weight:700;'>{escape(tier_lbl)}</td>"
+            f"</tr></table>",
+            css=font_css,
+            archive=font_archive,
+        )
+
+        db_title = _truncate(card.get("clean_title_bn" if lang == "bn" else "clean_title") or card.get("db_title", ""), 34)
+        status_lbl = _truncate(card.get("direct_status_bn" if lang == "bn" else "direct_status_en", ""), 30)
+        finding = _truncate(card.get("simple_finding_bn" if lang == "bn" else "simple_finding_en", ""), 74)
+
+        tile_html = f"""
+        <div>
+          <div style="font-size:8pt; font-weight:700; color:#1C1A17; line-height:1.3;">{escape(db_title)}</div>
+          <div style="margin:4px 0;">
+            <span style="display:inline-block; background:{pill_bg}; color:{pill_fg}; font-size:6.6pt; font-weight:700; padding:1.5px 6px; border-radius:6px; line-height:1.3;">
+              {escape(status_lbl)}
+            </span>
+          </div>
+          <div style="font-size:7pt; color:#44403C; line-height:1.36;">{escape(finding)}</div>
+        </div>
+        """
+        page.insert_htmlbox(pymupdf.Rect(tx + 8, ty + 23, tx + tw - 8, ty + th - 5), tile_html, css=font_css, archive=font_archive)
+
+    # Zone 5: "In 3 Simple Steps — What Happened?" Visual Story Strip (y = 652..778)
+    story_rect = pymupdf.Rect(36, 652, 559, 778)
+    _draw_box(page, story_rect, fill_hex="#EEECE6", stroke_hex="#D5D0C5", width=1.0, radius_pt=9.0)
+    story_hdr = "৩টি সহজ ধাপে — পুরো বিষয়টি কী?" if lang == "bn" else "IN 3 SIMPLE STEPS — WHAT HAPPENED?"
+    page.insert_htmlbox(
+        pymupdf.Rect(46, 657, 548, 675),
+        f"<div style='font-size:8.4pt; font-weight:700; color:#1C1A17; line-height:1.3;'>{escape(story_hdr)}</div>",
+        css=font_css,
+        archive=font_archive,
+    )
+
+    flagged_portals = list(
+        dict.fromkeys(
+            _db_badge_meta(c.get("db_code") or c.get("db_id") or "", lang)[0]
+            for c in db_matrix
+            if c.get("status") in {"anomaly_detected", "identity_hold"}
+        )
+    )
+    subj_name = _truncate(
+        _clean_text(detail.get("contract_title_bn" if lang == "bn" else "contract_title_en") or detail.get("contract_id", "")),
+        52,
+    )
+    if lang == "bn":
+        s1_t, s1_b = "১. কী যাচাই হলো", f"{subj_name} ({award_short})"
+        s2_t = "২. কোন ডেটাবেস ধরেছে"
+        s2_b = f"সংযোগ মিলেছে: {', '.join(flagged_portals[:3])}" if flagged_portals else "যাচাইকৃত সব ডেটাবেস স্বাভাবিক পাওয়া গেছে।"
+        s3_t = "৩. পরবর্তী সহজ করণীয়"
+        s3_b = (
+            "অধিকতর তদন্ত জরুরি: সার্কুলার লেনদেন ও স্বার্থের সংঘাত ধরা পড়েছে। ব্যাংক ভাউচার ও ইনভয়েস অডিট করুন।"
+            if urgency == "audit_recommended"
+            else ("ব্যক্তির জাতীয় পরিচয়পত্র (NID) নিশ্চিত করুন।" if urgency == "identity_check_required" else "নথিতে অতিরিক্ত অডিট প্রয়োজন নেই।")
+        )
+    else:
+        s1_t, s1_b = "1. What Was Checked", f"{subj_name} ({award_short})"
+        s2_t = "2. Where Match Appeared"
+        s2_b = f"Caught across: {', '.join(flagged_portals[:3])}" if flagged_portals else "All checked government & bank registries returned clean."
+        s3_t = "3. Simple Next Action"
+        s3_b = (
+            "Formal Investigation Recommended: Circular money flows / conflict detected. Audit bank vouchers & invoices."
+            if urgency == "audit_recommended"
+            else ("Human reviewer must confirm partial name vs NID record." if urgency == "identity_check_required" else "No irregularity detected; proceed normally.")
+        )
+
+    steps = [
+        ("1", "#0B0F12", s1_t, _truncate(s1_b, 68)),
+        ("2", "#C68B1C", s2_t, _truncate(s2_b, 68)),
+        ("3", badge_bg, s3_t, _truncate(s3_b, 68)),
+    ]
+    for s_idx, (num_txt, c_hex, st_title, st_body) in enumerate(steps):
+        sx = 46.0 + s_idx * 172.0
+        sy, sw, sh = 679.0, 160.0, 90.0
+        _draw_box(page, pymupdf.Rect(sx, sy, sx + sw, sy + sh), fill_hex="#FFFFFF", stroke_hex="#E4E0D8", radius_pt=8.0)
+        _draw_box(page, pymupdf.Rect(sx + 8, sy + 9, sx + 26, sy + 27), fill_hex=c_hex, stroke_hex=None, radius_pt=9.0)
+        page.insert_htmlbox(
+            pymupdf.Rect(sx + 8, sy + 11, sx + 26, sy + 26),
+            f"<div style='text-align:center; font-size:7.8pt; font-weight:700; color:#FFFFFF; line-height:1.25;'>{escape(num_txt)}</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+        page.insert_htmlbox(
+            pymupdf.Rect(sx + 31, sy + 9, sx + sw - 7, sy + 30),
+            f"<div style='font-size:7.8pt; font-weight:700; color:{c_hex}; line-height:1.3;'>{escape(st_title)}</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+        page.insert_htmlbox(
+            pymupdf.Rect(sx + 9, sy + 33, sx + sw - 8, sy + sh - 6),
+            f"<div style='font-size:7.3pt; color:#44403C; line-height:1.4;'>{escape(st_body)}</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+        if s_idx < 2:
+            ax1, ax2, ay = sx + sw + 1.5, sx + sw + 9.5, sy + sh / 2.0
+            rgb_gold = _hex_to_rgb("#C68B1C")
+            page.draw_line(pymupdf.Point(ax1, ay), pymupdf.Point(ax2 - 2.5, ay), color=rgb_gold, width=1.6)
+            _draw_arrowhead(page, pymupdf.Point(ax2, ay), "right", rgb_gold, size=3.2)
+
+    _draw_footer(page, 1, generated_at, lang, font_css, font_archive)
+
+
+def _select_er_nodes_and_edges(detail: Dict[str, Any]) -> Tuple[List[str], Dict[str, Dict[str, Any]], List[Dict[str, Any]]]:
+    node_map: Dict[str, Dict[str, Any]] = {
+        n["node_id"]: n for n in (detail.get("node_details") or []) if n.get("node_id")
+    }
+    raw_edges = list(detail.get("edges") or [])
+    if not raw_edges and detail.get("timeline_events"):
+        for ev in detail.get("timeline_events") or []:
+            raw_edges.append(
+                {
+                    "edge_id": ev.get("edge_id", ""),
+                    "edge_type": ev.get("event_type", "ASSOCIATED_IN_DOCUMENT"),
+                    "source_node": ev.get("source_node", ""),
+                    "target_node": ev.get("target_node", ""),
+                    "amount_bdt": ev.get("amount_bdt"),
+                    "verification_status": ev.get("verification_status", "Unverified link"),
+                    "is_soft_clue": ev.get("is_soft_clue", False),
+                    "source_authority": ev.get("document_reference", ""),
+                }
+            )
+
+    priority_rank = {
+        "PAID_TO": 6,
+        "DECLARED_RELATION": 5,
+        "OWNS": 4,
+        "CONTROLS": 4,
+        "DIRECTOR_OF": 4,
+        "OFFICIAL_PARTICIPATED_IN_DECISION": 3,
+        "TENDER_AWARDED_TO": 3,
+        "SHARES_ADDRESS_WITH": 2,
+        "SUBCONTRACTED_TO": 2,
+    }
+
+    # Deduplicate (src, tgt) keeping highest priority / highest monetary edge
+    best_by_pair: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for ed in raw_edges:
+        s, t = ed.get("source_node", ""), ed.get("target_node", "")
+        if not s or not t or s == t:
+            continue
+        score = priority_rank.get(str(ed.get("edge_type", "")), 1) * 10 + (1 if (ed.get("amount_bdt") or 0) > 0 else 0)
+        cur = best_by_pair.get((s, t))
+        if cur is None or score > cur["_score"]:
+            best_by_pair[(s, t)] = {**ed, "_score": score}
+
+    deduped = list(best_by_pair.values())
+
+    # Score nodes to select up to 6 most illustrative connected nodes for the ER diagram
+    node_scores: Dict[str, int] = {nid: 1 for nid in node_map}
+    edge_deg: Dict[str, int] = {nid: 0 for nid in node_map}
+    for al in detail.get("alerts") or []:
+        for nid in al.get("involved_nodes") or []:
+            node_scores[nid] = node_scores.get(nid, 0) + 10
+    for ed in deduped:
+        bonus = priority_rank.get(str(ed.get("edge_type", "")), 1)
+        node_scores[ed["source_node"]] = node_scores.get(ed["source_node"], 0) + bonus
+        node_scores[ed["target_node"]] = node_scores.get(ed["target_node"], 0) + bonus
+        edge_deg[ed["source_node"]] = edge_deg.get(ed["source_node"], 0) + 1
+        edge_deg[ed["target_node"]] = edge_deg.get(ed["target_node"], 0) + 1
+
+    # Prefer connected nodes whenever edges exist (avoid orphan disconnected cards in ER diagram)
+    pool_keys = [nid for nid in node_scores if edge_deg.get(nid, 0) > 0] if deduped else list(node_scores.keys())
+    if not pool_keys:
+        pool_keys = list(node_scores.keys())
+
+    # Build connected ordered sequence starting from contract/agency/official
+    role_order = {"GovernmentAgency": 0, "Contract": 1, "Official": 2, "PublicOfficial": 2, "Person": 3, "Company": 4, "Address": 5}
+    candidates = sorted(
+        pool_keys,
+        key=lambda nid: (-node_scores[nid], role_order.get(node_map.get(nid, {}).get("node_type", ""), 9), nid),
+    )[:6]
+
+    # Order cleanly along edge direction so S-flow reads top->right->down->left
+    cand_set = set(candidates)
+    filtered_edges = [e for e in deduped if e["source_node"] in cand_set and e["target_node"] in cand_set]
+    filtered_edges.sort(key=lambda e: (-e["_score"], str(e.get("effective_date") or "")))
+
+    ordered: List[str] = []
+    # Start with GovernmentAgency or Contract or Official present in candidates
+    starts = sorted(candidates, key=lambda nid: (role_order.get(node_map.get(nid, {}).get("node_type", ""), 9), -node_scores[nid]))
+    for root in starts:
+        if root not in ordered:
+            ordered.append(root)
+        # BFS/chain along edges
+        idx_scan = len(ordered) - 1
+        while idx_scan < len(ordered):
+            cur = ordered[idx_scan]
+            outs = [e["target_node"] for e in filtered_edges if e["source_node"] == cur and e["target_node"] not in ordered]
+            for nxt in outs:
+                ordered.append(nxt)
+            idx_scan += 1
+        if len(ordered) >= len(candidates):
+            break
+
+    return ordered[:6], node_map, filtered_edges
+
+
+def _rects_overlap(a: pymupdf.Rect, b: pymupdf.Rect, pad: float = 2.0) -> bool:
+    return not (a.x1 + pad <= b.x0 or a.x0 - pad >= b.x1 or a.y1 + pad <= b.y0 or a.y0 - pad >= b.y1)
+
+
+def _node_attribute_line(node: Dict[str, Any], lang: str, mask_pii: bool) -> str:
+    if node.get("human_reviewer_verified"):
+        return "✓ কর্মকর্তা নিশ্চিত করেছেন" if lang == "bn" else "✓ Verified by Officer"
+    if node.get("verification_status") == "No matching evidence found" and node.get("human_reviewer_verified") is False:
+        return "✕ ভিন্ন ব্যক্তি (বাতিল)" if lang == "bn" else "✕ Dismissed by Officer"
+
+    nid_val = str(node.get("nid_10_digit") or "").strip()
+    reg_val = str(node.get("company_reg_no") or "").strip()
+    ntype = str(node.get("node_type") or "")
+    node_id = str(node.get("node_id") or "")
+    award = float(node.get("award_amount_bdt") or 0)
+
+    if nid_val and nid_val != "UNVERIFIED_OCR_MISSING":
+        shown = f"{nid_val[:3]}****{nid_val[-3:]}" if (mask_pii and len(nid_val) >= 6) else nid_val
+        return f"NID: {shown}"
+    if nid_val == "UNVERIFIED_OCR_MISSING":
+        return "NID: অনুপস্থিত (যাচাই বাকি)" if lang == "bn" else "NID: Missing (Needs Review)"
+    if reg_val:
+        return f"Reg: {_truncate(reg_val, 22)}"
+    if award > 0 and ntype == "Contract":
+        return f"{'চুক্তিমূল্য' if lang == 'bn' else 'Value'}: {format_bdt_short(award, lang)}"
+    if node_id:
+        return f"ID: {_truncate(node_id, 24)}"
+    return "Entity"
+
+
+def _render_page2(
+    page: pymupdf.Page,
+    detail: Dict[str, Any],
+    ref_id: str,
+    generated_at: str,
+    lang: str,
+    mask_pii: bool,
+    font_css: str,
+    font_archive: Optional[pymupdf.Archive],
+) -> None:
+    page_title = "সহজ ইআর (ER) সংযোগ চিত্র ও অর্থ প্রবাহ" if lang == "bn" else "Simple ER Linkup Diagram & Money Trail"
+    _draw_header(page, 2, page_title, ref_id, detail.get("contract_id", "-"), lang, mask_pii, font_css, font_archive)
+
+    is_cycle = bool(detail.get("is_financial_cycle"))
+    er_frame = pymupdf.Rect(36, 86, 559, 510)
+    _draw_box(page, er_frame, fill_hex="#FAF9F6", stroke_hex="#E4E0D8", width=1.0, radius_pt=9.0)
+
+    diag_title = (
+        "১. সহজ ইআর (ER) সম্পর্ক চিত্র — কে কোন ডেটাবেসে কীভাবে যুক্ত"
+        if lang == "bn"
+        else "1. Entity-Relationship (ER) Diagram — Who Linked to Whom & Which Database Caught It"
+    )
+    legend_txt = (
+        "অবিচ্ছিন্ন = যাচাইকৃত রেকর্ড  |  ড্যাশ = অযাচাইকৃত / প্রাথমিক সূত্র"
+        if lang == "bn"
+        else "Solid = Registry Verified  |  Dashed = Unverified / Soft Clue"
+    )
+    page.insert_htmlbox(
+        pymupdf.Rect(46, 90, 549, 114),
+        f"<table style='width:100%; border-collapse:collapse;'><tr>"
+        f"<td style='font-size:8.6pt; font-weight:700; color:#1C1A17;'>{escape(diag_title)}</td>"
+        f"<td style='text-align:right; font-size:6.8pt; color:#5C564E;'>{escape(legend_txt)}</td>"
+        f"</tr></table>",
+        css=font_css,
+        archive=font_archive,
+    )
+
+    ordered_ids, node_map, edges = _select_er_nodes_and_edges(detail)
+    n_nodes = len(ordered_ids)
+
+    if n_nodes == 0:
+        empty_er = (
+            "এই নথিতে কোনো আলাদা ব্যক্তি বা কোম্পানির সংযোগ পাওয়া যায়নি।"
+            if lang == "bn"
+            else "No separate linked individuals, firms, or transfers detected in this submission."
+        )
+        _draw_box(page, pymupdf.Rect(70, 210, 525, 290), fill_hex="#FFFFFF", stroke_hex="#E4E0D8", radius_pt=9.0)
+        page.insert_htmlbox(
+            pymupdf.Rect(84, 232, 511, 272),
+            f"<div style='text-align:center; font-size:9.2pt; font-weight:700; color:#1C1A17;'>{escape(empty_er)}</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+    else:
+        # 2-Column S-Flow coordinates: guarantee generous 112pt center channel & outer loop gutter
+        col_x_l = 52.0 if is_cycle else 48.0
+        card_w = 182.0 if is_cycle else 190.0
+        col_x_r = 543.0 - card_w if is_cycle else 547.0 - card_w
+        if n_nodes <= 2:
+            row_ys, card_h = [212.0], 84.0
+            slots = [(0, 0), (0, 1)]
+        elif n_nodes <= 4:
+            row_ys, card_h = [128.0, 276.0], 78.0
+            slots = [(0, 0), (0, 1), (1, 1), (1, 0)]
+        else:
+            row_ys, card_h = [119.0, 231.0, 343.0], 68.0
+            slots = [(0, 0), (0, 1), (1, 1), (1, 0), (2, 0), (2, 1)]
+
+        pos_map: Dict[str, Tuple[int, int, pymupdf.Rect]] = {}
+        role_map = NODE_ROLE_BN if lang == "bn" else NODE_ROLE_EN
+        for idx, nid in enumerate(ordered_ids):
+            r_i, c_i = slots[idx]
+            x0 = col_x_l if c_i == 0 else col_x_r
+            y0 = row_ys[r_i]
+            rect = pymupdf.Rect(x0, y0, x0 + card_w, y0 + card_h)
+            pos_map[nid] = (r_i, c_i, rect)
+
+            n = node_map.get(nid, {"node_id": nid, "node_type": "Company", "label_en": nid})
+            ntype = str(n.get("node_type") or "Company")
+            soft_bg, accent_hex = NODE_COLORS.get(ntype, ("#F8FAFC", "#475569"))
+
+            _draw_box(page, rect, fill_hex="#FFFFFF", stroke_hex=accent_hex, width=1.4, radius_pt=8.0)
+            # Colored ER entity header bar
+            _draw_box(page, pymupdf.Rect(rect.x0, rect.y0, rect.x1, rect.y0 + 18), fill_hex=accent_hex, stroke_hex=None, radius_pt=7.0)
+            page.draw_rect(pymupdf.Rect(rect.x0, rect.y0 + 10, rect.x1, rect.y0 + 18), color=None, fill=_hex_to_rgb(accent_hex))
+
+            role_lbl = role_map.get(ntype, "ENTITY")
+            page.insert_htmlbox(
+                pymupdf.Rect(rect.x0 + 7, rect.y0 + 2, rect.x1 - 7, rect.y0 + 17),
+                f"<table style='width:100%; border-collapse:collapse; color:#FFFFFF;'><tr>"
+                f"<td style='font-size:6.3pt; font-weight:700; letter-spacing:0.04em;'>{escape(role_lbl)}</td>"
+                f"<td style='text-align:right; font-size:6.5pt; font-weight:700; color:#FDE68A;'>#{idx + 1}</td>"
+                f"</tr></table>",
+                css=font_css,
+                archive=font_archive,
+            )
+
+            raw_name = n.get("label_bn" if lang == "bn" else "label_en") or n.get("label_en") or nid
+            clean_name = _truncate(_clean_text(raw_name), 38)
+            attr_line = _node_attribute_line(n, lang, mask_pii)
+            page.insert_htmlbox(
+                pymupdf.Rect(rect.x0 + 8, rect.y0 + 20, rect.x1 - 8, rect.y1 - 4),
+                f"<div>"
+                f"<div style='font-size:8pt; font-weight:700; color:#1C1A17; line-height:1.25;'>{escape(clean_name)}</div>"
+                f"<div style='margin-top:3px; padding-top:2px; border-top:1px solid #EEECE6; font-size:6.6pt; font-weight:600; color:{accent_hex}; background:{soft_bg}; padding:1.5px 5px; border-radius:4px; line-height:1.28;'>{escape(attr_line)}</div>"
+                f"</div>",
+                css=font_css,
+                archive=font_archive,
+            )
+
+        # Pass 1: route ALL connector lines + arrowheads first; Pass 2: draw opaque white pills on top so NO line ever strikes through text!
+        action_map = PLAIN_ACTION_BN if lang == "bn" else PLAIN_ACTION_EN
+        placed_pills: List[pymupdf.Rect] = [r for _, _, r in pos_map.values()]
+        idx_of = {nid: i for i, nid in enumerate(ordered_ids)}
+        center_x = (col_x_l + card_w + col_x_r) / 2.0
+
+        def _place_pill(cx_pref: float, cy_pref: float, pw: float, ph: float) -> pymupdf.Rect:
+            offsets = [(0, 0), (0, -29), (0, 29), (0, -56), (0, 56), (-22, -29), (22, 29)]
+            for dx, dy in offsets:
+                cand = pymupdf.Rect(
+                    max(42.0, min(553.0 - pw, cx_pref - pw / 2.0 + dx)),
+                    max(115.0, min(432.0 - ph, cy_pref - ph / 2.0 + dy)),
+                    0,
+                    0,
+                )
+                cand.x1 = cand.x0 + pw
+                cand.y1 = cand.y0 + ph
+                if not any(_rects_overlap(cand, p, pad=3.0) for p in placed_pills):
+                    placed_pills.append(cand)
+                    return cand
+            cand = pymupdf.Rect(max(42.0, min(553.0 - pw, cx_pref - pw / 2.0)), max(115.0, min(432.0 - ph, cy_pref - ph / 2.0)), 0, 0)
+            cand.x1 = cand.x0 + pw
+            cand.y1 = cand.y0 + ph
+            placed_pills.append(cand)
+            return cand
+
+        pills_to_draw: List[Tuple[pymupdf.Rect, str, str, str, str, str]] = []
+        drawn_count = 0
+        for lane_i, ed in enumerate(edges):
+            if drawn_count >= 7:
+                break
+            s_id, t_id = ed["source_node"], ed["target_node"]
+            if s_id not in pos_map or t_id not in pos_map:
+                continue
+
+            sr, sc, srect = pos_map[s_id]
+            tr, tc, trect = pos_map[t_id]
+            s_idx, t_idx = idx_of[s_id], idx_of[t_id]
+
+            db_code = _resolve_db_code(ed)
+            db_lbl, db_fg, db_bg = _db_badge_meta(db_code, lang)
+            etype = str(ed.get("edge_type") or "ASSOCIATED_IN_DOCUMENT")
+            act = action_map.get(etype, "Linked")
+            amt = float(ed.get("amount_bdt") or 0)
+            line1 = f"{act} {format_bdt_short(amt, lang)}" if amt > 0 else act
+            line1 = _truncate(line1, 26)
+
+            is_unverified = ed.get("verification_status") == "Unverified link"
+            is_soft = bool(ed.get("is_soft_clue"))
+            is_return_loop = is_cycle and t_idx < s_idx and etype == "PAID_TO"
+            line_hex = "#B91C1C" if is_return_loop else ("#9A6B12" if (is_unverified or is_soft) else db_fg)
+            line_rgb = _hex_to_rgb(line_hex)
+            dashes = "[4 2.5] 0" if (is_return_loop or is_unverified or is_soft) else None
+            lw = 1.9 if (is_return_loop or etype == "PAID_TO") else 1.4
+
+            pill_w, pill_h = 114.0, 27.0
+            if is_return_loop:
+                if sc == tc == 1:
+                    # Same right column -> right gutter
+                    gx = 551.0
+                    p0 = pymupdf.Point(srect.x1, srect.y0 + card_h * 0.65)
+                    p1 = pymupdf.Point(gx, p0.y)
+                    p2 = pymupdf.Point(gx, trect.y0 + card_h * 0.35)
+                    p3 = pymupdf.Point(trect.x1 + 4, p2.y)
+                    page.draw_polyline([p0, p1, p2, p3], color=line_rgb, width=lw, dashes=dashes)
+                    _draw_arrowhead(page, pymupdf.Point(trect.x1, p2.y), "left", line_rgb)
+                    pill_rect = _place_pill(center_x, (p0.y + p2.y) / 2.0, pill_w, pill_h)
+                elif sc == tc == 0:
+                    # Same left column -> left gutter
+                    gx = 42.0
+                    p0 = pymupdf.Point(srect.x0, srect.y0 + card_h * 0.65)
+                    p1 = pymupdf.Point(gx, p0.y)
+                    p2 = pymupdf.Point(gx, trect.y0 + card_h * 0.35)
+                    p3 = pymupdf.Point(trect.x0 - 4, p2.y)
+                    page.draw_polyline([p0, p1, p2, p3], color=line_rgb, width=lw, dashes=dashes)
+                    _draw_arrowhead(page, pymupdf.Point(trect.x0, p2.y), "right", line_rgb)
+                    pill_rect = _place_pill(center_x, (p0.y + p2.y) / 2.0, pill_w, pill_h)
+                else:
+                    # Opposite columns -> route cleanly inside center channel (NEVER crosses another entity card!)
+                    sx_port = srect.x1 if sc == 0 else srect.x0
+                    tx_port = trect.x0 if tc == 1 else trect.x1
+                    sy_port = srect.y0 + card_h * 0.32
+                    ty_port = trect.y0 + card_h * 0.72
+                    pts = [
+                        pymupdf.Point(sx_port, sy_port),
+                        pymupdf.Point(center_x, sy_port),
+                        pymupdf.Point(center_x, ty_port),
+                        pymupdf.Point(tx_port + (-4 if tc == 1 else 4), ty_port),
+                    ]
+                    page.draw_polyline(pts, color=line_rgb, width=lw, dashes=dashes)
+                    _draw_arrowhead(page, pymupdf.Point(tx_port, ty_port), "right" if tc == 1 else "left", line_rgb)
+                    pill_rect = _place_pill(center_x, (sy_port + ty_port) / 2.0, pill_w, pill_h)
+            elif sr == tr:
+                # Same row horizontal connector across center gap
+                y_line = srect.y0 + card_h * (0.42 if sc < tc else 0.66)
+                if sc < tc:
+                    page.draw_line(pymupdf.Point(srect.x1, y_line), pymupdf.Point(trect.x0 - 4, y_line), color=line_rgb, width=lw, dashes=dashes)
+                    _draw_arrowhead(page, pymupdf.Point(trect.x0, y_line), "right", line_rgb)
+                else:
+                    page.draw_line(pymupdf.Point(srect.x0, y_line), pymupdf.Point(trect.x1 + 4, y_line), color=line_rgb, width=lw, dashes=dashes)
+                    _draw_arrowhead(page, pymupdf.Point(trect.x1, y_line), "left", line_rgb)
+                pill_rect = _place_pill(center_x, y_line, pill_w, pill_h)
+            elif sc == tc and abs(sr - tr) == 1:
+                # Same column vertical connector across row gap
+                x_line = srect.x0 + card_w * (0.38 if sr < tr else 0.68)
+                if sr < tr:
+                    page.draw_line(pymupdf.Point(x_line, srect.y1), pymupdf.Point(x_line, trect.y0 - 4), color=line_rgb, width=lw, dashes=dashes)
+                    _draw_arrowhead(page, pymupdf.Point(x_line, trect.y0), "down", line_rgb)
+                    y_mid = (srect.y1 + trect.y0) / 2.0
+                else:
+                    page.draw_line(pymupdf.Point(x_line, srect.y0), pymupdf.Point(x_line, trect.y1 + 4), color=line_rgb, width=lw, dashes=dashes)
+                    _draw_arrowhead(page, pymupdf.Point(x_line, trect.y1), "up", line_rgb)
+                    y_mid = (trect.y1 + srect.y0) / 2.0
+                pill_rect = _place_pill(x_line, y_mid, pill_w, pill_h)
+            else:
+                # Clean Z-elbow through center vertical channel spine with staggered Y ports
+                sx_port = srect.x1 if sc == 0 else srect.x0
+                tx_port = trect.x0 if tc == 1 else trect.x1
+                spine_x = center_x + ((lane_i % 3) - 1) * 16.0
+                sy_port = srect.y0 + card_h * (0.45 + 0.12 * (lane_i % 3))
+                ty_port = trect.y0 + card_h * (0.35 + 0.14 * (lane_i % 3))
+                pts = [
+                    pymupdf.Point(sx_port, sy_port),
+                    pymupdf.Point(spine_x, sy_port),
+                    pymupdf.Point(spine_x, ty_port),
+                    pymupdf.Point(tx_port + (-4 if tc == 1 else 4), ty_port),
+                ]
+                page.draw_polyline(pts, color=line_rgb, width=lw, dashes=dashes)
+                _draw_arrowhead(page, pymupdf.Point(tx_port, ty_port), "right" if tc == 1 else "left", line_rgb)
+                pill_rect = _place_pill(spine_x, (sy_port + ty_port) / 2.0, pill_w, pill_h)
+
+            pills_to_draw.append((pill_rect, line_hex, line1, db_bg, db_fg, db_lbl))
+            drawn_count += 1
+
+        # Pass 2: Draw opaque white pills & labels AFTER all lines so no connector line ever cuts through text
+        for pill_rect, line_hex, line1, db_bg, db_fg, db_lbl in pills_to_draw:
+            _draw_box(page, pill_rect, fill_hex="#FFFFFF", stroke_hex=line_hex, width=1.0, radius_pt=6.0)
+            page.insert_htmlbox(
+                pymupdf.Rect(pill_rect.x0 + 3, pill_rect.y0 + 1.5, pill_rect.x1 - 3, pill_rect.y1 - 1.5),
+                f"<div style='text-align:center;'>"
+                f"<div style='font-size:6.5pt; font-weight:700; color:{line_hex}; line-height:1.2;'>{escape(line1)}</div>"
+                f"<div style='margin-top:1px; background:{db_bg}; color:{db_fg}; font-size:5.7pt; font-weight:700; border-radius:4px; padding:0.5px 4px; line-height:1.22;'>{escape(db_lbl)}</div>"
+                f"</div>",
+                css=font_css,
+                archive=font_archive,
+            )
+
+    # Bottom ER Callout Ribbon: "HOW THIS LINKUP WAS CAUGHT" (y = 446..500)
+    used_db_labels = []
+    for ed in edges:
+        lbl, _, _ = _db_badge_meta(_resolve_db_code(ed), lang)
+        if lbl not in used_db_labels:
+            used_db_labels.append(lbl)
+    ribbon_bg, ribbon_bd, ribbon_fg = ("#FEF2F2", "#FECACA", "#991B1B") if is_cycle else ("#FDF8EE", "#EADBC0", "#9A6B12")
+    _draw_box(page, pymupdf.Rect(48, 450, 547, 500), fill_hex=ribbon_bg, stroke_hex=ribbon_bd, width=1.1, radius_pt=8.0)
+    if is_cycle:
+        rib_title = "চক্রাকার অর্থ প্রবাহ শনাক্ত (টাকা উৎসে ফেরত)" if lang == "bn" else "HOW LINKUP WAS CAUGHT — CIRCULAR RETURN LOOP DETECTED"
+        rib_desc = (
+            f"সংযোগকারী ডেটাবেস: {', '.join(used_db_labels[:4])} — চুক্তির টাকা ঘুরে আবার প্রারম্ভিক প্রতিষ্ঠানে ফিরে এসেছে।"
+            if lang == "bn"
+            else f"Detected via [{', '.join(used_db_labels[:4])}] — Funds routed through intermediaries back to originating contractor."
+        )
+    else:
+        rib_title = "যেভাবে সংযোগ ধরা পড়েছে (সংক্ষিপ্ত সূত্র)" if lang == "bn" else "HOW THESE ENTITIES CONNECTED ACROSS DATABASES"
+        rib_desc = (
+            f"সংযোগের উৎস: {', '.join(used_db_labels[:5]) or 'নথি যাচাই'}।"
+            if lang == "bn"
+            else f"Connected using [{', '.join(used_db_labels[:5]) or 'Document Evidence'}] — each badge above names the proving registry."
+        )
+    page.insert_htmlbox(
+        pymupdf.Rect(58, 455, 537, 496),
+        f"<div style='font-size:7.6pt; font-weight:700; color:{ribbon_fg}; line-height:1.3;'>{escape(rib_title)}</div>"
+        f"<div style='font-size:7.2pt; color:#1C1A17; line-height:1.35; margin-top:2px;'>{escape(_truncate(rib_desc, 125))}</div>",
+        css=font_css,
+        archive=font_archive,
+    )
+
+    # Zone 2: Colorful Financial Comparison Bars (y = 518..782)
+    bars_frame = pymupdf.Rect(36, 518, 559, 782)
+    _draw_box(page, bars_frame, fill_hex="#FFFFFF", stroke_hex="#E4E0D8", width=1.0, radius_pt=9.0)
+    bars_hdr = (
+        "২. আর্থিক তুলনা ও অর্থের গন্তব্য (রঙিন চার্ট)"
+        if lang == "bn"
+        else "2. Financial Comparison & Money Flow Chart"
+    )
+    page.insert_htmlbox(
+        pymupdf.Rect(48, 523, 547, 543),
+        f"<div style='font-size:8.9pt; font-weight:700; color:#1C1A17; line-height:1.35;'>{escape(bars_hdr)}</div>",
+        css=font_css,
+        archive=font_archive,
+    )
+
+    timeline = list(detail.get("timeline_events") or [])
+    award = float(detail.get("award_amount_bdt") or 0)
+    pay_events = [ev for ev in timeline if ev.get("event_type") == "PAID_TO" and float(ev.get("amount_bdt") or 0) > 0]
+    bar_palette = [("#0F766E", "#F0FDFA"), ("#C68B1C", "#FDF8EE"), ("#6D28D9", "#F5F3FF"), ("#B91C1C", "#FEF2F2")]
+
+    bars: List[Dict[str, Any]] = []
+    if award > 0:
+        bars.append(
+            {
+                "label": f"{'মোট চুক্তি মূল্য' if lang == 'bn' else 'Total Contract Award'} ({detail.get('contract_id', '')})",
+                "amount": award,
+                "pct_lbl": "100%",
+                "color": "#1E293B",
+                "bg": "#EEECE6",
+            }
+        )
+    for p_idx, ev in enumerate(pay_events[:4]):
+        amt_v = float(ev.get("amount_bdt") or 0)
+        src = _truncate(_clean_text(ev.get("source_label_bn" if lang == "bn" else "source_label_en") or ev.get("source_label_en", "")), 24)
+        tgt = _truncate(_clean_text(ev.get("target_label_bn" if lang == "bn" else "target_label_en") or ev.get("target_label_en", "")), 24)
+        c_fg, c_bg = ("#DC2626", "#FEF2F2") if (is_cycle and p_idx == len(pay_events[:4]) - 1) else bar_palette[p_idx % len(bar_palette)]
+        pct_of_award = f"{int(round((amt_v / award) * 100))}%" if award > 0 else ""
+        bars.append(
+            {
+                "label": f"{src} -> {tgt} ({ev.get('event_date', '')})",
+                "amount": amt_v,
+                "pct_lbl": pct_of_award,
+                "color": c_fg,
+                "bg": c_bg,
+            }
+        )
+
+    if bars:
+        max_amt = max(b["amount"] for b in bars)
+        track_w = 498.0
+        y_cur = 547.0
+        for b in bars:
+            amt_txt = format_bdt_indian(b["amount"], lang=lang)
+            pct_badge = f" <span style='background:{b['bg']}; color:{b['color']}; padding:0.5px 5px; border-radius:4px; font-size:6.8pt;'>{escape(b['pct_lbl'])}</span>" if b["pct_lbl"] else ""
+            page.insert_htmlbox(
+                pymupdf.Rect(48, y_cur, 546, y_cur + 19),
+                f"<table style='width:100%; border-collapse:collapse;'><tr>"
+                f"<td style='font-size:7.6pt; font-weight:700; color:#1C1A17;'>{escape(b['label'])}</td>"
+                f"<td style='text-align:right; font-size:7.8pt; font-weight:700; color:{b['color']}; white-space:nowrap;'>{escape(amt_txt)}{pct_badge}</td>"
+                f"</tr></table>",
+                css=font_css,
+                archive=font_archive,
+            )
+            _draw_box(page, pymupdf.Rect(48, y_cur + 19, 48 + track_w, y_cur + 28), fill_hex=b["bg"], stroke_hex=None, radius_pt=4.5)
+            fill_w = max(14.0, (b["amount"] / max_amt) * track_w)
+            _draw_box(page, pymupdf.Rect(48, y_cur + 19, 48 + fill_w, y_cur + 28), fill_hex=b["color"], stroke_hex=None, radius_pt=4.5)
+            y_cur += 37.5
+
+        total_paid = sum(float(ev.get("amount_bdt") or 0) for ev in pay_events)
+        summary_cards = [
+            ("চুক্তিমূল্য" if lang == "bn" else "Contract Award", format_bdt_short(award, lang), "#1E293B"),
+            ("মোট ব্যাংক লেনদেন" if lang == "bn" else "Tracked Transfers", format_bdt_short(total_paid, lang), "#C68B1C"),
+            ("চক্র / হপ সংখ্যা" if lang == "bn" else "Pattern", ("চক্রাকার লুপ" if is_cycle else f"{len(pay_events)} হপ") if lang == "bn" else ("Return Loop" if is_cycle else f"{len(pay_events)} Transfer Hop(s)"), "#B91C1C" if is_cycle else "#059669"),
+        ]
+        for idx, (lbl, val, col) in enumerate(summary_cards):
+            sx = 48.0 + idx * 169.0
+            _draw_box(page, pymupdf.Rect(sx, 740, sx + 160, 773), fill_hex="#FAF9F6", stroke_hex="#E4E0D8", radius_pt=7.0)
+            page.insert_htmlbox(
+                pymupdf.Rect(sx + 6, 743, sx + 154, 771),
+                f"<div style='text-align:center;'>"
+                f"<div style='font-size:6.5pt; color:#5C564E; font-weight:700;'>{escape(lbl)}</div>"
+                f"<div style='font-size:8.4pt; color:{col}; font-weight:700; margin-top:1px;'>{escape(val)}</div>"
+                f"</div>",
+                css=font_css,
+                archive=font_archive,
+            )
+    else:
+        # Mode B: Non-monetary colorful Evidence Breakdown Horizontal Bars
+        db_matrix = detail.get("database_verification_matrix") or []
+        total_edges = max(1, len(edges))
+        ver_cnt = sum(1 for e in edges if e.get("verification_status") == "Verified fact")
+        unv_cnt = total_edges - ver_cnt
+        db_flag_cnt = sum(1 for d in db_matrix if d.get("status") in {"anomaly_detected", "identity_hold"})
+        db_ok_cnt = sum(1 for d in db_matrix if d.get("status") == "verified_clean")
+        stat_bars = [
+            ("যাচাইকৃত রেজিস্ট্রি সংযোগ" if lang == "bn" else "Registry-Verified Links", ver_cnt, total_edges, "#059669", "#ECFDF5"),
+            ("অযাচাইকৃত নথির দাবি" if lang == "bn" else "Unverified / Needs Confirm", unv_cnt, total_edges, "#C68B1C", "#FDF8EE"),
+            ("সতর্ক ডেটাবেস সংখ্যা" if lang == "bn" else "Databases With Signal / Hold", db_flag_cnt, max(1, len(db_matrix)), "#B91C1C", "#FEF2F2"),
+            ("স্বাভাবিক ডেটাবেস সংখ্যা" if lang == "bn" else "Databases Clean", db_ok_cnt, max(1, len(db_matrix)), "#0F766E", "#F0FDFA"),
+        ]
+        y_cur = 552.0
+        for lbl, cnt, denom, fg, bg in stat_bars:
+            page.insert_htmlbox(
+                pymupdf.Rect(48, y_cur, 546, y_cur + 19),
+                f"<table style='width:100%; border-collapse:collapse;'><tr>"
+                f"<td style='font-size:7.8pt; font-weight:700; color:#1C1A17;'>{escape(lbl)}</td>"
+                f"<td style='text-align:right; font-size:7.8pt; font-weight:700; color:{fg};'>{cnt} / {denom}</td>"
+                f"</tr></table>",
+                css=font_css,
+                archive=font_archive,
+            )
+            _draw_box(page, pymupdf.Rect(48, y_cur + 20, 546, y_cur + 30), fill_hex=bg, stroke_hex=None, radius_pt=5.0)
+            fill_w = max(14.0, (cnt / max(1, denom)) * 498.0) if cnt > 0 else 10.0
+            _draw_box(page, pymupdf.Rect(48, y_cur + 20, 48 + fill_w, y_cur + 30), fill_hex=fg if cnt > 0 else "#CBD5E1", stroke_hex=None, radius_pt=5.0)
+            y_cur += 44.0
+
+    _draw_footer(page, 2, generated_at, lang, font_css, font_archive)
+
+
+def _render_page3(
+    page: pymupdf.Page,
+    detail: Dict[str, Any],
+    ref_id: str,
+    generated_at: str,
+    lang: str,
+    mask_pii: bool,
+    font_css: str,
+    font_archive: Optional[pymupdf.Archive],
+) -> None:
+    page_title = "প্রমাণের সারণী ও সহজ নির্দেশিকা" if lang == "bn" else "Visual Proof Ledger & Simple Guide"
+    _draw_header(page, 3, page_title, ref_id, detail.get("contract_id", "-"), lang, mask_pii, font_css, font_archive)
+
+    # Zone 1: Visual Evidence Strength Proportion Bar (y = 86..166)
+    events = detail.get("timeline_events") or []
+    verified_cnt = sum(1 for ev in events if ev.get("verification_status") == "Verified fact" and not ev.get("is_soft_clue"))
+    soft_cnt = sum(1 for ev in events if ev.get("is_soft_clue"))
+    unverified_cnt = max(0, len(events) - verified_cnt - soft_cnt)
+    tot = max(1, verified_cnt + soft_cnt + unverified_cnt)
+
+    _draw_box(page, pymupdf.Rect(36, 86, 559, 166), fill_hex="#FAF9F6", stroke_hex="#E4E0D8", radius_pt=9.0)
+    bar_hdr = "১. প্রমাণের নির্ভরযোগ্যতা (রঙিন অনুপাত বার)" if lang == "bn" else "1. Evidence Reliability Mix at a Glance"
+    page.insert_htmlbox(
+        pymupdf.Rect(48, 91, 547, 110),
+        f"<div style='font-size:8.6pt; font-weight:700; color:#1C1A17;'>{escape(bar_hdr)}</div>",
+        css=font_css,
+        archive=font_archive,
+    )
+    track_x, track_w, bar_y, bar_h = 48.0, 499.0, 114.0, 14.0
+    _draw_box(page, pymupdf.Rect(track_x, bar_y, track_x + track_w, bar_y + bar_h), fill_hex="#E4E0D8", stroke_hex=None, radius_pt=7.0)
+    cur_x = track_x
+    for seg_col, cnt in [("#059669", verified_cnt), ("#C68B1C", soft_cnt), ("#64748B", unverified_cnt)]:
+        if cnt <= 0:
+            continue
+        sw = max(12.0, (cnt / tot) * track_w)
+        end_x = min(track_x + track_w, cur_x + sw)
+        _draw_box(page, pymupdf.Rect(cur_x, bar_y, end_x, bar_y + bar_h), fill_hex=seg_col, stroke_hex=None, radius_pt=6.0)
+        cur_x = end_x
+
+    mix_chips = [
+        ("#059669", "#ECFDF5", f"{'সরকারি প্রমাণিত' if lang == 'bn' else 'Verified Registry'}: {verified_cnt}"),
+        ("#9A6B12", "#FDF8EE", f"{'প্রাথমিক সূত্র' if lang == 'bn' else 'Soft Clue'}: {soft_cnt}"),
+        ("#475569", "#F1F5F9", f"{'অযাচাইকৃত' if lang == 'bn' else 'Needs Check'}: {unverified_cnt}"),
+    ]
+    for c_i, (fg, bg, lbl) in enumerate(mix_chips):
+        cx0 = 48.0 + c_i * 116.0
+        _draw_box(page, pymupdf.Rect(cx0, 136, cx0 + 109, 156), fill_hex=bg, stroke_hex=fg, width=0.9, radius_pt=7.0)
+        page.insert_htmlbox(
+            pymupdf.Rect(cx0 + 4, 138, cx0 + 105, 155),
+            f"<div style='text-align:center; font-size:7pt; font-weight:700; color:{fg}; line-height:1.3;'>{escape(lbl)}</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+    telem = detail.get("pipeline_telemetry") or {}
+    if telem:
+        ai_txt = f"OCR: {telem.get('ocr_engine_used', 'digital')} • NER: {telem.get('ner_model_used', 'BERT')}"
+        page.insert_htmlbox(
+            pymupdf.Rect(398, 138, 547, 156),
+            f"<div style='text-align:right; font-size:6.6pt; color:#5C564E; line-height:1.3;'>{escape(_truncate(ai_txt, 34))}</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+
+    # Zone 2: Clean Color-Tagged Chronological Proof Table (y = 174..526 or 624)
+    structured = detail.get("structured_intake") or None
+    human_reviews = detail.get("human_reviews") or []
+    has_subzone = bool(structured or human_reviews)
+    max_rows = 4 if has_subzone else 8
+    action_map = PLAIN_ACTION_BN if lang == "bn" else PLAIN_ACTION_EN
+    edge_lookup = {e.get("edge_id"): e for e in (detail.get("edges") or []) if e.get("edge_id")}
+
+    rows_html = ""
+    for ev in events[:max_rows]:
+        dt = str(ev.get("event_date") or "N/A")
+        src = _truncate(_clean_text(ev.get("source_label_bn" if lang == "bn" else "source_label_en") or ev.get("source_label_en", "")), 28)
+        tgt = _truncate(_clean_text(ev.get("target_label_bn" if lang == "bn" else "target_label_en") or ev.get("target_label_en", "")), 28)
+        act = action_map.get(ev.get("event_type", ""), str(ev.get("event_type", "")))
+        amt = float(ev.get("amount_bdt") or 0)
+        amt_txt = format_bdt_short(amt, lang=lang) if amt > 0 else ("রেকর্ড" if lang == "bn" else "Record")
+
+        linked_edge = edge_lookup.get(ev.get("edge_id"), {})
+        db_code = _resolve_db_code(linked_edge or {"source_authority": ev.get("document_reference", ""), "event_type": ev.get("event_type", "")})
+        db_lbl, db_fg, db_bg = _db_badge_meta(db_code, lang)
+
+        st = str(ev.get("verification_status", "Unverified link"))
+        if ev.get("is_soft_clue"):
+            st_lbl, st_bg, st_fg = ("প্রাথমিক" if lang == "bn" else "Soft Clue"), "#FDF8EE", "#9A6B12"
+        elif st == "Verified fact":
+            st_lbl, st_bg, st_fg = ("যাচাইকৃত" if lang == "bn" else "Verified"), "#ECFDF5", "#059669"
+        else:
+            st_lbl, st_bg, st_fg = ("অযাচাইকৃত" if lang == "bn" else "Unverified"), "#F1F5F9", "#475569"
+
+        rows_html += f"""
+        <tr>
+          <td style="padding:5px 6px; border-bottom:1px solid #EEECE6; white-space:nowrap; color:#5C564E; font-size:7.2pt;">{escape(dt)}</td>
+          <td style="padding:5px 6px; border-bottom:1px solid #EEECE6; color:#1C1A17; line-height:1.32;">
+            <strong>{escape(act)}</strong><br/>
+            <span style="font-size:7pt; color:#5C564E;">{escape(src)} &rarr; {escape(tgt)}</span>
+          </td>
+          <td style="padding:5px 6px; border-bottom:1px solid #EEECE6; font-weight:700; white-space:nowrap; color:#1C1A17; font-size:7.4pt;">{escape(amt_txt)}</td>
+          <td style="padding:5px 6px; border-bottom:1px solid #EEECE6; white-space:nowrap;">
+            <span style="display:inline-block; background:{db_bg}; color:{db_fg}; border:1px solid {db_fg}; font-size:6.6pt; font-weight:700; padding:1.5px 6px; border-radius:6px; line-height:1.28;">{escape(db_lbl)}</span>
+          </td>
+          <td style="padding:5px 6px; border-bottom:1px solid #EEECE6; white-space:nowrap;">
+            <span style="display:inline-block; background:{st_bg}; color:{st_fg}; font-size:6.8pt; font-weight:700; padding:1.5px 6px; border-radius:6px; line-height:1.28;">{escape(st_lbl)}</span>
+          </td>
+        </tr>
+        """
+
+    if not rows_html:
+        empty_msg = "কোনো লেনদেন বা ঝুঁকিপূর্ণ সংযোগ পাওয়া যায়নি।" if lang == "bn" else "No adverse transfers or conflicting filings recorded."
+        rows_html = f"<tr><td colspan='5' style='padding:12px; color:#5C564E;'>{escape(empty_msg)}</td></tr>"
+
+    th = (
+        ("তারিখ", "কার্যক্রম ও পক্ষসমূহ", "মূল্য", "ডেটাবেস উৎস", "অবস্থা")
+        if lang == "bn"
+        else ("Date", "Action & Parties", "Value", "Source DB", "Status")
+    )
+    tbl_title = "২. কোন তারিখে কী ঘটেছে (সহজ প্রমাণ তালিকা)" if lang == "bn" else "2. Chronological Proof Table (Color-Tagged by Registry)"
+    table_bottom = 526.0 if has_subzone else 622.0
+    table_html = f"""
+    <div>
+      <div style="font-size:8.8pt; font-weight:700; color:#1C1A17; margin-bottom:5px; line-height:1.35;">{escape(tbl_title)}</div>
+      <table style="width:100%; border-collapse:collapse; border:1px solid #E4E0D8; font-size:7.5pt;">
+        <thead>
+          <tr style="background:#0B0F12; color:#FFFFFF; text-align:left;">
+            <th style="padding:5px 6px;">{escape(th[0])}</th>
+            <th style="padding:5px 6px;">{escape(th[1])}</th>
+            <th style="padding:5px 6px;">{escape(th[2])}</th>
+            <th style="padding:5px 6px;">{escape(th[3])}</th>
+            <th style="padding:5px 6px;">{escape(th[4])}</th>
+          </tr>
+        </thead>
+        <tbody>{rows_html}</tbody>
+      </table>
+    </div>
+    """
+    page.insert_htmlbox(pymupdf.Rect(36, 174, 559, table_bottom), table_html, css=font_css, archive=font_archive)
+
+    # Zone 3 (Conditional): Human Investigator Decision & Sign-Off OR AI Reasoning Summary Strip
+    human_reviews = detail.get("human_reviews") or []
+    if human_reviews:
+        _draw_box(page, pymupdf.Rect(36, 536, 559, 624), fill_hex="#F0FDFA", stroke_hex="#0F766E", width=1.1, radius_pt=9.0)
+        page.draw_rect(pymupdf.Rect(36, 536, 42.0, 624), color=None, fill=_hex_to_rgb("#0F766E"))
+        rev_hdr = (
+            "মানব তদন্তকারীর সিদ্ধান্ত ও অডিট অনুমোদন (Human Investigator Sign-Off)"
+            if lang == "bn"
+            else "HUMAN INVESTIGATOR VERIFICATION & SIGN-OFF"
+        )
+        rev_items_html = ""
+        for r in human_reviews[:2]:
+            st = str(r.get("status", "pending")).lower()
+            lbl = str(r.get("entity_label_bn" if lang == "bn" else "entity_label_en") or r.get("entity_label_bn", ""))
+            officer = str(r.get("reviewer_id") or "ANALYST-CONSOLE")
+            if st == "approved":
+                st_badge = "<span style='background:#059669; color:#FFFFFF; font-weight:700; padding:1.5px 6px; border-radius:4px;'>✓ CONFIRMED / নিশ্চিতকৃত</span>"
+                st_desc = "কর্মকর্তা সত্যতা নিশ্চিত করেছেন ও সিস্টেমে অন্তর্ভুক্ত করেছেন" if lang == "bn" else "Officer verified candidate identity against official records."
+            elif st == "rejected":
+                st_badge = "<span style='background:#B91C1C; color:#FFFFFF; font-weight:700; padding:1.5px 6px; border-radius:4px;'>✕ REJECTED / বাতিল</span>"
+                st_desc = "কর্মকর্তা ভিন্ন ব্যক্তি/সত্ত্বা হিসাবে চিহ্নিত করে সংকেত খারিজ করেছেন" if lang == "bn" else "Officer dismissed candidate match as different entity."
+            else:
+                st_badge = "<span style='background:#D97706; color:#FFFFFF; font-weight:700; padding:1.5px 6px; border-radius:4px;'>PENDING / মানব যাচাই বাকি</span>"
+                st_desc = "অফিসার পর্যালোচনার অপেক্ষায়" if lang == "bn" else "Awaiting investigator review."
+
+            rev_items_html += f"""
+            <div style="margin-top:3.5px; font-size:7.4pt; line-height:1.35; color:#1C1A17;">
+              {st_badge} &nbsp; <strong>{escape(_truncate(lbl, 48))}</strong> &nbsp;&bull;&nbsp; <span style="color:#5C564E;">Officer: {escape(officer)}</span><br/>
+              <span style="font-size:7pt; color:#44403C; margin-left:2px;">&rarr; {escape(st_desc)}</span>
+            </div>
+            """
+        page.insert_htmlbox(
+            pymupdf.Rect(48, 540, 547, 620),
+            f"<div style='font-size:7.8pt; font-weight:700; color:#0F766E; line-height:1.25;'>{escape(rev_hdr)}</div>{rev_items_html}",
+            css=font_css,
+            archive=font_archive,
+        )
+    elif structured:
+        _draw_box(page, pymupdf.Rect(36, 540, 559, 622), fill_hex="#FDF8EE", stroke_hex="#EADBC0", radius_pt=9.0)
+        nstats = structured.get("normalization_stats") or {}
+        sum_txt = _truncate(structured.get("normalized_summary_bn" if lang == "bn" else "normalized_summary_en", ""), 145)
+        ai_hdr = "AI রিজনিং: অগোছালো লেখা থেকে গোছানো নথি" if lang == "bn" else "AI REASONING — RAW NOTES ORGANIZED"
+        ai_stats = (
+            f"Score: {structured.get('input_quality_score', 0)}%  |  "
+            f"Amounts: {nstats.get('amounts_normalized', 0)}  |  "
+            f"Dates: {nstats.get('dates_normalized', 0)}  |  "
+            f"Clauses: {nstats.get('clauses_reconstructed', 0)}"
+        )
+        page.insert_htmlbox(
+            pymupdf.Rect(48, 546, 547, 616),
+            f"<div style='font-size:7.6pt; font-weight:700; color:#9A6B12; line-height:1.3;'>{escape(ai_hdr)} &nbsp;&bull;&nbsp; <span style='color:#1C1A17;'>{escape(ai_stats)}</span></div>"
+            f"<div style='font-size:7.5pt; color:#1C1A17; line-height:1.4; margin-top:4px;'>{escape(sum_txt)}</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+
+    # Zone 4: Layman "3 Golden Rules to Read This Brief" Cards (y = 632..778)
+    rules_hdr = "সহজ ৩টি নিয়মে রিপোর্টটি বুঝুন" if lang == "bn" else "HOW TO READ THIS BRIEF — 3 GOLDEN RULES"
+    page.insert_htmlbox(
+        pymupdf.Rect(36, 632, 559, 650),
+        f"<div style='font-size:8.6pt; font-weight:700; color:#1C1A17; line-height:1.3;'>{escape(rules_hdr)}</div>",
+        css=font_css,
+        archive=font_archive,
+    )
+
+    if lang == "bn":
+        rules = [
+            ("#059669", "#ECFDF5", "#A7F3D0", "১", "সবুজ = সরকারি মিল", "সবুজ ব্যাজ মানে সরকারি বা ব্যাংক ডেটাবেসে সরাসরি মিল পাওয়া গেছে।"),
+            ("#C68B1C", "#FDF8EE", "#EADBC0", "২", "সংকেত মানেই অপরাধ নয়", "লুপ বা একই ঠিকানা মানেই অপরাধ নয়; এটি কেবল তদন্তের সূত্র।"),
+            ("#1E293B", "#F5F4F0", "#D5D0C5", "৩", "মানুষের চূড়ান্ত সিদ্ধান্ত", "সব নথি দেখে অনুমোদিত মানব তদন্তকারী চূড়ান্ত সিদ্ধান্ত নেবেন।"),
+        ]
+    else:
+        rules = [
+            ("#059669", "#ECFDF5", "#A7F3D0", "1", "Green = Official Match", "Green verified tags come straight from official procurement or bank registries."),
+            ("#C68B1C", "#FDF8EE", "#EADBC0", "2", "Signal ≠ Instant Guilt", "A money loop or shared address is an audit clue — inspect invoices first."),
+            ("#1E293B", "#F5F4F0", "#D5D0C5", "3", "Human Final Judgment", "Software gathers proof paths; trained human auditors make the final call."),
+        ]
+
+    for idx, (fg, bg, bd, num_lbl, r_title, r_body) in enumerate(rules):
+        rx = 36.0 + idx * 177.0
+        rw, ry, rh = 169.0, 654.0, 122.0
+        _draw_box(page, pymupdf.Rect(rx, ry, rx + rw, ry + rh), fill_hex=bg, stroke_hex=bd, width=1.1, radius_pt=9.0)
+        _draw_box(page, pymupdf.Rect(rx + 10, ry + 11, rx + 30, ry + 31), fill_hex=fg, stroke_hex=None, radius_pt=10.0)
+        page.insert_htmlbox(
+            pymupdf.Rect(rx + 10, ry + 13, rx + 30, ry + 29),
+            f"<div style='text-align:center; font-size:8.2pt; font-weight:700; color:#FFFFFF; line-height:1.25;'>{escape(num_lbl)}</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+        page.insert_htmlbox(
+            pymupdf.Rect(rx + 36, ry + 11, rx + rw - 8, ry + 34),
+            f"<div style='font-size:8.2pt; font-weight:700; color:{fg}; line-height:1.3;'>{escape(r_title)}</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+        page.insert_htmlbox(
+            pymupdf.Rect(rx + 10, ry + 39, rx + rw - 8, ry + rh - 8),
+            f"<div style='font-size:7.6pt; color:#1C1A17; line-height:1.45;'>{escape(r_body)}</div>",
+            css=font_css,
+            archive=font_archive,
+        )
+
+    _draw_footer(page, 3, generated_at, lang, font_css, font_archive)
+
+
+def build_visual_pdf_report(detail: Dict[str, Any], lang: str = "en", mask_pii: bool = True) -> bytes:
+    """Render a colorful, diagram-driven, jargon-free multilingual 3-page Visual Brief PDF."""
+    supported_langs = {"bn", "en", "es", "fr", "de", "ar", "hi", "zh", "ja"}
+    lang = lang.lower() if lang and lang.lower() in supported_langs else "en"
+    generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    ref_id = f"NP-{detail.get('case_id', 'CASE').replace('CASE_', '').split('_')[0]}-{detail.get('contract_id', 'DOC')}"
+
+    font_css, font_archive = _font_setup()
+    doc = pymupdf.open()
+    a4_w, a4_h = 595, 842
+
+    p1 = doc.new_page(width=a4_w, height=a4_h)
+    _render_page1(p1, detail, ref_id, generated_at, lang, mask_pii, font_css, font_archive)
+
+    p2 = doc.new_page(width=a4_w, height=a4_h)
+    _render_page2(p2, detail, ref_id, generated_at, lang, mask_pii, font_css, font_archive)
+
+    p3 = doc.new_page(width=a4_w, height=a4_h)
+    _render_page3(p3, detail, ref_id, generated_at, lang, mask_pii, font_css, font_archive)
+
+    doc.subset_fonts()
+    pdf_bytes = doc.tobytes(garbage=4, deflate=True)
+    doc.close()
+    return pdf_bytes

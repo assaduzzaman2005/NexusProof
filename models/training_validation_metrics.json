@@ -1,0 +1,346 @@
+{
+  "generated_at": "2026-11-18T19:28:27.958031+00:00",
+  "kaggle_orchestration": {
+    "status": {
+      "configured": true,
+      "username": "demo_kaggle_user_replace_me (override in .env)",
+      "is_placeholder_username": true,
+      "key_masked": "KGAT_88b1...f04e",
+      "local_kaggle_json_exists": true,
+      "local_access_token_exists": true,
+      "mode": "offline_gpu_training_only"
+    },
+    "credential_sync": {
+      "status": "configured",
+      "kaggle_json_path": "C:\\Users\\Akash\\.kaggle\\kaggle.json",
+      "access_token_path": "C:\\Users\\Akash\\.kaggle\\access_token",
+      "masked": "KGAT_88b1...f04e"
+    },
+    "gpu_kernel_artifact": {
+      "kernel_dir": "D:\\Downloads\\H__Project\\models\\kaggle_gpu_kernel",
+      "metadata_path": "D:\\Downloads\\H__Project\\models\\kaggle_gpu_kernel\\kernel-metadata.json",
+      "script_path": "D:\\Downloads\\H__Project\\models\\kaggle_gpu_kernel\\nexusproof_kaggle_gpu_train.py",
+      "push_command": "kaggle kernels push -p \"D:\\Downloads\\H__Project\\models\\kaggle_gpu_kernel\""
+    },
+    "connectivity_check": {
+      "credential_sync": {
+        "status": "configured",
+        "kaggle_json_path": "C:\\Users\\Akash\\.kaggle\\kaggle.json",
+        "access_token_path": "C:\\Users\\Akash\\.kaggle\\access_token",
+        "masked": "KGAT_88b1...f04e"
+      },
+      "sdk_installed": true,
+      "auth_verified": true,
+      "note": "Kaggle is strictly reserved for offline GPU training and dataset/weight downloads.",
+      "sample_query_count": 20
+    }
+  },
+  "local_models": {
+    "ocr_engine": {
+      "engine": "rapidocr-onnxruntime (PaddleOCR PP-OCRv4 ONNX)",
+      "pdf_engine": "PyMuPDF (fitz) hybrid text + rendered image OCR",
+      "status": "ready",
+      "initialized_at": "2026-11-18T19:27:19.909487+00:00"
+    },
+    "ner_backbone": {
+      "model": "dslim/bert-base-NER",
+      "path": "D:\\Downloads\\H__Project\\models\\bert-base-ner",
+      "source": "cached_local",
+      "status": "ready"
+    }
+  },
+  "entity_extractor_training": {
+    "model_path": "D:\\Downloads\\H__Project\\models\\entity_extractor.joblib",
+    "train_samples": 1880,
+    "eval_samples": 470,
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "macro_precision": 1.0,
+    "macro_recall": 1.0,
+    "classes": [
+      "COMPANY",
+      "CONTRACT_AMOUNT",
+      "DATE",
+      "OFFICIAL",
+      "PAYEE_ACCOUNT",
+      "PERSON",
+      "TENDER_CONTRACT_ID"
+    ]
+  },
+  "entity_resolution_training": {
+    "model_path": "D:\\Downloads\\H__Project\\models\\entity_matcher.joblib",
+    "train_pairs": 1400,
+    "eval_pairs": 350,
+    "accuracy": 1.0,
+    "f1": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "strict_nid_guardrail": "Fuzzy pairs without verified primary NID are strictly gated as Unverified link."
+  },
+  "sample_pdf_ocr_ner_validation": {
+    "pdf_path": "D:\\Downloads\\H__Project\\dataset\\nexusproof_sample_ocr_contracts_pack.pdf",
+    "pages_processed": 4,
+    "avg_ocr_confidence": 0.9259,
+    "total_entities_extracted": 41,
+    "entities_by_category": {
+      "COMPANY": 13,
+      "OFFICIAL": 4,
+      "DATE": 6,
+      "TENDER_CONTRACT_ID": 9,
+      "CONTRACT_AMOUNT": 5,
+      "PAYEE_ACCOUNT": 1,
+      "PERSON": 3
+    },
+    "sample_entities": [
+      {
+        "entity_type": "COMPANY",
+        "value": "ABC Construction Ltd",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "A_EGP_OCDS Awarded Contractor এ.বি.সি কনস্ট্রাাকশন লিমিটেড (ABC Construction Ltd.) — প্লট ৪২, রোড ১১, বনানী, ঢাকা-১২১৩ RJSC Reg: C-189402/2021 | BIN: 002847561-0202 Contract Value (BDT) BDT 8,42,00,000",
+        "confidence": 0.93,
+        "extraction_method": "model_extracted_domain_ner",
+        "detected_identifier": "C-189402/2021",
+        "matched_node_id": "COMP-0002",
+        "matched_label": "ABC Construction Ltd.",
+        "verification_status": "Verified fact",
+        "match_confidence": 0.99,
+        "requires_human_review": false,
+        "resolution_reason": "Exact RJSC/Trade registration match (C-189402/2021)."
+      },
+      {
+        "entity_type": "COMPANY",
+        "value": "ABC Construction Ltd. (CBL-2002)",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "0002 (iBAS++) 2025-04- 25 ডিএনসিসি ট্রেজারি (SBL- DNCC-001) ABC Construction Ltd. (CBL-2002) 4,20,00,000 BDT TX-2025- 00003 (INV- 881) 2025-05- 02 ABC Construction Ltd. (COMP-0002) মেঘনা সাব-কন্ট্রাাক্টিংং (Subco",
+        "confidence": 0.93,
+        "extraction_method": "model_extracted_domain_ner",
+        "detected_identifier": "MISSING_REG_NO",
+        "matched_node_id": "COMP-0002",
+        "matched_label": "ABC Construction Ltd.",
+        "verification_status": "Unverified link",
+        "match_confidence": 0.7925,
+        "requires_human_review": true,
+        "resolution_reason": "Fuzzy company name match (79.2%) without verified RJSC Reg/BIN. Queued as Candidate Match — Pending Human Review."
+      },
+      {
+        "entity_type": "COMPANY",
+        "value": "ABC Construction Ltd. (COMP-0002)",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "2002) 4,20,00,000 BDT TX-2025- 00003 (INV- 881) 2025-05- 02 ABC Construction Ltd. (COMP-0002) মেঘনা সাব-কন্ট্রাাক্টিংং (Subcontractor B) 1,85,00,000 BDT TX-2025- 00004 (RTGS) 2025-05- 06 মেঘনা সাব-কন্ট্রাাক্টিংং (",
+        "confidence": 0.93,
+        "extraction_method": "model_extracted_domain_ner",
+        "detected_identifier": "MISSING_REG_NO",
+        "matched_node_id": "COMP-0002",
+        "matched_label": "ABC Construction Ltd.",
+        "verification_status": "Unverified link",
+        "match_confidence": 0.7778,
+        "requires_human_review": true,
+        "resolution_reason": "Fuzzy company name match (77.8%) without verified RJSC Reg/BIN. Queued as Candidate Match — Pending Human Review."
+      },
+      {
+        "entity_type": "OFFICIAL",
+        "value": "Engr. Md. Kamrul Hasan",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "udget: BDT 8,50,00,000 TEC Chairperson (Official O) প্রকৌশলী মোঃঃ কামরুল হাসান (Engr. Md. Kamrul Hasan) — তত্ত্বাাবধায়ক প্রকৌশলী ও টিইসি সভাপতি NID: 1975331003 | GEMS: GOV-CADRE-15003 Beneficial Owner (Schedule X) ফারহানা হাসান (Farhana Ha",
+        "confidence": 0.93,
+        "extraction_method": "model_extracted_domain_ner",
+        "detected_identifier": "1975331003",
+        "matched_node_id": "PER-0003",
+        "matched_label": "Engr. Md. Kamrul Hasan (Official O)",
+        "verification_status": "Verified fact",
+        "match_confidence": 1.0,
+        "requires_human_review": false,
+        "resolution_reason": "Exact verified 10/17-digit NID match (1975331003)."
+      },
+      {
+        "entity_type": "DATE",
+        "value": "2025-04-12",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "স্মাারক নং (NOA Memo No.): 46.10.0000.018.14.089.25-409 | তারিখ (Award Date): 2025-04-12 | e-GP",
+        "confidence": 0.97,
+        "extraction_method": "model_extracted_pattern_verifier",
+        "detected_identifier": "2025-04-12",
+        "matched_node_id": null,
+        "matched_label": "2025-04-12",
+        "verification_status": "Verified fact",
+        "match_confidence": 0.98,
+        "requires_human_review": false,
+        "resolution_reason": "Structured identifier / financial value directly parsed from document."
+      },
+      {
+        "entity_type": "TENDER_CONTRACT_ID",
+        "value": "EGP-TND-2025-0002",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "Tender ID: EGP-TND-2025-0002 (OCID: ocds-bd-egp-2025-0002)",
+        "confidence": 0.97,
+        "extraction_method": "model_extracted_pattern_verifier",
+        "detected_identifier": "EGP-TND-2025-0002",
+        "matched_node_id": null,
+        "matched_label": "EGP-TND-2025-0002",
+        "verification_status": "Verified fact",
+        "match_confidence": 0.98,
+        "requires_human_review": false,
+        "resolution_reason": "Structured identifier / financial value directly parsed from document."
+      },
+      {
+        "entity_type": "TENDER_CONTRACT_ID",
+        "value": "ocds-bd-egp-2025-0002",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "Tender ID: EGP-TND-2025-0002 (OCID: ocds-bd-egp-2025-0002)",
+        "confidence": 0.97,
+        "extraction_method": "model_extracted_pattern_verifier",
+        "detected_identifier": "ocds-bd-egp-2025-0002",
+        "matched_node_id": null,
+        "matched_label": "ocds-bd-egp-2025-0002",
+        "verification_status": "Verified fact",
+        "match_confidence": 0.98,
+        "requires_human_review": false,
+        "resolution_reason": "Structured identifier / financial value directly parsed from document."
+      },
+      {
+        "entity_type": "TENDER_CONTRACT_ID",
+        "value": "CNT-2025-0002",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "CNT-2025-0002 — বনানী-গুলশান আঞ্চলিক",
+        "confidence": 0.97,
+        "extraction_method": "model_extracted_pattern_verifier",
+        "detected_identifier": "CNT-2025-0002",
+        "matched_node_id": "CNT-2025-0002",
+        "matched_label": "CNT-2025-0002",
+        "verification_status": "Verified fact",
+        "match_confidence": 0.98,
+        "requires_human_review": false,
+        "resolution_reason": "Structured identifier / financial value directly parsed from document."
+      },
+      {
+        "entity_type": "COMPANY",
+        "value": "Construction Ltd",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "Construction Ltd.) — প্লট ৪২, রোড ১১, বনানী,",
+        "confidence": 0.92,
+        "extraction_method": "model_extracted_domain_ner",
+        "detected_identifier": "MISSING_REG_NO",
+        "matched_node_id": "COMP-0002",
+        "matched_label": "ABC Construction Ltd.",
+        "verification_status": "Unverified link",
+        "match_confidence": 0.8649,
+        "requires_human_review": true,
+        "resolution_reason": "Fuzzy company name match (86.5%) without verified RJSC Reg/BIN. Queued as Candidate Match — Pending Human Review."
+      },
+      {
+        "entity_type": "CONTRACT_AMOUNT",
+        "value": "BDT 8,42,00,000.00",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "BDT 8,42,00,000.00 (আট কোটি বিয়াাল্লিশ লক্ষ",
+        "confidence": 0.97,
+        "extraction_method": "model_extracted_pattern_verifier",
+        "detected_identifier": "BDT 8,42,00,000.00",
+        "matched_node_id": null,
+        "matched_label": "BDT 8,42,00,000.00",
+        "verification_status": "Verified fact",
+        "match_confidence": 0.98,
+        "requires_human_review": false,
+        "resolution_reason": "Structured identifier / financial value directly parsed from document."
+      },
+      {
+        "entity_type": "CONTRACT_AMOUNT",
+        "value": "BDT 8,50,00,000",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "Est. Budget: BDT 8,50,00,000",
+        "confidence": 0.97,
+        "extraction_method": "model_extracted_pattern_verifier",
+        "detected_identifier": "BDT 8,50,00,000",
+        "matched_node_id": null,
+        "matched_label": "BDT 8,50,00,000",
+        "verification_status": "Verified fact",
+        "match_confidence": 0.98,
+        "requires_human_review": false,
+        "resolution_reason": "Structured identifier / financial value directly parsed from document."
+      },
+      {
+        "entity_type": "PAYEE_ACCOUNT",
+        "value": "CBL-2002",
+        "page": 1,
+        "document_reference": "nexusproof_sample_ocr_contracts_pack.pdf#page=1",
+        "text_excerpt": "(CBL-2002)",
+        "confidence": 0.97,
+        "extraction_method": "model_extracted_pattern_verifier",
+        "detected_identifier": "CBL-2002",
+        "matched_node_id": null,
+        "matched_label": "CBL-2002",
+        "verification_status": "Verified fact",
+        "match_confidence": 0.98,
+        "requires_human_review": false,
+        "resolution_reason": "Structured identifier / financial value directly parsed from document."
+      }
+    ]
+  },
+  "deterministic_rule_engine_validation": {
+    "deterministic_reproducibility_100pct": true,
+    "graph_nodes": 698,
+    "graph_edges": 405,
+    "verified_payment_edges": 154,
+    "case_checks": [
+      {
+        "case_id": "CASE_1_CLEAN_PROCUREMENT",
+        "contract_id": "CNT-2025-0001",
+        "overall_status": "No matching evidence found",
+        "triggered_rules": [],
+        "status_match_ground_truth": true,
+        "rules_match_reference_output": true,
+        "financial_cycle_flag_correct": true,
+        "passed": true
+      },
+      {
+        "case_id": "CASE_2_VERIFIED_CONFLICT_AND_PAYMENT_PATH",
+        "contract_id": "CNT-2025-0002",
+        "overall_status": "Potential concern",
+        "triggered_rules": [
+          "RULE_A_POTENTIAL_CONFLICT_OF_INTEREST",
+          "RULE_B_PAYMENT_PATH_TO_CONNECTED_PARTY"
+        ],
+        "status_match_ground_truth": true,
+        "rules_match_reference_output": true,
+        "financial_cycle_flag_correct": true,
+        "passed": true
+      },
+      {
+        "case_id": "CASE_3_AMBIGUOUS_IDENTITY_HUMAN_REVIEW",
+        "contract_id": "CNT-2025-0003",
+        "overall_status": "Unverified link",
+        "triggered_rules": [
+          "RULE_ENTITY_RESOLUTION_CANDIDATE_HOLD"
+        ],
+        "status_match_ground_truth": true,
+        "rules_match_reference_output": true,
+        "financial_cycle_flag_correct": true,
+        "passed": true
+      },
+      {
+        "case_id": "CASE_4_TRUE_FINANCIAL_CYCLE",
+        "contract_id": "CNT-2025-0004",
+        "overall_status": "Potential concern",
+        "triggered_rules": [
+          "RULE_C_TRUE_DIRECTED_TRANSACTION_CYCLE"
+        ],
+        "status_match_ground_truth": true,
+        "rules_match_reference_output": true,
+        "financial_cycle_flag_correct": true,
+        "passed": true
+      }
+    ],
+    "case_5_deceased_anomalies_count": 1,
+    "case_5_match_reference": true
+  }
+}

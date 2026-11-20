@@ -1,0 +1,6 @@
+{
+  "engine": "rapidocr-onnxruntime (PaddleOCR PP-OCRv4 ONNX)",
+  "pdf_engine": "PyMuPDF (fitz) hybrid text + rendered image OCR",
+  "status": "ready",
+  "initialized_at": "2026-11-18T19:27:19.909487+00:00"
+}
