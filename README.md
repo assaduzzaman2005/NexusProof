@@ -8,9 +8,44 @@
 
 > **NexusProof** is an institutional  forensic verification engine designed to detect tender  manipulation, circular financial transaction cycles, hidden beneficial ownership, and conflict of interest across **6 public and restricted registries**.
 
-----
+---
 
-##  🌟 Key Capabilities
+## 🌐 Live Interactive Demo (Powered by Free Kaggle GPU)
+
+You can experience the fully functional **NexusProof** platform live directly in your browser!
+
+### ⚡ 4-Step Quick Demo Setup
+
+1. **Start the Free GPU Backend on Kaggle:**  
+   Open a new notebook on [Kaggle](https://www.kaggle.com/code) with both **GPU T4** accelerators enabled and **Internet ON**. Run the following commands in a code cell:
+   ```bash
+   !git clone https://github.com/assaduzzaman2005/NexusProof.git
+   %cd NexusProof
+   !python models/kaggle_gpu_kernel/kaggle_gpu_live_server.py
+   ```
+
+2. **Copy the Public URL:**  
+   Once the server starts, copy the **first PUBLIC API URL** (e.g. `https://xxxx.trycloudflare.com`).
+
+3. **Connect to the Live Frontend:**  
+   Visit **[NexusProof Live Demo](https://nexus-proof.vercel.app/)**, go to the **API** section in the header, paste the copied URL, and click **Save & Connect**.
+
+4. **Test the Project!**  
+   Now you can test the full software in real-time with full GPU acceleration!
+
+---
+
+### 📥 Download Sample Test Document
+
+To test the software, you'll need a PDF or text document. You can download our verified sample audit PDF from the following link:
+
+👉 **[Download the Sample PDF](https://drive.google.com/file/d/10ncuFpnjE0ZJjt_4UHppQsedkWDAbRnr/view?usp=sharing)**
+
+*(You can either upload this PDF into the document intake area or paste raw text from it into the AI reasoning field to test 100% extraction parity, circular transaction ring detection, and automated 3-page infographic PDF dossier generation).*
+
+---
+
+## 🌟 Key Capabilities
 
 * **Deterministic Cross-Registry Audit Engine:** Deterministic rule-based checks spanning 6 simulated and live registries:
   1. `BPPA_EGP` — Public Procurement & e-Tenders
