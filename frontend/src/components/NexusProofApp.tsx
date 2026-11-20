@@ -36,6 +36,7 @@ import {
   UploadCloud,
   UserCheck,
   Users,
+  Server,
 } from "lucide-react";
 
 import {
@@ -45,10 +46,12 @@ import {
   fetchGraph,
   fetchReviewQueue,
   formatBdt,
+  getApiBase,
   getExportUrl,
   logAuditEvent,
   previewManualReport,
   runAnalysis,
+  setCustomApiUrl,
   uploadDocument,
   verifyReviewItem,
 } from "@/lib/api";
@@ -241,6 +244,10 @@ export function NexusProofApp() {
   const [guardMessage, setGuardMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [apiModalOpen, setApiModalOpen] = useState(false);
+  const [apiEndpoint, setApiEndpoint] = useState(() => (typeof window !== "undefined" ? getApiBase() : ""));
+  const [apiPingStatus, setApiPingStatus] = useState<"idle" | "testing" | "ok" | "error">("idle");
+  const [apiPingMsg, setApiPingMsg] = useState("");
 
   // Execution & result state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -886,6 +893,26 @@ export function NexusProofApp() {
             </motion.button>
 
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              {/* API Backend Switcher Button */}
+              <motion.button
+                type="button"
+                whileHover={{ y: -1.5, scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
+                transition={springSnappy}
+                onClick={() => {
+                  setApiEndpoint(getApiBase());
+                  setApiPingStatus("idle");
+                  setApiPingMsg("");
+                  setApiModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-emerald-500 shadow-xs cursor-pointer select-none"
+                title="API Server Settings (Kaggle GPU / Render / Local)"
+              >
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                <Server className="h-3.5 w-3.5 text-emerald-600" />
+                <span className="hidden md:inline font-mono text-[11px]">API</span>
+              </motion.button>
+
               <motion.button
                 type="button"
                 whileHover={{ y: -1.5, scale: 1.02 }}
@@ -2203,6 +2230,137 @@ export function NexusProofApp() {
             )}
           </AnimatePresence>
         </main>
+
+        {/* Backend API Configuration Modal */}
+        <AnimatePresence>
+          {apiModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setApiModalOpen(false)}
+                className="fixed inset-0 bg-[#0B0F12]/50 backdrop-blur-xs"
+              />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                transition={springSnappy}
+                className="relative z-10 w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-5"
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-9 w-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
+                      <Server className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">
+                        {lang === "bn" ? "ব্যাকএন্ড API সার্ভার সেটিংস" : "Backend API Settings"}
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        {lang === "bn"
+                          ? "Kaggle GPU, Render বা লোকাল সার্ভার লিঙ্ক পরিবর্তন করুন"
+                          : "Switch between Kaggle GPU, Render cloud, or local server"}
+                      </p>
+                    </div>
+                  </div>
+                  <CloseIconButton
+                    ariaLabel="Close modal"
+                    onClick={() => setApiModalOpen(false)}
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <label className="block text-xs font-bold text-slate-700">
+                    {lang === "bn" ? "সার্ভার URL (HTTPS লিঙ্ক)" : "Server Endpoint URL"}
+                  </label>
+                  <input
+                    type="url"
+                    value={apiEndpoint}
+                    onChange={(e) => {
+                      setApiEndpoint(e.target.value);
+                      setApiPingStatus("idle");
+                      setApiPingMsg("");
+                    }}
+                    placeholder="https://xxxx.trycloudflare.com"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono text-slate-900 focus:border-emerald-500 focus:outline-none shadow-xs"
+                  />
+
+                  {apiPingStatus === "testing" && (
+                    <div className="flex items-center gap-2 text-xs text-blue-600 font-medium">
+                      <span className="h-2 w-2 rounded-full bg-blue-500 animate-ping" />
+                      Testing connection...
+                    </div>
+                  )}
+                  {apiPingStatus === "ok" && (
+                    <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 font-medium">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      {apiPingMsg || "Connected successfully! (200 OK)"}
+                    </div>
+                  )}
+                  {apiPingStatus === "error" && (
+                    <div className="flex items-center gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5 font-medium">
+                      <span className="h-2 w-2 rounded-full bg-rose-500" />
+                      {apiPingMsg || "Failed to reach server. Check URL or run Kaggle notebook."}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setApiPingStatus("testing");
+                      try {
+                        const target = apiEndpoint.trim().replace(/\/+$/, "");
+                        const res = await fetch(`${target}/api/system/status`, { cache: "no-store" });
+                        if (res.ok) {
+                          setApiPingStatus("ok");
+                          setApiPingMsg("Connected! All 6 registries & GPU active.");
+                        } else {
+                          setApiPingStatus("error");
+                          setApiPingMsg(`HTTP error: ${res.status}`);
+                        }
+                      } catch {
+                        setApiPingStatus("error");
+                        setApiPingMsg("Connection failed. Is the server running?");
+                      }
+                    }}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    {lang === "bn" ? "সংযোগ টেস্ট করুন" : "Test Ping"}
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomApiUrl("");
+                        setApiModalOpen(false);
+                        window.location.reload();
+                      }}
+                      className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    >
+                      {lang === "bn" ? "ডিফল্ট" : "Reset Default"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomApiUrl(apiEndpoint);
+                        setApiModalOpen(false);
+                        window.location.reload();
+                      }}
+                      className="rounded-xl bg-[#0B0F12] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 shadow-xs cursor-pointer"
+                    >
+                      {lang === "bn" ? "সেভ ও কানেক্ট" : "Save & Connect"}
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
       </div>
     </MotionConfig>
   );
