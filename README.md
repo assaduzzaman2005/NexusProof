@@ -146,7 +146,7 @@ npm install
 # Start development server
 npm run dev
 ```
-Dashboard will be available at `http://localhost:3000`.
+The dashboard will be available at `http://localhost:3000`.
 
 ---
 
