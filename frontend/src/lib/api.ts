@@ -242,16 +242,29 @@ export function formatBdtExact(amount?: number | null): string {
   return `BDT ${parts.join(",")},${last3}`;
 }
 
+const UNIT_LABELS_9L: Record<Language, { crore: string; lakh: string }> = {
+  bn: { crore: "কোটি", lakh: "লাখ" },
+  en: { crore: "Crore", lakh: "Lakh" },
+  hi: { crore: "करोड़", lakh: "लाख" },
+  es: { crore: "Cr", lakh: "L" },
+  fr: { crore: "Cr", lakh: "L" },
+  de: { crore: "Cr", lakh: "L" },
+  ar: { crore: "كرور", lakh: "لاك" },
+  zh: { crore: "千万", lakh: "十万" },
+  ja: { crore: "千万", lakh: "十万" },
+};
+
 export function formatBdt(amount?: number | null, lang: Language = "en"): string {
   if (!amount || Number.isNaN(amount)) return "BDT 0";
   const exact = formatBdtExact(amount);
+  const units = UNIT_LABELS_9L[lang] || UNIT_LABELS_9L.en;
   if (amount >= 10_000_000) {
     const crore = (amount / 10_000_000).toFixed(2);
-    return `${exact} (${crore} ${lang === "bn" ? "কোটি" : "Crore"})`;
+    return `${exact} (${crore} ${units.crore})`;
   }
   if (amount >= 100_000) {
     const lakh = (amount / 100_000).toFixed(2);
-    return `${exact} (${lakh} ${lang === "bn" ? "লাখ" : "Lakh"})`;
+    return `${exact} (${lakh} ${units.lakh})`;
   }
   return exact;
 }

@@ -14,6 +14,7 @@ import {
 
 import { formatBdt } from "@/lib/api";
 import type { Language } from "@/lib/i18n";
+import { UI_TRANSLATIONS } from "@/lib/translations";
 import {
   cleanEntityDisplayName,
   cleanExcerptForDisplay,
@@ -36,15 +37,14 @@ export function DocumentEvidencePanel({
   lang,
   maskPii,
 }: DocumentEvidencePanelProps) {
+  const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
   const [subTab, setSubTab] = useState<"entities" | "identifiers" | "relationships">("entities");
   const [intakeView, setIntakeView] = useState<"organized" | "raw">("organized");
 
   if (!uploadedDoc) {
     return (
       <div className="rounded-2xl border border-[#E4E0D8] bg-white p-6 text-sm text-[#5C564E]">
-        {lang === "bn"
-          ? "এই কেসটি সরাসরি সরকারি রেজিস্ট্রি রেকর্ড থেকে লোড করা হয়েছে। OCR ও NER টেলিমেট্রি দেখতে যেকোনো PDF, ছবি বা CSV ডকুমেন্ট আপলোড করুন অথবা ম্যানুয়াল প্রতিবেদন লিখুন।"
-          : "This record was loaded directly from indexed government registries. Upload a PDF/image/CSV document or type a messy manual field report to inspect live AI structuring, OCR/NER extraction vs registry verification."}
+        {t.docNoUploadHint}
       </div>
     );
   }
@@ -76,9 +76,7 @@ export function DocumentEvidencePanel({
               </AnimatedIcon>
               <div>
                 <h4 className="text-base font-bold text-[#1C1A17]">
-                  {lang === "bn"
-                    ? "AI রিজনিং: অগোছালো প্রতিবেদন থেকে সুবিন্যস্ত ইনটেক"
-                    : "AI Reasoning: Unstructured Field Report to Structured Dossier"}
+                  {t.docAiReasoningTitle}
                 </h4>
                 <p className="text-xs sm:text-sm text-[#5C564E]">
                   {lang === "bn"
@@ -90,7 +88,7 @@ export function DocumentEvidencePanel({
 
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-[#EADBC0] bg-white px-3 py-1 text-xs font-bold text-[#9A6B12] font-mono tabular-nums">
-                {lang === "bn" ? "স্কোর:" : "Completeness:"} {structured.input_quality_score}%
+                {t.docScoreLabel} {structured.input_quality_score}%
               </span>
               <span className="rounded-full border border-[#E4E0D8] bg-white px-3 py-1 text-xs font-semibold text-[#1C1A17] uppercase">
                 {structured.detected_language}
@@ -102,7 +100,7 @@ export function DocumentEvidencePanel({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="rounded-xl border border-[#E4E0D8] bg-white p-3">
               <p className="text-[#787166] font-semibold">
-                {lang === "bn" ? "অর্থ প্রমিতকরণ" : "Amounts Normalized"}
+                {t.docMetricAmounts}
               </p>
               <p className="text-base font-bold text-[#1C1A17] mt-0.5 font-mono tabular-nums">
                 {structured.normalization_stats.amounts_normalized}
@@ -110,7 +108,7 @@ export function DocumentEvidencePanel({
             </div>
             <div className="rounded-xl border border-[#E4E0D8] bg-white p-3">
               <p className="text-[#787166] font-semibold">
-                {lang === "bn" ? "তারিখ প্রমিতকরণ" : "Dates Standardized"}
+                {t.docMetricDates}
               </p>
               <p className="text-base font-bold text-[#1C1A17] mt-0.5 font-mono tabular-nums">
                 {structured.normalization_stats.dates_normalized}
@@ -118,7 +116,7 @@ export function DocumentEvidencePanel({
             </div>
             <div className="rounded-xl border border-[#E4E0D8] bg-white p-3">
               <p className="text-[#787166] font-semibold">
-                {lang === "bn" ? "বিন্যস্ত ধাপ" : "Clauses Reconstructed"}
+                {t.docMetricClauses}
               </p>
               <p className="text-base font-bold text-[#1C1A17] mt-0.5 font-mono tabular-nums">
                 {structured.normalization_stats.clauses_reconstructed}
@@ -126,7 +124,7 @@ export function DocumentEvidencePanel({
             </div>
             <div className="rounded-xl border border-[#E4E0D8] bg-white p-3">
               <p className="text-[#787166] font-semibold">
-                {lang === "bn" ? "সফট সূত্র সতর্কতা" : "Soft Clues Flagged"}
+                {t.docMetricSoftClues}
               </p>
               <p className="text-base font-bold text-[#1C1A17] mt-0.5 font-mono tabular-nums">
                 {structured.normalization_stats.soft_clues_flagged}
@@ -142,25 +140,23 @@ export function DocumentEvidencePanel({
                   [
                     {
                       id: "organized" as const,
-                      label:
-                        lang === "bn" ? "AI বিন্যস্ত প্রতিবেদন" : "AI-Organized Brief",
+                      label: t.docOrganizedTab,
                     },
                     {
                       id: "raw" as const,
-                      label:
-                        lang === "bn" ? "মূল অগোছালো লেখা" : "Original Raw Input",
+                      label: t.docRawTab,
                     },
                   ] as const
-                ).map((t) => {
-                  const active = intakeView === t.id;
+                ).map((tabOpt) => {
+                  const active = intakeView === tabOpt.id;
                   return (
                     <motion.button
-                      key={t.id}
+                      key={tabOpt.id}
                       type="button"
                       whileHover={{ y: -1 }}
                       whileTap={{ scale: 0.96 }}
                       transition={springSnappy}
-                      onClick={() => setIntakeView(t.id)}
+                      onClick={() => setIntakeView(tabOpt.id)}
                       className="relative rounded-lg px-3 py-1.5 cursor-pointer"
                     >
                       {active && (
@@ -175,7 +171,7 @@ export function DocumentEvidencePanel({
                           active ? "text-white" : "text-[#5C564E] hover:text-[#1C1A17]"
                         }`}
                       >
-                        {t.label}
+                        {tabOpt.label}
                       </span>
                     </motion.button>
                   );
@@ -242,15 +238,13 @@ export function DocumentEvidencePanel({
               </div>
             </AnimatedIcon>
             <h4 className="text-base font-bold text-[#1C1A17]">
-              {lang === "bn"
-                ? "AI পাইপলাইন ও কনফিডেন্স স্বচ্ছতা (OCR বনাম Digital Text)"
-                : "AI Pipeline Telemetry & Separated Confidence Metrics"}
+              {t.docTelemetryTitle}
             </h4>
           </div>
           {telemetry.ner_fallback_occurred && (
             <span className="inline-flex items-center gap-1 rounded-full border border-[#EADBC0] bg-[#FDF8EE] px-3 py-0.5 text-xs font-semibold text-[#9A6B12]">
               <AlertTriangle className="h-3.5 w-3.5" />
-              {lang === "bn" ? "NER Fallback সক্রিয়" : "NER Fallback Active"}
+              {t.docNerFallback}
             </span>
           )}
         </div>
@@ -262,33 +256,27 @@ export function DocumentEvidencePanel({
               {telemetry.ocr_engine_used || "not_needed_digital_text"}
             </p>
             <p className="text-xs text-[#5C564E] mt-1">
-              {lang === "bn" ? "প্রকৃত OCR কনফিডেন্স:" : "True OCR:"}{" "}
+              {t.docTrueOcr}{" "}
               <strong className="text-[#1C1A17]">
                 {uploadedDoc.avg_ocr_confidence !== null && uploadedDoc.avg_ocr_confidence !== undefined
                   ? `${Math.round(uploadedDoc.avg_ocr_confidence * 100)}%`
-                  : lang === "bn"
-                  ? "N/A (ডিজিটাল)"
-                  : "N/A (Digital)"}
+                  : t.docNotAvailableDigital}
               </strong>
             </p>
           </div>
 
           <div className="rounded-xl border border-[#E4E0D8] bg-white p-3.5">
             <p className="text-[#787166] font-semibold text-xs">
-              {lang === "bn" ? "ডিজিটাল টেক্সট লেয়ার" : "Digital Text Extraction"}
+              {t.docDigitalLayer}
             </p>
             <p className="font-bold text-[#1C1A17] mt-0.5 text-sm font-mono">
               {uploadedDoc.avg_text_extraction_confidence !== null &&
               uploadedDoc.avg_text_extraction_confidence !== undefined
                 ? `${Math.round(uploadedDoc.avg_text_extraction_confidence * 100)}%`
-                : lang === "bn"
-                ? "শুধুমাত্র স্ক্যান OCR"
-                : "Image OCR Only"}
+                : t.docImageOcrOnly}
             </p>
             <p className="text-xs text-[#5C564E] mt-1">
-              {lang === "bn"
-                ? `পৃষ্ঠা: ${uploadedDoc.pages_count}`
-                : `Pages processed: ${uploadedDoc.pages_count}`}
+              {t.docPagesProcessed} {uploadedDoc.pages_count}
             </p>
           </div>
 
@@ -307,18 +295,16 @@ export function DocumentEvidencePanel({
 
           <div className="rounded-xl border border-[#E4E0D8] bg-white p-3.5">
             <p className="text-[#787166] font-semibold text-xs">
-              {lang === "bn" ? "যাচাইকৃত বনাম সংগৃহীত" : "Extracted vs Verified"}
+              {t.docExtractedVsVerified}
             </p>
             <p className="font-bold text-[#1C1A17] mt-0.5 text-sm">
               <span className="text-[#059669]">{summary?.registry_verified ?? 0}</span>{" "}
-              {lang === "bn" ? "যাচাইকৃত" : "Verified"} /{" "}
+              {t.docVerifiedWord} /{" "}
               <span className="text-[#9A6B12]">{summary?.extracted_unverified ?? 0}</span>{" "}
-              {lang === "bn" ? "অযাচাইকৃত" : "Unverified"}
+              {t.docUnverifiedWord}
             </p>
             <p className="text-xs text-[#5C564E] mt-1">
-              {lang === "bn"
-                ? `সীমাবদ্ধ স্কিপ: ${summary?.restricted_skipped ?? 0}`
-                : `Restricted skipped: ${summary?.restricted_skipped ?? 0}`}
+              {t.docRestrictedSkipped} {summary?.restricted_skipped ?? 0}
             </p>
           </div>
         </div>
@@ -326,7 +312,7 @@ export function DocumentEvidencePanel({
         {(telemetry.bangla_accuracy_note_en || telemetry.bangla_accuracy_note_bn) && (
           <div className="rounded-xl border border-[#E4E0D8] bg-white px-4 py-3 text-xs sm:text-sm text-[#5C564E]">
             <strong className="text-[#1C1A17]">
-              {lang === "bn" ? "বাংলা স্ক্রিপ্ট ও মডেল সীমাবদ্ধতা:" : "Language & Model Coverage Note:"}
+              {t.docLangNoteLabel}
             </strong>{" "}
             {lang === "bn" ? telemetry.bangla_accuracy_note_bn : telemetry.bangla_accuracy_note_en}
           </div>
@@ -335,7 +321,7 @@ export function DocumentEvidencePanel({
         {telemetry.warnings && telemetry.warnings.length > 0 && (
           <div className="rounded-xl border border-[#EADBC0] bg-[#FDF8EE] px-4 py-3 text-xs sm:text-sm text-[#9A6B12] space-y-1">
             <p className="font-bold">
-              {lang === "bn" ? "পাইপলাইন সতর্কতা (Logged Warnings):" : "Logged Pipeline Warnings:"}
+              {t.docWarningsTitle}
             </p>
             {telemetry.warnings.map((w, i) => (
               <p key={i}>
@@ -355,26 +341,17 @@ export function DocumentEvidencePanel({
                 {
                   id: "entities" as const,
                   icon: FileSearch,
-                  label:
-                    lang === "bn"
-                      ? `সংগৃহীত এনটিটি (${entityItems.length})`
-                      : `Entities (${entityItems.length})`,
+                  label: `${t.docTabEntities} (${entityItems.length})`,
                 },
                 {
                   id: "identifiers" as const,
                   icon: ShieldAlert,
-                  label:
-                    lang === "bn"
-                      ? `ম্যাচিং আইডি (${identifierItems.length})`
-                      : `Identifiers (${identifierItems.length})`,
+                  label: `${t.docTabIdentifiers} (${identifierItems.length})`,
                 },
                 {
                   id: "relationships" as const,
                   icon: Link2,
-                  label:
-                    lang === "bn"
-                      ? `সম্পর্ক (${relationships.length})`
-                      : `Relationships (${relationships.length})`,
+                  label: `${t.docTabRelationships} (${relationships.length})`,
                 },
               ] as const
             ).map((tab) => {
@@ -412,9 +389,7 @@ export function DocumentEvidencePanel({
             })}
           </div>
           <span className="text-xs text-[#5C564E]">
-            {lang === "bn"
-              ? "ডকুমেন্ট থেকে প্রাপ্ত মান রেজিস্ট্রি ছাড়া স্বয়ংক্রিয়ভাবে Verified হয় না"
-              : "Extracted values stay Unverified until corroborated in a registry"}
+            {t.docUnverifiedRuleNote}
           </span>
         </div>
 
@@ -424,16 +399,16 @@ export function DocumentEvidencePanel({
               <thead className="bg-[#FAF9F6] text-[#1C1A17] border-b border-[#E4E0D8]">
                 <tr>
                   <th className="px-3.5 py-2.5 font-semibold">
-                    {lang === "bn" ? "ধরন" : "Type"}
+                    {t.docColType}
                   </th>
                   <th className="px-3.5 py-2.5 font-semibold">
-                    {lang === "bn" ? "সংগৃহীত মান" : "Extracted Value"}
+                    {t.docColValue}
                   </th>
                   <th className="px-3.5 py-2.5 font-semibold">
-                    {lang === "bn" ? "যাচাইয়ের স্তর" : "Evidence Tier"}
+                    {t.docColTier}
                   </th>
                   <th className="px-3.5 py-2.5 font-semibold">
-                    {lang === "bn" ? "ব্যাখ্যা / রেজিস্ট্রি" : "Corroboration Detail"}
+                    {t.docColDetail}
                   </th>
                 </tr>
               </thead>
@@ -441,9 +416,7 @@ export function DocumentEvidencePanel({
                 {(subTab === "entities" ? entityItems : identifierItems).length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-4 py-4 text-[#5C564E]">
-                      {lang === "bn"
-                        ? "এই বিভাগে কোনো তথ্য পাওয়া যায়নি।"
-                        : "No items detected in this category."}
+                      {t.docEmptyCategory}
                     </td>
                   </tr>
                 ) : (
@@ -474,9 +447,7 @@ export function DocumentEvidencePanel({
                           {item.verified_source_registry ? (
                             <span className="inline-flex items-center gap-1 text-[#059669] font-semibold mr-1.5">
                               <CheckCircle2 className="h-3.5 w-3.5" />
-                              {lang === "bn"
-                                ? `যাচাইকৃত (${item.verified_source_registry}):`
-                                : `Verified (${item.verified_source_registry}):`}
+                              {`${t.docVerifiedWord} (${item.verified_source_registry}):`}
                             </span>
                           ) : null}
                           {item.resolution_reason}
@@ -492,9 +463,7 @@ export function DocumentEvidencePanel({
           <div className="space-y-2.5">
             {relationships.length === 0 ? (
               <p className="text-sm text-[#5C564E]">
-                {lang === "bn"
-                  ? "একই লাইনে দুটি এনটিটির মধ্যকার সরাসরি সম্পর্ক শনাক্ত হয়নি।"
-                  : "No co-occurring entity relationships detected within single lines/sentences."}
+                {t.docEmptyRelationships}
               </p>
             ) : (
               relationships.map((rel) => (

@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import logging
+import os
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Set
@@ -34,7 +35,8 @@ from backend.ml.report_reasoner import ReportReasoningEngine
 logger = logging.getLogger("nexusproof.ocr_ner_service")
 
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".csv", ".xlsx", ".xls", ".json", ".txt"}
-STREAM_CHUNK_BYTES = 4 * 1024 * 1024  # Stream to disk in 4 MB chunks; no total upload size limit
+STREAM_CHUNK_BYTES = 4 * 1024 * 1024  # Stream to disk in 4 MB chunks
+MAX_UPLOAD_BYTES = int(os.getenv("NEXUSPROOF_MAX_UPLOAD_MB", "50")) * 1024 * 1024
 
 _pipeline_instance: NexusProofOcrNerPipeline | None = None
 _reasoner_instance: ReportReasoningEngine | None = None
@@ -373,46 +375,55 @@ async def process_uploaded_document(
             detail=f"Unsupported file type '{ext}'. Allowed formats: PDF, PNG, JPG, JPEG, WEBP, CSV, XLSX, XLS, JSON, TXT.",
         )
 
-    doc_id = f"DOC-{uuid.uuid4().hex[:8].upper()}"
-    stored_path = UPLOADS_DIR / f"{doc_id}_{clean_name}"
+    temp_path = UPLOADS_DIR / f"TMP-{uuid.uuid4().hex[:8]}_{clean_name}"
     sha256_hasher = hashlib.sha256()
     header_buf = bytearray()
     total_size_bytes = 0
 
     try:
-        with stored_path.open("wb") as out_handle:
+        with temp_path.open("wb") as out_handle:
             while True:
                 chunk = await file.read(STREAM_CHUNK_BYTES)
                 if not chunk:
                     break
+                total_size_bytes += len(chunk)
+                if total_size_bytes > MAX_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Uploaded file exceeds maximum allowed size of {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.",
+                    )
                 out_handle.write(chunk)
                 sha256_hasher.update(chunk)
                 if len(header_buf) < 4096:
                     header_buf.extend(chunk[: 4096 - len(header_buf)])
-                total_size_bytes += len(chunk)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
     finally:
         await file.close()
 
     if total_size_bytes == 0:
-        stored_path.unlink(missing_ok=True)
+        temp_path.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
     try:
         _validate_magic_bytes(ext, bytes(header_buf))
     except HTTPException:
-        stored_path.unlink(missing_ok=True)
+        temp_path.unlink(missing_ok=True)
         raise
 
     excluded_set = nexus_service._normalize_excluded_dbs(excluded_dbs)
     sha256_hash = sha256_hasher.hexdigest()
+    doc_id = f"DOC-{sha256_hash[:8].upper()}"
+    stored_path = UPLOADS_DIR / f"{doc_id}_{clean_name}"
+    if stored_path.resolve().parent != UPLOADS_DIR.resolve():
+        temp_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail="Invalid upload path.")
+    temp_path.replace(stored_path)
 
-    try:
-        pages, entities, relationships, telemetry = await run_in_threadpool(
-            _extract_document_sync, ext, stored_path, clean_name, excluded_set
-        )
-    except Exception:
-        stored_path.unlink(missing_ok=True)
-        raise
+    pages, entities, relationships, telemetry = await run_in_threadpool(
+        _extract_document_sync, ext, stored_path, clean_name, excluded_set
+    )
 
     resolved_case_id = _infer_case_id_from_text_and_entities(pages, entities, linked_case_id)
 
@@ -508,7 +519,9 @@ async def process_manual_report(
     """Reason over unstructured manual text, persist as live DOC-* dossier, and check all 6 registries."""
     cleaned = _validate_manual_text(raw_text)
     excluded_set = nexus_service._normalize_excluded_dbs(excluded_dbs)
-    doc_id = f"DOC-{uuid.uuid4().hex[:8].upper()}"
+    raw_bytes = cleaned.encode("utf-8")
+    sha256_hash = hashlib.sha256(raw_bytes).hexdigest()
+    doc_id = f"DOC-{sha256_hash[:8].upper()}"
     clean_title = (title or "").strip()[:90]
     doc_label = clean_title or f"Manual Field Report ({doc_id})"
 
@@ -519,8 +532,6 @@ async def process_manual_report(
     if related_case:
         structured_intake["related_indexed_case_id"] = related_case
 
-    raw_bytes = cleaned.encode("utf-8")
-    sha256_hash = hashlib.sha256(raw_bytes).hexdigest()
     display_name = clean_title or structured_intake.get("inferred_title_en") or doc_label
 
     return _persist_and_queue_candidates(
@@ -581,11 +592,27 @@ def _persist_and_queue_candidates(
         for p in pages[:25]
     ]
 
+    entities = sorted(
+        entities,
+        key=lambda e: (
+            str(e.get("entity_type", "")),
+            str(e.get("value", "")).strip().lower(),
+            str(e.get("document_reference", "")),
+        ),
+    )
+    relationships = sorted(
+        relationships,
+        key=lambda r: (
+            str(r.get("relation_type") or r.get("edge_type") or ""),
+            str(r.get("source_value", "")).strip().lower(),
+            str(r.get("target_value", "")).strip().lower(),
+        ),
+    )
+
     effective_case_id = linked_case_id or doc_id
     candidate_reviews_created = 0
     if queue_candidates:
-        if effective_case_id.startswith("CASE_"):
-            clear_doc_reviews_for_case(effective_case_id)
+        clear_doc_reviews_for_case(effective_case_id)
         seen_review_labels: Set[str] = set()
         for idx, ent in enumerate(entities):
             if ent["requires_human_review"] and ent["entity_type"] in {"PERSON", "OFFICIAL", "COMPANY"}:

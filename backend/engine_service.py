@@ -1643,6 +1643,8 @@ class NexusProofService:
                 )
                 else 1,
                 0 if e.get("evidence_tier") == "registry_verified" else 1,
+                str(e.get("entity_type", "")),
+                str(e.get("value", "")).strip().lower(),
             ),
         )
 
@@ -2198,9 +2200,17 @@ class NexusProofService:
             "why_not_a_cycle_bn": None,
             "alerts_count": len(alerts),
             "alerts": alerts,
-            "involved_nodes": list(nodes_map.keys()),
-            "node_details": list(nodes_map.values()),
-            "edges": edges_out,
+            "involved_nodes": sorted(nodes_map.keys()),
+            "node_details": sorted(nodes_map.values(), key=lambda n: str(n.get("node_id", ""))),
+            "edges": sorted(
+                edges_out,
+                key=lambda e: (
+                    str(e.get("edge_type", "")),
+                    str(e.get("source_node", "")),
+                    str(e.get("target_node", "")),
+                    str(e.get("edge_id", "")),
+                ),
+            ),
             "timeline_events": timeline_events,
             "database_verification_matrix": db_matrix,
             "analytics_summary": analytics_summary,
@@ -2372,6 +2382,15 @@ class NexusProofService:
                 for e in filtered_edges
                 if e["source_node"] in valid_node_ids and e["target_node"] in valid_node_ids
             ]
+
+        filtered_edges.sort(
+            key=lambda e: (
+                str(e.get("edge_type", "")),
+                str(e.get("source_node", "")),
+                str(e.get("target_node", "")),
+                str(e.get("edge_id", "")),
+            )
+        )
 
         return {
             "total_nodes_in_graph": total_nodes,

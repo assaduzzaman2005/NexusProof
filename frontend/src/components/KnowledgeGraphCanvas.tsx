@@ -46,6 +46,7 @@ import {
 
 import { formatBdt } from "@/lib/api";
 import type { Language } from "@/lib/i18n";
+import { UI_TRANSLATIONS } from "@/lib/translations";
 import {
   cleanEntityDisplayName,
   formatSourceCitation,
@@ -500,10 +501,16 @@ function FitViewHelper({
   const { fitView } = useReactFlow();
   useEffect(() => {
     if (disabled) return;
-    const id = window.setTimeout(() => {
-      fitView({ padding: 0.12, duration: 280, maxZoom: 1.15 });
-    }, 70);
-    return () => window.clearTimeout(id);
+    let timerId = 0;
+    const rafId = window.requestAnimationFrame(() => {
+      timerId = window.setTimeout(() => {
+        fitView({ padding: 0.14, duration: 260, maxZoom: 1.12 });
+      }, 120);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (timerId) window.clearTimeout(timerId);
+    };
   }, [fitView, triggerKey, disabled]);
   return null;
 }
@@ -558,10 +565,17 @@ function layoutReadableMap(
     Company: 3,
   };
 
-  const flowEdges = edges.filter(
-    (e) => e.edge_type === "PAID_TO" || e.edge_type === "SUBCONTRACTED_TO"
-  );
-  const companyIds = nodes.filter((n) => n.node_type === "Company").map((n) => n.node_id);
+  const flowEdges = edges
+    .filter((e) => e.edge_type === "PAID_TO" || e.edge_type === "SUBCONTRACTED_TO")
+    .sort((a, b) =>
+      `${a.source_node}::${a.target_node}::${a.edge_id}`.localeCompare(
+        `${b.source_node}::${b.target_node}::${b.edge_id}`
+      )
+    );
+  const companyIds = nodes
+    .filter((n) => n.node_type === "Company")
+    .map((n) => n.node_id)
+    .sort((a, b) => a.localeCompare(b));
   const companySet = new Set(companyIds);
   const companyFlowEdges = flowEdges.filter(
     (e) => companySet.has(e.source_node) && companySet.has(e.target_node)
@@ -576,11 +590,12 @@ function layoutReadableMap(
       chainedSet.add(fe.source_node);
       chainedSet.add(fe.target_node);
     }
+    const sortedChained = Array.from(chainedSet).sort((a, b) => a.localeCompare(b));
     const orderedChained: string[] = [];
     const startComp =
-      Array.from(chainedSet).find((cid) =>
+      sortedChained.find((cid) =>
         edges.some((e) => e.edge_type === "TENDER_AWARDED_TO" && e.target_node === cid)
-      ) || Array.from(chainedSet)[0];
+      ) || sortedChained[0];
 
     const queue = startComp ? [startComp] : [];
     while (queue.length > 0) {
@@ -593,7 +608,7 @@ function layoutReadableMap(
         }
       }
     }
-    for (const cid of chainedSet) {
+    for (const cid of sortedChained) {
       if (!orderedChained.includes(cid)) orderedChained.push(cid);
     }
     orderedChained.forEach((cid, i) => {
@@ -609,7 +624,8 @@ function layoutReadableMap(
   const mainColumns: Record<number, GraphNode[]> = {};
   const secondaryNodes: GraphNode[] = [];
 
-  for (const n of nodes) {
+  const sortedNodes = [...nodes].sort((a, b) => a.node_id.localeCompare(b.node_id));
+  for (const n of sortedNodes) {
     if (n.node_type === "Person" || n.node_type === "Address") {
       secondaryNodes.push(n);
     } else {
@@ -635,7 +651,7 @@ function layoutReadableMap(
   let maxY = 180;
 
   colKeys.forEach((colKey, visualCol) => {
-    const group = mainColumns[colKey];
+    const group = [...mainColumns[colKey]].sort((a, b) => a.node_id.localeCompare(b.node_id));
     const colHeightOffset = ((maxMainRows - group.length) * rowGap) / 2;
     group.forEach((n, rowIdx) => {
       const cycleArchOffset =
@@ -685,7 +701,7 @@ function layoutReadableMap(
     .map(Number)
     .sort((a, b) => a - b)
     .forEach((visualCol) => {
-      const group = lowerColBuckets[visualCol];
+      const group = [...lowerColBuckets[visualCol]].sort((a, b) => a.node_id.localeCompare(b.node_id));
       const perRow = Math.min(group.length, 3);
       group.forEach((n, rowIdx) => {
         const subRow = Math.floor(rowIdx / 3);
@@ -741,7 +757,8 @@ export function KnowledgeGraphCanvas({
       if ((da > 0 ? 0 : 1) !== (db > 0 ? 0 : 1)) {
         return da > 0 ? -1 : 1;
       }
-      return db - da;
+      if (db !== da) return db - da;
+      return a.node_id.localeCompare(b.node_id);
     });
     return prioritized.slice(0, 14);
   }, [graph]);
@@ -774,7 +791,9 @@ export function KnowledgeGraphCanvas({
         const sa = score(a);
         const sb = score(b);
         if (sa !== sb) return sa - sb;
-        return (deg.get(b.node_id) || 0) - (deg.get(a.node_id) || 0);
+        const dDiff = (deg.get(b.node_id) || 0) - (deg.get(a.node_id) || 0);
+        if (dDiff !== 0) return dDiff;
+        return a.node_id.localeCompare(b.node_id);
       })[0];
 
     const synthetic: GraphEdge[] = isolated
@@ -815,7 +834,12 @@ export function KnowledgeGraphCanvas({
         };
       });
 
-    return [...baseEdges, ...synthetic];
+    const sortedBaseEdges = [...baseEdges, ...synthetic].sort((a, b) =>
+      `${a.edge_type}::${a.source_node}::${a.target_node}::${a.edge_id}`.localeCompare(
+        `${b.edge_type}::${b.source_node}::${b.target_node}::${b.edge_id}`
+      )
+    );
+    return sortedBaseEdges;
   }, [graph, limitedNodes, allowedNodeSet, selectedCaseId]);
 
   const topologyKey = useMemo(
@@ -1071,6 +1095,7 @@ export function KnowledgeGraphCanvas({
     ? getEdgeDatabaseStyle(selectedEdge, lang)
     : null;
 
+  const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
   const legendItems: Array<{
     key: LegendFilterKey;
     label: string;
@@ -1080,49 +1105,49 @@ export function KnowledgeGraphCanvas({
   }> = [
     {
       key: "Official",
-      label: lang === "bn" ? "কর্মকর্তা" : "Official",
+      label: t.erLegendOfficial,
       count: legendMatches.Official.nodeIds.size,
       idleCls: "border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E] hover:border-[#0F766E]",
       activeCls: "border-[#0B0F12] bg-[#0F766E] text-white ring-2 ring-[#D99B26]",
     },
     {
       key: "Company",
-      label: lang === "bn" ? "প্রতিষ্ঠান" : "Company",
+      label: t.erLegendCompany,
       count: legendMatches.Company.nodeIds.size,
       idleCls: "border-[#DDD6FE] bg-[#F5F3FF] text-[#6D28D9] hover:border-[#6D28D9]",
       activeCls: "border-[#0B0F12] bg-[#6D28D9] text-white ring-2 ring-[#D99B26]",
     },
     {
       key: "Person",
-      label: lang === "bn" ? "ব্যক্তি / মালিক" : "Person",
+      label: t.erLegendPerson,
       count: legendMatches.Person.nodeIds.size,
       idleCls: "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:border-[#047857]",
       activeCls: "border-[#0B0F12] bg-[#047857] text-white ring-2 ring-[#D99B26]",
     },
     {
       key: "Contract",
-      label: lang === "bn" ? "চুক্তি / সংস্থা" : "Contract / Agency",
+      label: t.erLegendContract,
       count: legendMatches.Contract.nodeIds.size,
       idleCls: "border-[#CBD5E1] bg-[#F5F4F0] text-[#1E293B] hover:border-[#0B0F12]",
       activeCls: "border-[#0B0F12] bg-[#1E293B] text-white ring-2 ring-[#D99B26]",
     },
     {
       key: "PaymentFlow",
-      label: lang === "bn" ? "— অর্থ প্রবাহ" : "— Payment Flow",
+      label: t.erLegendPayment,
       count: legendMatches.PaymentFlow.edgeIds.size,
       idleCls: "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] hover:border-[#B91C1C]",
       activeCls: "border-[#0B0F12] bg-[#B91C1C] text-white ring-2 ring-[#D99B26]",
     },
     {
       key: "Unverified",
-      label: lang === "bn" ? "- - অযাচাইকৃত" : "- - Unverified",
+      label: t.erLegendUnverified,
       count: legendMatches.Unverified.edgeIds.size || legendMatches.Unverified.nodeIds.size,
       idleCls: "border-[#F3D89B] bg-[#FDF8EE] text-[#9A670D] hover:border-[#9A670D]",
       activeCls: "border-[#0B0F12] bg-[#C68B1C] text-white ring-2 ring-[#0B0F12]",
     },
     {
       key: "SoftClue",
-      label: lang === "bn" ? "· · সফট ক্লু / সংযোগ" : "· · Soft Clue / Link",
+      label: t.erLegendSoftClue,
       count: legendMatches.SoftClue.edgeIds.size,
       idleCls: "border-[#D9D4CA] bg-[#EEECE6] text-[#5C564E] hover:border-[#1C1A17]",
       activeCls: "border-[#0B0F12] bg-[#5C564E] text-white ring-2 ring-[#D99B26]",
@@ -1141,14 +1166,10 @@ export function KnowledgeGraphCanvas({
       <div className="flex flex-wrap items-start justify-between gap-4 shrink-0">
         <div className="space-y-1">
           <h3 className="text-lg font-bold text-[#1C1A17]">
-            {lang === "bn"
-              ? "এনটিটি সম্পর্ক ও আর্থিক প্রবাহ ডায়াগ্রাম"
-              : "Interactive Entity Relationship & Financial Flow Map"}
+            {t.erTitle}
           </h3>
           <p className="text-sm text-[#5C564E]">
-            {lang === "bn"
-              ? "সব বক্স, তীর-লেবেল ও কার্ড মাউস দিয়ে টেনে সরান • নিচের ট্যাগে ক্লিক করে সরাসরি ওই অংশে জুম করুন।"
-              : "Drag any box, edge label pill, or card freely • Click any legend pill below to zoom directly onto those nodes."}
+            {t.erSubtitle}
           </p>
         </div>
 
@@ -1176,7 +1197,7 @@ export function KnowledgeGraphCanvas({
                 <AnimatedIcon variant="lift" ambient={viewMode === "graph" ? "pulse" : "none"}>
                   <GitBranch className="h-3.5 w-3.5" />
                 </AnimatedIcon>
-                <span>{lang === "bn" ? "গ্রাফ ভিউ" : "Map View"}</span>
+                <span>{t.erMapView}</span>
               </span>
             </motion.button>
 
@@ -1202,7 +1223,7 @@ export function KnowledgeGraphCanvas({
                 <AnimatedIcon variant="lift" ambient={viewMode === "linear" ? "pulse" : "none"}>
                   <ListTree className="h-3.5 w-3.5" />
                 </AnimatedIcon>
-                <span>{lang === "bn" ? "ধাপ ভিউ" : "Step Flow"}</span>
+                <span>{t.erStepView}</span>
               </span>
             </motion.button>
           </div>
@@ -1219,7 +1240,7 @@ export function KnowledgeGraphCanvas({
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E0D8] bg-white px-3 py-2 text-xs font-semibold text-[#1C1A17] hover:border-[#D99B26] cursor-pointer shadow-xs"
             >
               <RotateCcw className="h-3.5 w-3.5 text-[#C68B1C]" />
-              <span>{lang === "bn" ? "সব রিসেট করুন" : "Reset Layout"}</span>
+              <span>{t.erResetLayout}</span>
             </motion.button>
           )}
 
@@ -1238,12 +1259,12 @@ export function KnowledgeGraphCanvas({
             {isFullscreen ? (
               <>
                 <Minimize2 className="h-3.5 w-3.5" />
-                <span>{lang === "bn" ? "স্বাভাবিক ভিউ (Esc)" : "Exit Full Screen (Esc)"}</span>
+                <span>{t.erExitFullscreen}</span>
               </>
             ) : (
               <>
                 <Maximize2 className="h-3.5 w-3.5" />
-                <span>{lang === "bn" ? "ফিট ভিউ (পূর্ণ স্ক্রিন)" : "Fit View (Full Screen)"}</span>
+                <span>{t.erEnterFullscreen}</span>
               </>
             )}
           </motion.button>
@@ -1266,12 +1287,8 @@ export function KnowledgeGraphCanvas({
               onClick={() => handleLegendClick(item.key)}
               title={
                 isDisabled
-                  ? lang === "bn"
-                    ? "এই ডায়াগ্রামে কোনোটি নেই"
-                    : "None present in this diagram"
-                  : lang === "bn"
-                  ? "ক্লিক করলে সরাসরি এই নোডগুলোর ওপর জুম ও ফোকাস করবে"
-                  : "Click to highlight & zoom directly to matching nodes"
+                  ? t.erLegendEmptyTip
+                  : t.erLegendFocusTip
               }
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 isActive ? item.activeCls : item.idleCls
@@ -1301,13 +1318,14 @@ export function KnowledgeGraphCanvas({
             className="inline-flex items-center gap-1 rounded-full border border-[#0B0F12] bg-[#0B0F12] px-3 py-1 text-xs font-bold text-[#F5C451] cursor-pointer"
           >
             <X className="h-3 w-3" />
-            <span>{lang === "bn" ? "সব দেখুন" : "Show All"}</span>
+            <span>{t.erShowAll}</span>
           </motion.button>
         )}
       </div>
 
       {viewMode === "graph" ? (
         <div
+          dir="ltr"
           className={
             isFullscreen
               ? "flex-1 min-h-0 w-full h-full overflow-hidden rounded-2xl border border-[#D9D4CA] bg-white shadow-sm relative"
@@ -1357,11 +1375,7 @@ export function KnowledgeGraphCanvas({
                 dragMomentum={false}
                 whileDrag={{ scale: 1.03 }}
                 className="cursor-grab active:cursor-grabbing"
-                title={
-                  lang === "bn"
-                    ? "কন্ট্রোল বারটিও টেনে সরাতে পারবেন"
-                    : "Drag toolbar anywhere"
-                }
+                title={t.erDragToolbarTip}
               >
                 <Controls
                   showInteractive={false}
@@ -1372,12 +1386,8 @@ export function KnowledgeGraphCanvas({
                     onClick={handleToggleFullscreen}
                     title={
                       isFullscreen
-                        ? lang === "bn"
-                          ? "পূর্ণ স্ক্রিন বন্ধ করুন"
-                          : "Exit Full-Screen Fit View"
-                        : lang === "bn"
-                        ? "পূর্ণ স্ক্রিনে ফিট ভিউ"
-                        : "Full-Screen Fit View"
+                        ? t.erExitFullscreen
+                        : t.erEnterFullscreen
                     }
                   >
                     {isFullscreen ? (
@@ -1388,7 +1398,7 @@ export function KnowledgeGraphCanvas({
                   </ControlButton>
                   <ControlButton
                     onClick={handleResetLayout}
-                    title={lang === "bn" ? "সেন্টারে ফিট করুন" : "Reset & Fit View"}
+                    title={t.erResetLayout}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                   </ControlButton>
@@ -1401,9 +1411,7 @@ export function KnowledgeGraphCanvas({
         <div className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 sm:p-6 space-y-3">
           {limitedEdges.length === 0 ? (
             <p className="text-sm text-[#5C564E]">
-              {lang === "bn"
-                ? "এই নথির জন্য কোনো সংযুক্ত সম্পর্ক পাওয়া যায়নি।"
-                : "No relationship links mapped for this record."}
+              {t.erStepEmpty}
             </p>
           ) : (
             limitedEdges.map((ed) => {
@@ -1509,18 +1517,18 @@ export function KnowledgeGraphCanvas({
                   />
                 </div>
                 <p className="text-sm text-[#44403C] wrap-anywhere">
-                  <strong>{lang === "bn" ? "উৎস নথি:" : "Source Document:"}</strong>{" "}
+                  <strong>{t.erSourceDoc}</strong>{" "}
                   {citation.documentName} ({citation.pageOrRecord})
                   {selectedEdge.effective_date
-                    ? ` | ${lang === "bn" ? "তারিখ" : "Date"}: ${selectedEdge.effective_date}`
+                    ? ` | ${t.erDate}: ${selectedEdge.effective_date}`
                     : ""}
                   {selectedEdge.amount_bdt
-                    ? ` | ${lang === "bn" ? "পরিমাণ" : "Amount"}: ${formatBdt(selectedEdge.amount_bdt, lang)}`
+                    ? ` | ${t.erAmount}: ${formatBdt(selectedEdge.amount_bdt, lang)}`
                     : ""}
                 </p>
                 {selectedEdge.source_excerpt && (
                   <p className="text-sm text-[#5C564E] wrap-anywhere">
-                    <strong>{lang === "bn" ? "তথ্যসূত্র উদ্ধৃতি:" : "Source Excerpt:"}</strong>{" "}
+                    <strong>{t.erExcerpt}</strong>{" "}
                     {selectedEdge.source_excerpt}
                   </p>
                 )}
@@ -1567,7 +1575,7 @@ export function KnowledgeGraphCanvas({
                   />
                 </div>
                 <p className="text-sm text-[#5C564E] wrap-anywhere">
-                  <strong>{lang === "bn" ? "ভূমিকা:" : "Role:"}</strong>{" "}
+                  <strong>{t.erRole}</strong>{" "}
                   {getPlainNodeRole(selectedNode.node_type, lang)}
                   {selectedNode.nid_10_digit &&
                   selectedNode.nid_10_digit !== "UNVERIFIED_OCR_MISSING"
@@ -1592,14 +1600,12 @@ export function KnowledgeGraphCanvas({
             </div>
           </motion.div>
         ) : (
-          <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-[#D9D4CA] bg-[#FAF9F6] px-4 py-3 text-sm text-[#5C564E]">
+          <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-[#D9D4CA] bg-[#FAF9F6] px-4 py-3 text-sm text-[#5C564E] shrink-0">
             <AnimatedIcon variant="pulse" ambient="pulse">
               <MousePointerClick className="h-4 w-4 text-[#C68B1C]" />
             </AnimatedIcon>
             <span>
-              {lang === "bn"
-                ? "যেকোনো বক্স বা তীরের লেবেল টেনে সাজানো যাবে • ক্লিক করলে সংশ্লিষ্ট সরকারি ডেটাবেস, তারিখ ও উদ্ধৃতি দেখা যাবে।"
-                : "Drag any box or arrow pill above • Click any card, arrow, or legend filter tag to focus and inspect sources."}
+              {t.erHintBar}
             </span>
           </div>
         )}

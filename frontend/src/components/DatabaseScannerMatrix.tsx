@@ -16,7 +16,8 @@ import {
   Wallet,
 } from "lucide-react";
 
-import type { Language } from "@/lib/i18n";
+import { getDatabaseDisplayMeta, type Language } from "@/lib/i18n";
+import { UI_TRANSLATIONS } from "@/lib/translations";
 import type { DatabaseVerificationCard } from "@/lib/types";
 import { springSnappy } from "./MotionPrimitives";
 
@@ -199,6 +200,7 @@ export function DatabaseScannerMatrix({
   lang = "en",
   excludedDbs = [],
 }: DatabaseScannerMatrixProps) {
+  const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
   const displayCards = cards.length === 6 ? cards : DEFAULT_CARDS;
   const excludedSet = new Set(excludedDbs.map((d) => d.toUpperCase()));
 
@@ -214,14 +216,17 @@ export function DatabaseScannerMatrix({
         const isHold = card.status === "identity_hold" && !isSkipped;
         const isFlagged = (card.status === "anomaly_detected" || isHold) && !isSkipped;
 
+        const dbMeta = getDatabaseDisplayMeta(card.db_code, lang);
         const title =
           lang === "bn"
             ? card.clean_title_bn || card.clean_title || card.db_title
-            : card.clean_title || card.db_title;
+            : lang === "en"
+            ? card.clean_title || card.db_title
+            : dbMeta.label || card.clean_title || card.db_title;
         const portal = card.portal_name || card.db_id;
         const tier = card.access_tier || "public";
         const tierLabel =
-          tier === "restricted" ? "Restricted" : tier === "authorized" ? "Authorized" : "Public";
+          tier === "restricted" ? t.tierRestricted : tier === "authorized" ? t.tierAuthorized : t.tierPublic;
         const tierBadgeStyle =
           tier === "restricted"
             ? "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]"
@@ -232,16 +237,15 @@ export function DatabaseScannerMatrix({
         const summaryText =
           lang === "bn"
             ? card.simple_finding_bn || card.simple_finding_en || card.finding_summary
-            : card.simple_finding_en || card.finding_summary;
+            : lang === "en"
+            ? card.simple_finding_en || card.finding_summary
+            : dbMeta.desc || card.simple_finding_en || card.finding_summary;
 
         let cardSurface = "bg-white border-[#E4E0D8]";
         let pillClass = "bg-[#EEECE6] text-[#5C564E] border-[#D9D4CA]";
-        let pillText = lang === "bn" ? "অপেক্ষমাণ" : "Queued";
+        let pillText = t.scanningQueued;
 
-        const excludedFallbackEn =
-          tier === "restricted" ? "Restricted — Skipped" : "Excluded by Selection";
-        const excludedFallbackBn =
-          tier === "restricted" ? "সীমাবদ্ধ — এড়িয়ে যাওয়া হয়েছে" : "নির্বাচনের বাইরে";
+        const excludedFallback = tier === "restricted" ? t.dossierSegSkipped : t.dbExcludedStatus;
 
         if (isScanningThis) {
           cardSurface = isSkipped
@@ -250,42 +254,44 @@ export function DatabaseScannerMatrix({
           pillClass = isSkipped
             ? "bg-[#EEECE6] text-[#5C564E] border-[#D9D4CA]"
             : "bg-[#0B0F12] text-[#F5C451] border-[#0B0F12]";
-          pillText = isSkipped
-            ? lang === "bn"
-              ? excludedFallbackBn
-              : excludedFallbackEn
-            : lang === "bn"
-            ? "যাচাই চলছে..."
-            : "Checking Now...";
+          pillText = isSkipped ? excludedFallback : t.scanningNow;
         } else if (isScannedDone) {
           if (isSkipped) {
             cardSurface = "bg-[#F9F8F5] border-[#D9D4CA] border-dashed";
             pillClass = "bg-[#EEECE6] text-[#5C564E] border-[#D9D4CA]";
             pillText =
               lang === "bn"
-                ? card.direct_status_bn || excludedFallbackBn
-                : card.direct_status_en || excludedFallbackEn;
+                ? card.direct_status_bn || excludedFallback
+                : lang === "en"
+                ? card.direct_status_en || excludedFallback
+                : excludedFallback;
           } else if (isHold) {
             cardSurface = "bg-[#FDF8EE]/80 border-[#F3D89B]";
             pillClass = "bg-[#FDF8EE] text-[#9A670D] border-[#F3D89B]";
             pillText =
               lang === "bn"
-                ? card.direct_status_bn || "পরিচয় যাচাই প্রয়োজন"
-                : card.direct_status_en || "Identity Check Needed";
+                ? card.direct_status_bn || t.dossierSegHold
+                : lang === "en"
+                ? card.direct_status_en || t.dossierSegHold
+                : t.dossierSegHold;
           } else if (isFlagged) {
             cardSurface = "bg-[#FEF2F2]/65 border-[#FECACA]";
             pillClass = "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]";
             pillText =
               lang === "bn"
-                ? card.direct_status_bn || "সংযোগ পাওয়া গেছে"
-                : card.direct_status_en || "Signal Found — Review";
+                ? card.direct_status_bn || t.dossierSegSignal
+                : lang === "en"
+                ? card.direct_status_en || t.dossierSegSignal
+                : t.dossierSegSignal;
           } else {
             cardSurface = "bg-[#ECFDF5]/55 border-[#A7F3D0]";
             pillClass = "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]";
             pillText =
               lang === "bn"
-                ? card.direct_status_bn || "স্বাভাবিক — ঝুঁকির মিল নেই"
-                : card.direct_status_en || "Clear — No Risk Matched";
+                ? card.direct_status_bn || t.dossierSegClean
+                : lang === "en"
+                ? card.direct_status_en || t.dossierSegClean
+                : t.dossierSegClean;
           }
         }
 
@@ -293,7 +299,9 @@ export function DatabaseScannerMatrix({
         const dataRetrieved =
           lang === "bn"
             ? card.data_retrieved_bn || card.data_retrieved_en || ""
-            : card.data_retrieved_en || "";
+            : lang === "en"
+            ? card.data_retrieved_en || ""
+            : "";
 
         return (
           <motion.div
@@ -379,12 +387,8 @@ export function DatabaseScannerMatrix({
               <span className="truncate font-medium">
                 {dataRetrieved ||
                   (matchedCount > 0
-                    ? lang === "bn"
-                      ? `${matchedCount}টি ম্যাচ পাওয়া গেছে`
-                      : `${matchedCount} record(s) matched`
-                    : lang === "bn"
-                    ? "সূচি যাচাই সম্পন্ন"
-                    : "Index checked")}
+                    ? `${matchedCount} ${t.scanningMatchedSuffix}`
+                    : t.scanningIndexChecked)}
               </span>
               <span className="shrink-0 font-mono text-xs text-[#8C857B]">
                 {card.db_id}

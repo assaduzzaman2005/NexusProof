@@ -6,6 +6,7 @@ import { ArrowRight, Banknote, CalendarDays, CheckCircle2, Clock } from "lucide-
 
 import { formatBdt } from "@/lib/api";
 import type { Language } from "@/lib/i18n";
+import { UI_TRANSLATIONS } from "@/lib/translations";
 import {
   cleanEntityDisplayName,
   formatSourceCitation,
@@ -24,6 +25,7 @@ export function FinancialChartsAndTimeline({
   caseDetail,
   lang = "en",
 }: FinancialChartsAndTimelineProps) {
+  const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
   const payEvents = (caseDetail.timeline_events || []).filter(
     (ev) => ev.event_type === "PAID_TO" && (ev.amount_bdt ?? 0) > 0
   );
@@ -40,10 +42,7 @@ export function FinancialChartsAndTimeline({
   if ((caseDetail.award_amount_bdt || 0) > 0) {
     flowBars.push({
       id: "award",
-      label:
-        lang === "bn"
-          ? `মোট চুক্তি মূল্য (${caseDetail.contract_id})`
-          : `Total Contract Award Value (${caseDetail.contract_id})`,
+      label: `${t.finAwardLabel} (${caseDetail.contract_id})`,
       sublabel: cleanEntityDisplayName(
         lang === "bn"
           ? caseDetail.contract_title_bn || caseDetail.contract_title_en
@@ -66,10 +65,7 @@ export function FinancialChartsAndTimeline({
     flowBars.push({
       id: ev.edge_id,
       label: `${src} → ${tgt}`,
-      sublabel:
-        lang === "bn"
-          ? `ব্যাংক লেনদেনের তারিখ: ${ev.event_date}`
-          : `Bank transfer verified on ${ev.event_date}`,
+      sublabel: `${t.finTransferVerifiedOn} ${ev.event_date}`,
       amount: Number(ev.amount_bdt || 0),
       barColor: isLoop ? "#B91C1C" : "#C68B1C",
       trackBg: isLoop ? "#FEF2F2" : "#FDF8EE",
@@ -96,29 +92,23 @@ export function FinancialChartsAndTimeline({
             </AnimatedIcon>
             <div>
               <h4 className="text-base font-bold text-[#1C1A17]">
-                {lang === "bn"
-                  ? "চুক্তিমূল্য ও ব্যাংক লেনদেনের পরিমাণ (BDT)"
-                  : "Tracked Contract & Bank Transfer Amounts"}
+                {t.finAmountsTitle}
               </h4>
               <p className="text-xs sm:text-sm text-[#5C564E] mt-0.5">
-                {lang === "bn"
-                  ? "প্রেরক ও প্রাপকের পূর্ণ নাম প্রতিটি বারের ওপরে স্পষ্টভাবে দেখানো হয়েছে"
-                  : "Full sender and recipient names shown clearly above every bar"}
+                {t.finAmountsSub}
               </p>
             </div>
           </div>
           {caseDetail.is_financial_cycle && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF2F2] border border-[#FECACA] text-xs font-semibold text-[#B91C1C] self-start sm:self-auto">
-              {lang === "bn" ? "চক্রাকার অর্থ প্রবাহ শনাক্ত" : "Circular Money Loop Detected"}
+              {t.finCycleBadge}
             </span>
           )}
         </div>
 
         {flowBars.length === 0 ? (
           <div className="rounded-xl bg-[#FAF9F6] border border-[#E4E0D8] p-5 text-sm text-[#5C564E]">
-            {lang === "bn"
-              ? "এটি একটি অ-আর্থিক কর্পোরেট বা ডকুমেন্ট যাচাই কেস (কোনো ব্যাংক লেনদেন যুক্ত নেই)।"
-              : "This record involves non-monetary verification with no bank settlement transfers attached."}
+            {t.finNoTransfers}
           </div>
         ) : (
           <div className="space-y-5">
@@ -170,27 +160,21 @@ export function FinancialChartsAndTimeline({
             </AnimatedIcon>
             <div>
               <h4 className="text-base font-bold text-[#1C1A17]">
-                {lang === "bn"
-                  ? "তারিখ অনুযায়ী প্রমাণ ও লেনদেনের ক্রম"
-                  : "Chronological Sequence of Verified Actions & Transfers"}
+                {t.finTimelineTitle}
               </h4>
               <p className="text-xs sm:text-sm text-[#5C564E] mt-0.5">
-                {lang === "bn"
-                  ? "প্রতিটি চুক্তি, মালিকানা এবং ব্যাংক স্থানান্তর তারিখের ক্রমানুসারে"
-                  : "Every contract award, ownership link, and bank settlement in date order"}
+                {t.finTimelineSub}
               </p>
             </div>
           </div>
           <span className="text-xs font-semibold text-[#5C564E]">
-            {caseDetail.timeline_events.length} {lang === "bn" ? "টি ধাপ" : "step(s)"}
+            {caseDetail.timeline_events.length} {t.finStepUnit}
           </span>
         </div>
 
         {caseDetail.timeline_events.length === 0 ? (
           <div className="rounded-xl bg-[#FAF9F6] border border-[#E4E0D8] p-5 text-sm text-[#5C564E]">
-            {lang === "bn"
-              ? "কোনো ক্রমানুসারী লেনদেন বা সংযোগ পাওয়া যায়নি।"
-              : "No chronological edges or transfers recorded for this case."}
+            {t.finNoTimeline}
           </div>
         ) : (
           <motion.div
@@ -232,7 +216,7 @@ export function FinancialChartsAndTimeline({
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C564E]">
                         <span className="inline-flex items-center gap-1 font-medium text-[#1C1A17]">
                           <CalendarDays className="w-3.5 h-3.5 text-[#787166]" />
-                          {ev.event_date || (lang === "bn" ? "তারিখ নেই" : "Date N/A")}
+                          {ev.event_date || t.finDateNa}
                         </span>
                         <span>&bull;</span>
                         <span
@@ -270,7 +254,7 @@ export function FinancialChartsAndTimeline({
                     ) : (
                       <span className="inline-flex items-center gap-1 text-xs font-medium text-[#5C564E]">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
-                        {lang === "bn" ? "রেজিস্ট্রি রেকর্ড" : "Registry Record"}
+                        {t.finRegistryRecord}
                       </span>
                     )}
                     <StatusBadge status={ev.verification_status} compact lang={lang} />

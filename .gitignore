@@ -31,6 +31,8 @@ frontend/.next/
 frontend/out/
 frontend/npm-debug.log*
 
-# OS
+# OS & Backups
 .DS_Store
 Thumbs.db
+*.zip
+Version_1.zip

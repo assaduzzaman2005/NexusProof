@@ -58,6 +58,9 @@ import {
 import {
   ALL_DATABASE_OPTIONS,
   type DatabaseOption,
+  getDatabaseDisplayMeta,
+  getPatternLabelText,
+  LOCALE_BY_LANG,
   type Language,
   PATTERN_LABELS,
   SUPPORTED_LANGUAGES,
@@ -164,7 +167,7 @@ function compactUploadedDoc(doc: DocumentUploadResult | null): DocumentUploadRes
 function formatRunTimestamp(iso: string, lang: Language): string {
   try {
     const dt = new Date(iso);
-    return dt.toLocaleString(lang === "bn" ? "bn-BD" : "en-US", {
+    return dt.toLocaleString(LOCALE_BY_LANG[lang] || "en-US", {
       month: "short",
       day: "numeric",
       hour: "2-digit",
@@ -208,6 +211,7 @@ function DbOptionIcon({ dbId }: { dbId: string }) {
 
 export function NexusProofApp() {
   const [lang, setLang] = useState<Language>("en");
+  const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
   const [snapState, setSnapState] = useState<{ phase: SnapPhase; seq: number } | null>(null);
   const snapVanishTimerRef = useRef<number | null>(null);
   const snapClearTimerRef = useRef<number | null>(null);
@@ -282,10 +286,14 @@ export function NexusProofApp() {
     return map;
   }, [connectorStatus]);
 
-  // Hydrate Run History + Live Registry Status on mount
+  // Hydrate Run History + Language + Live Registry Status on mount
   useEffect(() => {
     const hydrateId = window.setTimeout(() => {
       try {
+        const savedLang = window.localStorage.getItem("nexusproof_lang_v1") as Language | null;
+        if (savedLang && SUPPORTED_LANGUAGES.some((item) => item.code === savedLang)) {
+          setLang(savedLang);
+        }
         const rawHist = window.localStorage.getItem(HISTORY_STORAGE_KEY);
         const parsedHist = rawHist ? (JSON.parse(rawHist) as RunHistoryEntry[]) : [];
         const rawCount = window.localStorage.getItem(TOTAL_RUNS_STORAGE_KEY);
@@ -360,7 +368,7 @@ export function NexusProofApp() {
 
   function handleLanguageSwitch(nextLang: Language) {
     if (nextLang === lang) return;
-    const dir: "ltr" | "rtl" = nextLang === "bn" ? "ltr" : "rtl";
+    const dir: "ltr" | "rtl" = nextLang === "ar" ? "rtl" : "ltr";
 
     if (snapVanishTimerRef.current !== null) {
       window.clearTimeout(snapVanishTimerRef.current);
@@ -377,6 +385,11 @@ export function NexusProofApp() {
 
     snapVanishTimerRef.current = window.setTimeout(() => {
       // Phase 2: Switch language mid-snap and reform new text from settling dust
+      try {
+        window.localStorage.setItem("nexusproof_lang_v1", nextLang);
+      } catch {
+        // ignore storage errors
+      }
       setLang(nextLang);
       setSnapState({ phase: dir === "ltr" ? "reform-ltr" : "reform-rtl", seq });
       snapVanishTimerRef.current = null;
@@ -465,11 +478,7 @@ export function NexusProofApp() {
     setGuardMessage(null);
     const isExcluded = excludedDbs.includes(dbId);
     if (!isExcluded && activeDbCount <= 1) {
-      setGuardMessage(
-        lang === "bn"
-          ? "সঠিক যাচাইয়ের জন্য ন্যূনতম ১টি ডেটাবেস সক্রিয় থাকতে হবে।"
-          : "At least 1 registry database must remain selected for verification."
-      );
+      setGuardMessage(t.atLeastOneDb);
       return null;
     }
     const next = isExcluded
@@ -490,11 +499,7 @@ export function NexusProofApp() {
 
   async function handlePreviewManualReport() {
     if (!manualText.trim()) {
-      setErrorMessage(
-        lang === "bn"
-          ? "AI রিজনিং প্রিভিউ দেখতে অনুগ্রহ করে প্রতিবেদন লিখুন বা পেস্ট করুন।"
-          : "Please type or paste field notes to preview AI structuring."
-      );
+      setErrorMessage(t.errMissingReportPreview);
       return;
     }
     setErrorMessage(null);
@@ -524,19 +529,11 @@ export function NexusProofApp() {
     setGuardMessage(null);
 
     if (intakeMode === "file" && !selectedFile) {
-      setErrorMessage(
-        lang === "bn"
-          ? "যাচাই শুরু করতে অনুগ্রহ করে একটি PDF, ছবি বা ডেটা ফাইল আপলোড করুন অথবা ম্যানুয়াল প্রতিবেদন ট্যাবে লিখুন।"
-          : "Upload a contract PDF, scan image, or sheet — or switch to Type / Paste Report."
-      );
+      setErrorMessage(t.errMissingFileOrManual);
       return;
     }
     if (intakeMode === "manual" && !manualText.trim()) {
-      setErrorMessage(
-        lang === "bn"
-          ? "অনুগ্রহ করে তদন্ত প্রতিবেদন বা প্রাপ্ত তথ্য লিখুন বা পেস্ট করুন।"
-          : "Please enter or paste the field notes or report you want to verify."
-      );
+      setErrorMessage(t.errMissingManualText);
       return;
     }
 
@@ -825,32 +822,29 @@ export function NexusProofApp() {
   }
 
   // Build preview cards during Step 2 scan animation
-  const scanningCards: DatabaseVerificationCard[] = ALL_DATABASE_OPTIONS.map((opt) => ({
-    db_id: opt.dbCode,
-    db_code: opt.dbCode,
-    db_title: opt.labelEn,
-    clean_title: opt.labelEn,
-    clean_title_bn: opt.labelBn,
-    portal_name: lang === "bn" ? opt.shortCodeBn : opt.shortCode,
-    access_tier: opt.tier,
-    csv_file: `${opt.dbCode.toLowerCase()}.csv`,
-    domain_color: opt.accentHex,
-    scan_ticker: lang === "bn" ? opt.descBn : opt.descEn,
-    status: excludedDbs.includes(opt.dbCode) ? "restricted_avoided" : "verified_clean",
-    badge_text: excludedDbs.includes(opt.dbCode)
-      ? lang === "bn"
-        ? "নির্বাচনের বাইরে"
-        : "Excluded"
-      : lang === "bn"
-      ? "যাচাই চলছে"
-      : "Scanning",
-    matched_record_ids: [],
-    matched_attributes_count: 0,
-    match_confidence_pct: 100,
-    simple_finding_en: opt.descEn,
-    simple_finding_bn: opt.descBn,
-    finding_summary: lang === "bn" ? opt.descBn : opt.descEn,
-  }));
+  const scanningCards: DatabaseVerificationCard[] = ALL_DATABASE_OPTIONS.map((opt) => {
+    const dbMeta = getDatabaseDisplayMeta(opt.dbCode, lang);
+    return {
+      db_id: opt.dbCode,
+      db_code: opt.dbCode,
+      db_title: dbMeta.label,
+      clean_title: dbMeta.label,
+      clean_title_bn: opt.labelBn,
+      portal_name: dbMeta.shortCode,
+      access_tier: opt.tier,
+      csv_file: `${opt.dbCode.toLowerCase()}.csv`,
+      domain_color: opt.accentHex,
+      scan_ticker: dbMeta.desc,
+      status: excludedDbs.includes(opt.dbCode) ? "restricted_avoided" : "verified_clean",
+      badge_text: excludedDbs.includes(opt.dbCode) ? t.dbExcludedStatus : t.scanningNow,
+      matched_record_ids: [],
+      matched_attributes_count: 0,
+      match_confidence_pct: 100,
+      simple_finding_en: opt.descEn,
+      simple_finding_bn: opt.descBn,
+      finding_summary: dbMeta.desc,
+    };
+  });
 
   const banner = caseDetail?.decision_banner;
   const urgency = banner?.urgency_level || "audit_recommended";
@@ -873,11 +867,12 @@ export function NexusProofApp() {
           icon: <ShieldAlert className="h-5 w-5 text-[#B91C1C]" />,
         };
 
-  const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
-
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col text-[#1C1A17] bg-gradient-to-b from-[#FAFBFD] via-[#F3F5F9] to-[#E9EDF4]">
+      <div
+        dir={lang === "ar" ? "rtl" : "ltr"}
+        className="min-h-screen flex flex-col text-[#1C1A17] bg-gradient-to-b from-[#FAFBFD] via-[#F3F5F9] to-[#E9EDF4]"
+      >
         {/* Fixed-Position Full-Width Header — Never Moves on Scroll */}
         <header className="fixed top-0 left-0 right-0 z-40 w-full border-b border-slate-200/90 bg-white/95 backdrop-blur-md shadow-xs">
           <div className="w-full px-4 sm:px-8 lg:px-12 h-[78px] flex items-center justify-between flex-nowrap gap-3 sm:gap-6">
@@ -1039,13 +1034,11 @@ export function NexusProofApp() {
                     <div className="flex items-center gap-2">
                       <History className="h-4 w-4 text-[#C68B1C]" />
                       <h3 className="text-base font-bold text-[#1C1A17]">
-                        {lang === "bn" ? "যাচাই রান হিস্ট্রি" : "Verification Run History"}
+                        {t.historyHeading}
                       </h3>
                     </div>
                     <p className="text-xs text-[#5C564E] font-mono tabular-nums">
-                      {lang === "bn"
-                        ? `সর্বমোট রান: ${totalRuns} বার • সংরক্ষিত: ${runHistory.length}`
-                        : `Total Runs Executed: ${totalRuns} • Saved: ${runHistory.length}`}
+                      {`${t.totalRunsLabel}: ${totalRuns} • ${t.savedLabel}: ${runHistory.length}`}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1076,9 +1069,7 @@ export function NexusProofApp() {
                         {t.noHistory}
                       </p>
                       <p className="text-xs text-[#5C564E]">
-                        {lang === "bn"
-                          ? "কোনো ফাইল বা প্রতিবেদন যাচাই করলে প্রতিটি রান ও ফলাফল এখানে সংরক্ষিত থাকবে।"
-                          : "Each uploaded document or AI text analysis automatically logs here with its full results."}
+                        {t.noHistorySub}
                       </p>
                     </div>
                   ) : (
@@ -1100,13 +1091,7 @@ export function NexusProofApp() {
                                 Run #{entry.runNumber}
                               </span>
                               <span className="rounded-full border border-[#E4E0D8] bg-[#FAF9F6] px-2 py-0.5 text-[11px] font-semibold text-[#5C564E]">
-                                {entry.sourceKind === "file"
-                                  ? lang === "bn"
-                                    ? "ফাইল OCR"
-                                    : "File OCR"
-                                  : lang === "bn"
-                                  ? "AI টেক্সট"
-                                  : "AI Reasoning"}
+                                {entry.sourceKind === "file" ? t.fileOcrBadge : t.aiTextBadge}
                               </span>
                               <span className="text-[11px] font-mono text-[#787166]">
                                 {entry.activeDbCount}/6 DBs
@@ -1128,9 +1113,7 @@ export function NexusProofApp() {
 
                           <div className="flex items-center justify-between gap-2 pt-1">
                             <span className="rounded-full border border-[#EADBC0] bg-[#FDF8EE] px-2.5 py-0.5 text-[11px] font-bold text-[#9A670D] tabular-nums">
-                              {lang === "bn"
-                                ? `সতর্কতা: ${entry.alertsCount}টি`
-                                : `Alerts: ${entry.alertsCount}`}
+                              {`${t.alertsLabel}: ${entry.alertsCount}`}
                             </span>
 
                             <div className="flex items-center gap-1.5">
@@ -1143,7 +1126,7 @@ export function NexusProofApp() {
                                 className="inline-flex items-center gap-1 rounded-lg bg-[#059669] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#047857] cursor-pointer"
                               >
                                 <ExternalLink className="h-3 w-3" />
-                                <span>{lang === "bn" ? "ফলাফল দেখুন" : "Open Result"}</span>
+                                <span>{t.openResult}</span>
                               </motion.button>
                               <motion.button
                                 type="button"
@@ -1258,9 +1241,7 @@ export function NexusProofApp() {
 
                     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C564E]">
                       <Lock className="h-3.5 w-3.5 text-[#059669]" />
-                      {lang === "bn"
-                        ? "অপরিহার্য PII মাস্কিং স্বয়ংক্রিয়ভাবে সক্রিয়"
-                        : "Sensitive PII automatically masked"}
+                      {t.piiAutoMasked}
                     </span>
                   </div>
 
@@ -1321,8 +1302,7 @@ export function NexusProofApp() {
                                     {selectedFile.name}
                                   </p>
                                   <p className="text-xs text-[#5C564E] font-mono">
-                                    {formatFileSize(selectedFile.size)} &bull; Ready for OCR/NER
-                                    &amp; cross-registry verification
+                                    {formatFileSize(selectedFile.size)} &bull; {t.fileReadySub}
                                   </p>
                                 </div>
                               </div>
@@ -1339,7 +1319,7 @@ export function NexusProofApp() {
                                   }}
                                   className="rounded-xl border border-[#E4E0D8] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1A17] hover:bg-[#FAF9F6] cursor-pointer"
                                 >
-                                  {lang === "bn" ? "পরিবর্তন" : "Replace"}
+                                  {t.changeFile}
                                 </motion.button>
                                 <CloseIconButton
                                   ariaLabel="Remove file"
@@ -1403,11 +1383,7 @@ export function NexusProofApp() {
                           type="text"
                           value={manualTitle}
                           onChange={(e) => setManualTitle(e.target.value)}
-                          placeholder={
-                            lang === "bn"
-                              ? "ঐচ্ছিক শিরোনাম (যেমন: জেলা সড়ক টেন্ডার অনিয়ম অনুসন্ধান)"
-                              : "Optional dossier title (e.g., Regional Highway Tender Anomaly Note)"
-                          }
+                          placeholder={t.manualTitlePlaceholder}
                           className="w-full rounded-xl border border-[#E4E0D8] bg-white px-4 py-2.5 text-sm text-[#1C1A17] placeholder:text-[#787166] focus:border-[#0B0F12] focus:outline-none"
                         />
 
@@ -1486,18 +1462,10 @@ export function NexusProofApp() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B0F12] px-2.5 py-1 font-bold text-[#F5C451]">
                           <Activity className="h-3.5 w-3.5 text-[#10B981]" />
-                          {intakeMode === "file"
-                            ? lang === "bn"
-                              ? "মোড: ফাইল OCR + NER"
-                              : "Mode: File OCR + NER"
-                            : lang === "bn"
-                            ? "মোড: AI রিজনিং টেক্সট"
-                            : "Mode: AI Reasoning Text"}
+                          {intakeMode === "file" ? t.modeFileBadge : t.modeAiBadge}
                         </span>
                         <span className="text-[#5C564E] font-medium">
-                          {lang === "bn"
-                            ? "ফলাফল: স্ক্যান ম্যাট্রিক্স + ইন্টারঅ্যাক্টিভ ER ডায়াগ্রাম + ৩-পৃষ্ঠার অডিট PDF"
-                            : "Output: Registry Matrix + Interactive ER Diagram + 3-Page PDF Brief"}
+                          {t.outputSummaryStrip}
                         </span>
                       </div>
 
@@ -1505,12 +1473,8 @@ export function NexusProofApp() {
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 font-bold text-[#047857]">
                           <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse" />
                           {connectorStatus
-                            ? lang === "bn"
-                              ? `${connectorStatus.connected_count}/6 ডেটাবেস অনলাইন`
-                              : `${connectorStatus.connected_count}/6 Registries Online`
-                            : lang === "bn"
-                            ? "রেজিস্ট্রি সংযোগ যাচাই হচ্ছে..."
-                            : "Checking registry links..."}
+                            ? `${connectorStatus.connected_count}/6 ${t.registriesOnline}`
+                            : t.checkingRegistryLinks}
                         </span>
                       </div>
                     </div>
@@ -1518,14 +1482,10 @@ export function NexusProofApp() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-sm sm:text-base font-bold text-[#1C1A17]">
-                          {lang === "bn"
-                            ? "যাচাইয়ের জন্য ডেটাবেস নির্বাচন করুন (যেকোনো ১ থেকে ৬টি)"
-                            : "Select Verification Registries (Any 1 to 6 Databases)"}
+                          {t.dbScopeHeading}
                         </h3>
                         <p className="text-xs text-[#5C564E] mt-0.5">
-                          {lang === "bn"
-                            ? "কোন কোন সরকারি ও ব্যাংকিং ডেটাবেস অনলাইনে সক্রিয় এবং এই যাচাইয়ে চেক করা হবে তা নিচে দেখুন"
-                            : "See live connection status and choose which registries will cross-check your evidence"}
+                          {t.dbScopeSub}
                         </p>
                       </div>
 
@@ -1538,7 +1498,7 @@ export function NexusProofApp() {
                           onClick={() => applyPreset(ALL_DATABASE_OPTIONS.map((d) => d.dbCode))}
                           className="rounded-lg border border-[#E4E0D8] bg-[#FAF9F6] px-2.5 py-1 text-xs font-semibold text-[#1C1A17] hover:bg-[#EEECE6] cursor-pointer"
                         >
-                          {lang === "bn" ? "সব ৬টি" : "All 6"}
+                          {t.all6}
                         </motion.button>
                         <motion.button
                           type="button"
@@ -1548,7 +1508,7 @@ export function NexusProofApp() {
                           onClick={() => applyPreset(PUBLIC_AUDIT_THREE_IDS)}
                           className="rounded-lg border border-[#E4E0D8] bg-[#FAF9F6] px-2.5 py-1 text-xs font-semibold text-[#1C1A17] hover:bg-[#EEECE6] cursor-pointer"
                         >
-                          {lang === "bn" ? "উন্মুক্ত ও অডিট (৩)" : "Public & Audit (3)"}
+                          {t.publicAudit3}
                         </motion.button>
                         <motion.button
                           type="button"
@@ -1558,10 +1518,10 @@ export function NexusProofApp() {
                           onClick={() => applyPreset(FINANCIAL_TWO_IDS)}
                           className="rounded-lg border border-[#E4E0D8] bg-[#FAF9F6] px-2.5 py-1 text-xs font-semibold text-[#1C1A17] hover:bg-[#EEECE6] cursor-pointer"
                         >
-                          {lang === "bn" ? "আর্থিক প্রবাহ (২)" : "Financial (2)"}
+                          {t.financial2}
                         </motion.button>
                         <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-xs font-bold text-[#059669] font-mono tabular-nums">
-                          {activeDbCount} / 6 {lang === "bn" ? "নির্বাচিত" : "Selected"}
+                          {activeDbCount} / 6 {t.selected}
                         </span>
                       </div>
                     </div>
@@ -1605,7 +1565,11 @@ export function NexusProofApp() {
                                   </span>
                                 </AnimatedIcon>
                                 <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-white border border-[#E4E0D8] text-[#5C564E]">
-                                  {db.tier}
+                                  {db.tier === "public"
+                                    ? t.tierPublic
+                                    : db.tier === "authorized"
+                                    ? t.tierAuthorized
+                                    : t.tierRestricted}
                                 </span>
                                 <span
                                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -1626,27 +1590,19 @@ export function NexusProofApp() {
                                     }`}
                                   />
                                   {!included
-                                    ? lang === "bn"
-                                      ? "বাদ দেওয়া হয়েছে"
-                                      : "Excluded"
+                                    ? t.dbExcludedStatus
                                     : liveConn
                                     ? isOnline
-                                      ? lang === "bn"
-                                        ? "অনলাইন"
-                                        : "Online"
-                                      : lang === "bn"
-                                      ? "অফলাইন"
-                                      : "Offline"
-                                    : lang === "bn"
-                                    ? "সক্রিয়"
-                                    : "Active"}
+                                      ? t.dbOnlineStatus
+                                      : t.dbOfflineStatus
+                                    : t.dbActiveStatus}
                                 </span>
                               </div>
                               <p className="text-sm font-bold text-[#1C1A17] leading-snug">
-                                {lang === "bn" ? db.labelBn : db.labelEn}
+                                {getDatabaseDisplayMeta(db.dbCode, lang).label}
                               </p>
                               <p className="text-xs text-[#5C564E] leading-relaxed">
-                                {lang === "bn" ? db.descBn : db.descEn}
+                                {getDatabaseDisplayMeta(db.dbCode, lang).desc}
                               </p>
                             </div>
 
@@ -1687,11 +1643,7 @@ export function NexusProofApp() {
                   >
                     <ShieldCheck className="h-5 w-5 text-[#FBBF24]" />
                     <span>
-                      {lang === "bn"
-                        ? `${activeDbCount}টি নির্বাচিত ডেটাবেসে প্রমাণ যাচাই শুরু করুন`
-                        : `Verify Evidence Across ${activeDbCount} Selected Registry Database${
-                            activeDbCount === 1 ? "" : "s"
-                          }`}
+                      {`${t.verifyAcrossPrefix} ${activeDbCount} ${t.verifyAcrossSuffix}`}
                     </span>
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </motion.button>
@@ -1711,12 +1663,10 @@ export function NexusProofApp() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wider text-[#9A6B12]">
-                        {lang === "bn" ? "বহু-রেজিস্ট্রি স্ক্যান চলছে" : "MULTI-REGISTRY VERIFICATION"}
+                        {t.scanningKicker}
                       </p>
                       <h2 className="text-xl font-bold text-[#1C1A17] mt-0.5">
-                        {lang === "bn"
-                          ? "AI রিজনিং ও নির্ধারিত সরকারি ডেটাবেস ক্রস-চেক হচ্ছে..."
-                          : "Running AI Extraction & Cross-Checking Selected Registries..."}
+                        {t.scanningHeading}
                       </h2>
                     </div>
                     <span className="rounded-full bg-[#0B0F12] text-[#FBBF24] px-3.5 py-1.5 text-xs font-bold font-mono tabular-nums">
@@ -1753,7 +1703,7 @@ export function NexusProofApp() {
                     className="inline-flex items-center gap-2 rounded-xl border border-[#E4E0D8] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#1C1A17] hover:bg-[#FAF9F6] cursor-pointer"
                   >
                     <ArrowLeft className="h-4 w-4" />
-                    <span>{lang === "bn" ? "নতুন ডকুমেন্ট যাচাই করুন" : "New Verification"}</span>
+                    <span>{t.resetIntake}</span>
                   </motion.button>
 
                   <motion.button
@@ -1769,7 +1719,7 @@ export function NexusProofApp() {
                     className="inline-flex items-center gap-2 rounded-xl border border-[#D99B26] bg-[#FDF8EE] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#9A670D] hover:bg-[#FBEFCF] shadow-xs cursor-pointer"
                   >
                     <Eye className="h-4 w-4 text-[#D99B26]" />
-                    <span>{lang === "bn" ? "পিডিএফ প্রিভিউ দেখুন" : "View PDF Preview"}</span>
+                    <span>{t.viewPdf}</span>
                   </motion.button>
 
                   <motion.a
@@ -1793,7 +1743,7 @@ export function NexusProofApp() {
                   >
                     <Download className="h-4 w-4 text-[#FBBF24]" />
                     <span>
-                      {lang === "bn" ? "৩-পৃষ্ঠার অডিট PDF ডাউনলোড" : "Download 3-Page PDF Brief"}
+                      {t.downloadPdf}
                     </span>
                   </motion.a>
                 </div>
@@ -1809,32 +1759,22 @@ export function NexusProofApp() {
                       )}
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 font-bold text-[#047857]">
                         <Activity className="h-3 w-3" />
-                        {lastSourceKind === "file"
-                          ? lang === "bn"
-                            ? "সক্রিয় মোড: ফাইল OCR + NER"
-                            : "Active Mode: File OCR + NER"
-                          : lang === "bn"
-                          ? "সক্রিয় মোড: AI রিজনিং টেক্সট"
-                          : "Active Mode: AI Reasoning Text"}
+                        {lastSourceKind === "file" ? t.liveModeFile : t.liveModeAi}
                       </span>
                       <span className="text-[#5C564E]">
-                        {lang === "bn"
-                          ? `প্রদর্শিত হচ্ছে: ৬-রেজিস্ট্রি ম্যাট্রিক্স, ER গ্রাফ ও ৩-পৃষ্ঠার PDF (${activeDbCount}/6 সক্রিয়)`
-                          : `Displayed in: Matrix, Interactive ER Map & 3-Page PDF (${activeDbCount}/6 Checked)`}
+                        {t.liveDisplayedIn} ({activeDbCount}/6 {t.liveCheckedWord})
                       </span>
                     </div>
 
                     {isRefreshingDbs && (
                       <span className="text-xs font-semibold text-[#9A6B12] font-mono">
-                        {lang === "bn" ? "পুনরায় যাচাই হচ্ছে..." : "Re-verifying registries..."}
+                        {t.liveReverifying}
                       </span>
                     )}
                   </div>
 
                   <p className="text-[11px] font-bold uppercase tracking-wide text-[#5C564E]">
-                    {lang === "bn"
-                      ? "লাইভ ডেটাবেস নিয়ন্ত্রণ ও অবস্থা (চালু বা বাদ দিতে ক্লিক করুন)"
-                      : "Live Database Registry Status (Click Any to Include or Exclude)"}
+                    {t.liveDbControlsHint}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     {ALL_DATABASE_OPTIONS.map((db) => {
@@ -1870,7 +1810,7 @@ export function NexusProofApp() {
                           ) : (
                             <Plus className="h-3.5 w-3.5" />
                           )}
-                          <span>{lang === "bn" ? db.shortCodeBn : db.shortCode}</span>
+                          <span>{getDatabaseDisplayMeta(db.dbCode, lang).shortCode}</span>
                         </motion.button>
                       );
                     })}
@@ -1899,9 +1839,7 @@ export function NexusProofApp() {
                       <span>
                         {caseDetail.award_amount_bdt > 0
                           ? formatBdt(caseDetail.award_amount_bdt, lang)
-                          : lang === "bn"
-                          ? "অ-আর্থিক যাচাই"
-                          : "Non-Monetary"}
+                          : t.nonMonetary}
                       </span>
                     </div>
                   </div>
@@ -1932,7 +1870,7 @@ export function NexusProofApp() {
                             key={tag}
                             className={`rounded-full border px-3 py-1 text-xs font-bold ${info.tone}`}
                           >
-                            {lang === "bn" ? info.bn : info.en}
+                            {getPatternLabelText(tag, lang)}
                           </span>
                         );
                       })}
@@ -1942,7 +1880,7 @@ export function NexusProofApp() {
                   {(banner?.guardrail_note_en || banner?.guardrail_note_bn) && (
                     <div className="rounded-xl border border-[#EADBC0] bg-white/80 px-4 py-3 text-xs sm:text-sm text-[#5C564E]">
                       <strong className="text-[#1C1A17]">
-                        {lang === "bn" ? "আইনি ও অ-অপরাধী সীমারেখা:" : "False-Positive Guardrail:"}
+                        {t.guardrailLabel}
                       </strong>{" "}
                       {lang === "bn" ? banner?.guardrail_note_bn : banner?.guardrail_note_en}
                     </div>
@@ -1976,7 +1914,7 @@ export function NexusProofApp() {
                           className="inline-flex items-center gap-1.5 rounded-xl border border-[#EADBC0] bg-white px-3 py-1.5 text-xs font-bold text-[#1C1A17] hover:border-[#D99B26] disabled:opacity-45 cursor-pointer"
                         >
                           <Undo2 className="h-3.5 w-3.5 text-[#9A6B12]" />
-                          <span>{lang === "bn" ? "আনডু" : "Undo"}</span>
+                          <span>{t.undoBtn}</span>
                           {reviewUndoStack.length > 0 && (
                             <span className="font-mono text-[10px] text-[#9A6B12]">
                               ({reviewUndoStack.length})
@@ -1994,7 +1932,7 @@ export function NexusProofApp() {
                           className="inline-flex items-center gap-1.5 rounded-xl border border-[#EADBC0] bg-white px-3 py-1.5 text-xs font-bold text-[#1C1A17] hover:border-[#D99B26] disabled:opacity-45 cursor-pointer"
                         >
                           <Redo2 className="h-3.5 w-3.5 text-[#9A6B12]" />
-                          <span>{lang === "bn" ? "রিডু" : "Redo"}</span>
+                          <span>{t.redoBtn}</span>
                           {reviewRedoStack.length > 0 && (
                             <span className="font-mono text-[10px] text-[#9A6B12]">
                               ({reviewRedoStack.length})
@@ -2034,7 +1972,7 @@ export function NexusProofApp() {
                                   {cleanedTitle}{" "}
                                   <span className="font-mono text-xs font-bold text-[#9A6B12]">
                                     ({Math.round(item.match_confidence * 100)}%{" "}
-                                    {lang === "bn" ? "সম্ভাব্য মিল" : "match"})
+                                    {t.matchPctWord})
                                   </span>
                                 </p>
                                 <span
@@ -2060,7 +1998,7 @@ export function NexusProofApp() {
                               )}
                               {citation && (
                                 <p className="text-[11px] font-mono text-[#5C564E] wrap-anywhere">
-                                  {lang === "bn" ? "তথ্যসূত্র:" : "Source:"}{" "}
+                                  {t.sourcePrefix}{" "}
                                   {citation.documentName} ({citation.pageOrRecord})
                                 </p>
                               )}
@@ -2113,7 +2051,7 @@ export function NexusProofApp() {
                                   className="inline-flex items-center gap-1 rounded-xl border border-[#D9D4CA] bg-[#FAF9F6] px-3 py-1.5 text-xs font-bold text-[#1C1A17] hover:border-[#0B0F12] cursor-pointer disabled:opacity-60"
                                 >
                                   <RotateCcw className="h-3 w-3" />
-                                  <span>{lang === "bn" ? "বাতিল" : "Cancel"}</span>
+                                  <span>{t.cancelBtn}</span>
                                 </motion.button>
                               )}
                             </div>
@@ -2256,12 +2194,10 @@ export function NexusProofApp() {
                     </div>
                     <div>
                       <h3 className="text-base font-bold text-slate-900">
-                        {lang === "bn" ? "ব্যাকএন্ড API সার্ভার সেটিংস" : "Backend API Settings"}
+                        {t.apiSettingsTitle}
                       </h3>
                       <p className="text-xs text-slate-500">
-                        {lang === "bn"
-                          ? "Kaggle GPU, Render বা লোকাল সার্ভার লিঙ্ক পরিবর্তন করুন"
-                          : "Switch between Kaggle GPU, Render cloud, or local server"}
+                        {t.apiSettingsSub}
                       </p>
                     </div>
                   </div>
@@ -2273,7 +2209,7 @@ export function NexusProofApp() {
 
                 <div className="space-y-3">
                   <label className="block text-xs font-bold text-slate-700">
-                    {lang === "bn" ? "সার্ভার URL (HTTPS লিঙ্ক)" : "Server Endpoint URL"}
+                    {t.apiEndpointLabel}
                   </label>
                   <input
                     type="url"
@@ -2290,19 +2226,19 @@ export function NexusProofApp() {
                   {apiPingStatus === "testing" && (
                     <div className="flex items-center gap-2 text-xs text-blue-600 font-medium">
                       <span className="h-2 w-2 rounded-full bg-blue-500 animate-ping" />
-                      Testing connection...
+                      {t.apiTesting}
                     </div>
                   )}
                   {apiPingStatus === "ok" && (
                     <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 font-medium">
                       <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                      {apiPingMsg || "Connected successfully! (200 OK)"}
+                      {apiPingMsg || t.apiConnectedOk}
                     </div>
                   )}
                   {apiPingStatus === "error" && (
                     <div className="flex items-center gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5 font-medium">
                       <span className="h-2 w-2 rounded-full bg-rose-500" />
-                      {apiPingMsg || "Failed to reach server. Check URL or run Kaggle notebook."}
+                      {apiPingMsg || t.apiConnError}
                     </div>
                   )}
                 </div>
@@ -2317,19 +2253,19 @@ export function NexusProofApp() {
                         const res = await fetch(`${target}/api/system/status`, { cache: "no-store" });
                         if (res.ok) {
                           setApiPingStatus("ok");
-                          setApiPingMsg("Connected! All 6 registries & GPU active.");
+                          setApiPingMsg(t.apiConnectedOk);
                         } else {
                           setApiPingStatus("error");
                           setApiPingMsg(`HTTP error: ${res.status}`);
                         }
                       } catch {
                         setApiPingStatus("error");
-                        setApiPingMsg("Connection failed. Is the server running?");
+                        setApiPingMsg(t.apiConnError);
                       }
                     }}
                     className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
                   >
-                    {lang === "bn" ? "সংযোগ টেস্ট করুন" : "Test Ping"}
+                    {t.apiTestPing}
                   </button>
 
                   <div className="flex items-center gap-2">
@@ -2342,7 +2278,7 @@ export function NexusProofApp() {
                       }}
                       className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
                     >
-                      {lang === "bn" ? "ডিফল্ট" : "Reset Default"}
+                      {t.apiResetDefault}
                     </button>
                     <button
                       type="button"
@@ -2353,7 +2289,7 @@ export function NexusProofApp() {
                       }}
                       className="rounded-xl bg-[#0B0F12] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 shadow-xs cursor-pointer"
                     >
-                      {lang === "bn" ? "সেভ ও কানেক্ট" : "Save & Connect"}
+                      {t.apiSaveConnect}
                     </button>
                   </div>
                 </div>

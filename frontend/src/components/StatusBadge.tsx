@@ -58,9 +58,8 @@ export function StatusBadge({ status, compact = false, lang = "en" }: StatusBadg
     <motion.span
       initial={{ opacity: 0.9, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
-      whileHover={{ scale: 1.03 }}
       transition={springElastic}
-      className={`inline-flex items-center gap-1.5 rounded-full border font-semibold ${style} ${
+      className={`inline-flex items-center gap-1.5 rounded-full border font-semibold transition-[filter,box-shadow] duration-150 hover:brightness-95 ${style} ${
         compact ? "px-2.5 py-0.5 text-xs" : "px-3.5 py-1 text-sm"
       }`}
     >

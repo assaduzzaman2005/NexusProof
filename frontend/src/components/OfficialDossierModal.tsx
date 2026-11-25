@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 
 import { formatBdt, getExportUrl } from "@/lib/api";
-import type { Language } from "@/lib/i18n";
+import { getDatabaseDisplayMeta, type Language } from "@/lib/i18n";
+import { UI_TRANSLATIONS } from "@/lib/translations";
 import {
   cleanEntityDisplayName,
   formatSourceCitation,
@@ -64,10 +65,12 @@ function resolveDbMeta(
   edgeType?: string,
   lang: Language = "en"
 ) {
+  const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
   const code = String(dbCode || "").toUpperCase();
   if (code in DB_META) {
     const m = DB_META[code];
-    return { code, label: lang === "bn" ? m.bn : m.en, fg: m.fg, bg: m.bg };
+    const lbl = lang === "bn" ? m.bn : lang === "en" ? m.en : getDatabaseDisplayMeta(code, lang).label;
+    return { code, label: lbl, fg: m.fg, bg: m.bg };
   }
   const auth = String(sourceAuthority || "").toUpperCase();
   const et = String(edgeType || "").toUpperCase();
@@ -80,22 +83,24 @@ function resolveDbMeta(
   else if (auth.includes("BPPA") || auth.includes("EGP") || et === "TENDER_AWARDED_TO") mapped = "BPPA_EGP";
   if (mapped && mapped in DB_META) {
     const m = DB_META[mapped];
-    return { code: mapped, label: lang === "bn" ? m.bn : m.en, fg: m.fg, bg: m.bg };
+    const lbl = lang === "bn" ? m.bn : lang === "en" ? m.en : getDatabaseDisplayMeta(mapped, lang).label;
+    return { code: mapped, label: lbl, fg: m.fg, bg: m.bg };
   }
   return {
     code: "DOCUMENT_CLAIM",
-    label: lang === "bn" ? "নথির তথ্য" : "Doc Claim",
+    label: t.dossierDocClaim,
     fg: "#64748B",
     bg: "#F8FAFC",
   };
 }
 
 function getNodeAttr(node: GraphNode, lang: Language, maskPii: boolean): string {
+  const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
   if (node.nid_10_digit && node.nid_10_digit !== "UNVERIFIED_OCR_MISSING") {
     return `NID: ${maskIdentifier(node.nid_10_digit, maskPii)}`;
   }
   if (node.nid_10_digit === "UNVERIFIED_OCR_MISSING") {
-    return lang === "bn" ? "NID: অনুপস্থিত" : "NID: Needs Review";
+    return t.dossierNidMissing;
   }
   if (node.company_reg_no) {
     return `Reg: ${node.company_reg_no}`;
@@ -113,6 +118,7 @@ export function OfficialDossierModal({
   maskPii = true,
   onDownloadAudit,
 }: OfficialDossierModalProps) {
+  const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
   const [pageFilter, setPageFilter] = useState<PageFilter>("all");
   const [zoom, setZoom] = useState<number>(100);
 
@@ -174,25 +180,25 @@ export function OfficialDossierModal({
     };
     return [
       {
-        title: lang === "bn" ? "দরপত্র ও অডিট" : "Tenders & Audit",
+        title: t.dossierVennTendersAudit,
         sub: "BPPA + MoPA",
         color: "#0F766E",
         state: check(["BPPA_EGP", "MOPA_CAG_ACC"]),
       },
       {
-        title: lang === "bn" ? "মালিক ও পরিচয়" : "Owners & ID",
+        title: t.dossierVennOwnersId,
         sub: "RJSC + NID",
         color: "#6D28D9",
         state: check(["RJSC_FORM12", "EC_NID_BDRIS"]),
       },
       {
-        title: lang === "bn" ? "অর্থ ও কর তথ্য" : "Money & Tax",
+        title: t.dossierVennMoneyTax,
         sub: "BFIU + NBR",
         color: "#B91C1C",
         state: check(["BFIU_IBAS_BANK", "NBR_ETIN_DLRMS"]),
       },
     ];
-  }, [dbCards, lang]);
+  }, [dbCards, t]);
 
   // ER Nodes & Unique Database-Tagged Connections
   const erData = useMemo(() => {
@@ -282,10 +288,7 @@ export function OfficialDossierModal({
     const award = caseDetail.award_amount_bdt || 0;
     if (award > 0) {
       items.push({
-        label:
-          lang === "bn"
-            ? `মোট চুক্তি মূল্য (${caseDetail.contract_id})`
-            : `Total Contract Value (${caseDetail.contract_id})`,
+        label: `${t.finAwardLabel} (${caseDetail.contract_id})`,
         amount: award,
         pctLabel: "100%",
         color: "#1E293B",
@@ -327,10 +330,10 @@ export function OfficialDossierModal({
   // Compute SVG Donut arcs cleanly using circumference offsets
   const donutSegs = useMemo(() => {
     const raw = [
-      { label: lang === "bn" ? "সংযোগ পাওয়া" : "Signal Found", count: anomalyCount, color: "#DC2626" },
-      { label: lang === "bn" ? "স্বাভাবিক" : "Clean Match", count: cleanCount, color: "#059669" },
-      { label: lang === "bn" ? "যাচাই বাকি" : "Identity Hold", count: holdCount, color: "#D97706" },
-      { label: lang === "bn" ? "বাদ / সীমাবদ্ধ" : "Skipped", count: skippedCount, color: "#94A3B8" },
+      { label: t.dossierSegSignal, count: anomalyCount, color: "#DC2626" },
+      { label: t.dossierSegClean, count: cleanCount, color: "#059669" },
+      { label: t.dossierSegHold, count: holdCount, color: "#D97706" },
+      { label: t.dossierSegSkipped, count: skippedCount, color: "#94A3B8" },
     ];
     const total = Math.max(1, raw.reduce((s, x) => s + x.count, 0));
     const r = 42;
@@ -386,12 +389,8 @@ export function OfficialDossierModal({
                 )}
                 <span className={`relative z-10 ${active ? "text-white" : "text-[#5C564E] hover:text-[#1C1A17]"}`}>
                   {tab === "all"
-                    ? lang === "bn"
-                      ? "সব ৩ পৃষ্ঠা"
-                      : "All 3 Pages"
-                    : lang === "bn"
-                    ? `পৃষ্ঠা ${tab}`
-                    : `Page ${tab}`}
+                    ? t.dossierAllPages
+                    : `${t.dossierPageLabel} ${tab}`}
                 </span>
               </motion.button>
             );
@@ -433,7 +432,7 @@ export function OfficialDossierModal({
             <AnimatedIcon variant="nudge">
               <Download className="h-3.5 w-3.5 text-[#FBBF24]" />
             </AnimatedIcon>
-            <span>{lang === "bn" ? "৩-পৃষ্ঠার PDF ডাউনলোড" : "Download 3-Page Visual PDF"}</span>
+            <span>{t.dossierDownloadPdf}</span>
           </motion.a>
 
           <motion.button
@@ -446,7 +445,7 @@ export function OfficialDossierModal({
             <AnimatedIcon variant="lift">
               <Printer className="h-3.5 w-3.5" />
             </AnimatedIcon>
-            <span>{lang === "bn" ? "প্রিন্ট" : "Print"}</span>
+            <span>{t.dossierPrint}</span>
           </motion.button>
         </div>
       </div>
@@ -469,11 +468,7 @@ export function OfficialDossierModal({
             >
               <PageHeader
                 pageNum={1}
-                title={
-                  lang === "bn"
-                    ? "সহজ ফলাফল ও ভিজ্যুয়াল বিশ্লেষণ"
-                    : "Visual Summary & Cross-Database Match"
-                }
+                title={t.dossierPage1Title}
                 refId={refId}
                 contractId={caseDetail.contract_id}
                 lang={lang}
@@ -496,19 +491,15 @@ export function OfficialDossierModal({
                 </div>
                 <div className="rounded-xl border border-[#E4E0D8] bg-white px-4 py-3 text-center shrink-0 min-w-[155px]">
                   <p className="text-[11px] font-bold uppercase text-[#787166]">
-                    {lang === "bn" ? "চুক্তিমূল্য" : "Reviewed Value"}
+                    {t.kpiReviewedValue}
                   </p>
                   <p className="text-base font-bold text-[#1C1A17] font-mono tabular-nums mt-0.5">
                     {formatBdt(caseDetail.award_amount_bdt, lang)}
                   </p>
                   <p className="text-xs font-bold mt-0.5" style={{ color: decisionTone.hex }}>
                     {flaggedCount > 0
-                      ? lang === "bn"
-                        ? `${flaggedCount}টি সতর্ক সংকেত`
-                        : `${flaggedCount} Signal(s)`
-                      : lang === "bn"
-                      ? "সব স্বাভাবিক"
-                      : "All Clear"}
+                      ? `${flaggedCount} ${t.dossierSignalsWord}`
+                      : t.dossierAllClear}
                   </p>
                 </div>
               </div>
@@ -518,7 +509,7 @@ export function OfficialDossierModal({
                 {/* Left: Donut Chart */}
                 <div className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 space-y-3">
                   <h4 className="text-xs sm:text-sm font-bold text-[#1C1A17]">
-                    {lang === "bn" ? "৬টি ডেটাবেস যাচাইয়ের অনুপাত" : "Database Check Breakdown (Pie Chart)"}
+                    {t.dossierPieTitle}
                   </h4>
                   <div className="flex items-center justify-center py-1">
                     <div className="relative w-32 h-32">
@@ -546,12 +537,8 @@ export function OfficialDossierModal({
                         </span>
                         <span className="text-[10px] font-bold uppercase" style={{ color: decisionTone.hex }}>
                           {flaggedCount > 0
-                            ? lang === "bn"
-                              ? "সতর্ক"
-                              : "SIGNAL"
-                            : lang === "bn"
-                            ? "স্বাভাবিক"
-                            : "CLEAN"}
+                            ? t.dossierSignalBadge
+                            : t.dossierCleanBadge}
                         </span>
                       </div>
                     </div>
@@ -571,9 +558,7 @@ export function OfficialDossierModal({
                 {/* Right: 3-Circle Venn Diagram */}
                 <div className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 space-y-2">
                   <h4 className="text-xs sm:text-sm font-bold text-[#1C1A17]">
-                    {lang === "bn"
-                      ? "ভেন ডায়াগ্রাম: যেভাবে সংযোগ ধরা পড়েছে"
-                      : "Venn Diagram: How Databases Caught Links"}
+                    {t.dossierVennTitle}
                   </h4>
                   <div className="flex items-center justify-center">
                     <svg viewBox="0 0 280 185" className="w-full max-w-[270px] h-auto">
@@ -633,23 +618,15 @@ export function OfficialDossierModal({
                       <rect x="97" y="88" width="86" height="22" rx="11" fill={decisionTone.hex} stroke="#FFFFFF" strokeWidth="1.5" />
                       <text x="140" y="102" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#FFFFFF">
                         {urgency === "audit_recommended"
-                          ? lang === "bn"
-                            ? "সংযোগ শনাক্ত"
-                            : "LINK CAUGHT"
+                          ? t.dossierVennLinkCaught
                           : urgency === "identity_check_required"
-                          ? lang === "bn"
-                            ? "পরিচয় বাকি"
-                            : "ID HOLD"
-                          : lang === "bn"
-                          ? "সব স্বাভাবিক"
-                          : "ALL CLEAR"}
+                          ? t.dossierVennIdHold
+                          : t.dossierAllClear}
                       </text>
                     </svg>
                   </div>
                   <p className="text-[11px] text-center text-[#5C564E]">
-                    {lang === "bn"
-                      ? "একাধিক স্বাধীন ডেটাবেস একসাথে মিলিয়ে লুকানো সংযোগ ধরা হয়।"
-                      : "Overlapping independent databases exposes hidden links in seconds."}
+                    {t.dossierVennCaption}
                   </p>
                 </div>
               </div>
@@ -661,10 +638,19 @@ export function OfficialDossierModal({
                   const isHold = card.status === "identity_hold";
                   const isFlag = card.status === "anomaly_detected";
                   const dbMeta = resolveDbMeta(card.db_id || card.db_code, card.portal_name, "", lang);
+                  const trDb = getDatabaseDisplayMeta(card.db_code || card.db_id, lang);
                   const statusTxt =
                     lang === "bn"
                       ? card.direct_status_bn || card.badge_text
-                      : card.direct_status_en || card.badge_text;
+                      : lang === "en"
+                      ? card.direct_status_en || card.badge_text
+                      : isSkipped
+                      ? t.dossierSegSkipped
+                      : isHold
+                      ? t.dossierSegHold
+                      : isFlag
+                      ? t.dossierSegSignal
+                      : t.dossierSegClean;
                   return (
                     <div
                       key={card.db_id}
@@ -683,11 +669,17 @@ export function OfficialDossierModal({
                         className="px-3 py-1.5 flex items-center justify-between text-white text-[11px] font-bold"
                       >
                         <span className="truncate">{card.portal_name || card.db_id}</span>
-                        <span className="text-[10px] uppercase text-[#FDE68A]">{card.access_tier || "public"}</span>
+                        <span className="text-[10px] uppercase text-[#FDE68A]">
+                          {card.access_tier === "restricted" ? t.tierRestricted : card.access_tier === "authorized" ? t.tierAuthorized : t.tierPublic}
+                        </span>
                       </div>
                       <div className="p-3 space-y-1.5">
                         <h4 className="text-xs sm:text-sm font-bold text-[#1C1A17] line-clamp-1">
-                          {lang === "bn" ? card.clean_title_bn || card.clean_title : card.clean_title || card.db_title}
+                          {lang === "bn"
+                            ? card.clean_title_bn || card.clean_title
+                            : lang === "en"
+                            ? card.clean_title || card.db_title
+                            : trDb.label}
                         </h4>
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
@@ -712,7 +704,9 @@ export function OfficialDossierModal({
                         <p className="text-xs text-[#5C564E] line-clamp-2">
                           {lang === "bn"
                             ? card.simple_finding_bn || card.simple_finding_en
-                            : card.simple_finding_en || card.finding_summary}
+                            : lang === "en"
+                            ? card.simple_finding_en || card.finding_summary
+                            : trDb.desc}
                         </p>
                       </div>
                     </div>
@@ -723,43 +717,35 @@ export function OfficialDossierModal({
               {/* In 3 Simple Steps Visual Story Strip */}
               <div className="rounded-2xl border border-[#E4E0D8] bg-[#EEECE6]/60 p-4 space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wide text-[#1C1A17]">
-                  {lang === "bn" ? "৩টি সহজ ধাপে — কী ঘটেছে?" : "IN 3 SIMPLE STEPS — WHAT HAPPENED?"}
+                  {t.dossierStepsHeading}
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {[
                     {
                       num: "1",
                       bg: "#0B0F12",
-                      title: lang === "bn" ? "১. কী যাচাই হলো" : "1. What Was Checked",
+                      title: t.dossierStep1Title,
                       desc: `${cleanTitle} (${formatBdt(caseDetail.award_amount_bdt, lang)})`,
                     },
                     {
                       num: "2",
                       bg: "#C68B1C",
-                      title: lang === "bn" ? "২. কোথায় মিল পাওয়া গেছে" : "2. Where Links Appeared",
+                      title: t.dossierStep2Title,
                       desc:
                         erData.dbNames.length > 0
-                          ? `${lang === "bn" ? "সংযোগ উৎস:" : "Caught via:"} ${erData.dbNames.slice(0, 3).join(", ")}`
-                          : lang === "bn"
-                          ? "সব ডেটাবেস স্বাভাবিক"
-                          : "All checked registries normal",
+                          ? `${t.dossierCaughtVia} ${erData.dbNames.slice(0, 3).join(", ")}`
+                          : t.dossierAllNormal,
                     },
                     {
                       num: "3",
                       bg: decisionTone.hex,
-                      title: lang === "bn" ? "৩. সহজ করণীয়" : "3. Simple Next Action",
+                      title: t.dossierStep3Title,
                       desc:
                         urgency === "audit_recommended"
-                          ? lang === "bn"
-                            ? "বিল-ভাউচার ও ব্যাংক রসিদ অডিট করুন।"
-                            : "Inspect supporting invoices & bank receipts."
+                          ? t.dossierActionAudit
                           : urgency === "identity_check_required"
-                          ? lang === "bn"
-                            ? "মানব যাচাইয়ে NID নিশ্চিত করুন।"
-                            : "Confirm ambiguous name against NID."
-                          : lang === "bn"
-                          ? "অতিরিক্ত অডিট প্রয়োজন নেই।"
-                          : "No irregularity detected.",
+                          ? t.dossierActionId
+                          : t.dossierActionClean,
                     },
                   ].map((s) => (
                     <div key={s.num} className="rounded-xl border border-[#E4E0D8] bg-white p-3 space-y-1">
@@ -791,11 +777,7 @@ export function OfficialDossierModal({
             >
               <PageHeader
                 pageNum={2}
-                title={
-                  lang === "bn"
-                    ? "সহজ ইআর (ER) সংযোগ চিত্র ও অর্থ প্রবাহ"
-                    : "Simple ER Linkup Diagram & Money Trail"
-                }
+                title={t.dossierPage2Title}
                 refId={refId}
                 contractId={caseDetail.contract_id}
                 lang={lang}
@@ -805,13 +787,11 @@ export function OfficialDossierModal({
               <div className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 sm:p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs sm:text-sm font-bold text-[#1C1A17]">
-                    {lang === "bn"
-                      ? "১. সহজ ইআর (ER) সম্পর্ক চিত্র — কে কোন ডেটাবেসে যুক্ত"
-                      : "1. Entity-Relationship (ER) Diagram — Entities & Proving Databases"}
+                    {t.dossierErTitle}
                   </h4>
                   <span className="text-[11px] font-medium text-[#5C564E]">
-                    {erData.nodes.length} {lang === "bn" ? "টি এনটিটি" : "Entities"} &bull; {erData.edges.length}{" "}
-                    {lang === "bn" ? "টি সংযোগ" : "Links"}
+                    {erData.nodes.length} {t.dossierEntitiesWord} &bull; {erData.edges.length}{" "}
+                    {t.dossierLinksWord}
                   </span>
                 </div>
 
@@ -853,7 +833,7 @@ export function OfficialDossierModal({
                 {/* ER Linkup Connections Tagged With Exact Source DB */}
                 <div className="space-y-2">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-[#5C564E]">
-                    {lang === "bn" ? "শনাক্তকৃত ডেটাবেস সংযোগসমূহ:" : "Detected Cross-Database Links:"}
+                    {t.dossierDetectedLinks}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {erData.edges.map((ed) => {
@@ -906,9 +886,7 @@ export function OfficialDossierModal({
                   <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 flex items-center gap-3">
                     <RotateCcw className="h-4 w-4 text-[#B91C1C] shrink-0" />
                     <p className="text-xs font-bold text-[#991B1B]">
-                      {lang === "bn"
-                        ? `চক্রাকার প্রবাহ ধরা পড়েছে [${erData.dbNames.join(", ")}] — টাকা ঘুরে প্রারম্ভিক প্রতিষ্ঠানে ফিরে এসেছে।`
-                        : `Circular Return Loop caught via [${erData.dbNames.join(", ")}] — funds cycled back to originating firm.`}
+                      {`${t.dossierCycleRibbon} [${erData.dbNames.join(", ")}]`}
                     </p>
                   </div>
                 )}
@@ -917,15 +895,11 @@ export function OfficialDossierModal({
               {/* Financial Bars Chart */}
               <div className="border-t border-[#E4E0D8] pt-4 space-y-3">
                 <h4 className="text-sm font-bold text-[#1C1A17]">
-                  {lang === "bn"
-                    ? "২. আর্থিক তুলনা ও অর্থের গন্তব্য (রঙিন চার্ট)"
-                    : "2. Financial Comparison & Money Flow Chart"}
+                  {t.dossierFinChartTitle}
                 </h4>
                 {payBars.length === 0 ? (
                   <p className="rounded-xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 text-sm text-[#5C564E]">
-                    {lang === "bn"
-                      ? "অ-আর্থিক যাচাই কেস (কোনো ব্যাংক লেনদেন নেই)।"
-                      : "Non-monetary verification case (no bank transfers linked)."}
+                    {t.dossierNonMonetary}
                   </p>
                 ) : (
                   <div className="space-y-3">
@@ -970,11 +944,7 @@ export function OfficialDossierModal({
             >
               <PageHeader
                 pageNum={3}
-                title={
-                  lang === "bn"
-                    ? "প্রমাণের সারণী ও সহজ নির্দেশিকা"
-                    : "Visual Proof Ledger & Simple Guide"
-                }
+                title={t.dossierPage3Title}
                 refId={refId}
                 contractId={caseDetail.contract_id}
                 lang={lang}
@@ -983,9 +953,7 @@ export function OfficialDossierModal({
               {/* Stacked Evidence Strength Bar */}
               <div className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 space-y-3">
                 <h4 className="text-xs sm:text-sm font-bold text-[#1C1A17]">
-                  {lang === "bn"
-                    ? "১. প্রমাণের নির্ভরযোগ্যতা (রঙিন অনুপাত বার)"
-                    : "1. Evidence Reliability Mix at a Glance"}
+                  {t.dossierMixTitle}
                 </h4>
                 <div className="h-3.5 w-full rounded-full bg-[#E4E0D8] overflow-hidden flex">
                   {verifiedEvCnt > 0 && (
@@ -1009,13 +977,13 @@ export function OfficialDossierModal({
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
                   <span className="rounded-full border border-[#059669] bg-[#ECFDF5] text-[#059669] px-2.5 py-0.5">
-                    {lang === "bn" ? "সরকারি প্রমাণিত" : "Verified Registry"}: {verifiedEvCnt}
+                    {t.dossierMixVerified}: {verifiedEvCnt}
                   </span>
                   <span className="rounded-full border border-[#C68B1C] bg-[#FDF8EE] text-[#9A6B12] px-2.5 py-0.5">
-                    {lang === "bn" ? "প্রাথমিক সূত্র" : "Soft Clue"}: {softEvCnt}
+                    {t.dossierMixSoft}: {softEvCnt}
                   </span>
                   <span className="rounded-full border border-[#64748B] bg-[#F1F5F9] text-[#475569] px-2.5 py-0.5">
-                    {lang === "bn" ? "অযাচাইকৃত" : "Needs Check"}: {unverifiedEvCnt}
+                    {t.dossierMixCheck}: {unverifiedEvCnt}
                   </span>
                 </div>
               </div>
@@ -1025,19 +993,17 @@ export function OfficialDossierModal({
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead className="bg-[#0B0F12] text-white">
                     <tr>
-                      <th className="px-3.5 py-2.5 font-semibold">{lang === "bn" ? "তারিখ" : "Date"}</th>
-                      <th className="px-3.5 py-2.5 font-semibold">{lang === "bn" ? "কার্যক্রম ও পক্ষসমূহ" : "Action & Parties"}</th>
-                      <th className="px-3.5 py-2.5 font-semibold">{lang === "bn" ? "মূল্য" : "Value"}</th>
-                      <th className="px-3.5 py-2.5 font-semibold">{lang === "bn" ? "ডেটাবেস উৎস" : "Source DB"}</th>
+                      <th className="px-3.5 py-2.5 font-semibold">{t.dossierColDate}</th>
+                      <th className="px-3.5 py-2.5 font-semibold">{t.dossierColAction}</th>
+                      <th className="px-3.5 py-2.5 font-semibold">{t.dossierColValue}</th>
+                      <th className="px-3.5 py-2.5 font-semibold">{t.dossierColDb}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EEECE6]">
                     {evList.length === 0 ? (
                       <tr>
                         <td colSpan={4} className="px-4 py-4 text-[#5C564E]">
-                          {lang === "bn"
-                            ? "কোনো ঝুঁকিপূর্ণ লেনদেন বা ফাইলিং রেকর্ড নেই।"
-                            : "No adverse transfers or conflicting filings recorded."}
+                          {t.dossierEmptyTable}
                         </td>
                       </tr>
                     ) : (
@@ -1066,9 +1032,7 @@ export function OfficialDossierModal({
                             <td className="px-3.5 py-2.5 whitespace-nowrap font-semibold text-[#1C1A17] font-mono tabular-nums">
                               {ev.amount_bdt && ev.amount_bdt > 0
                                 ? formatBdt(ev.amount_bdt, lang)
-                                : lang === "bn"
-                                ? "রেকর্ড"
-                                : "Record"}
+                                : t.dossierRecordWord}
                             </td>
                             <td className="px-3.5 py-2.5 text-xs">
                               <span
@@ -1092,39 +1056,30 @@ export function OfficialDossierModal({
               {/* 3 Golden Rules Layman Guide */}
               <div className="space-y-2.5">
                 <h4 className="text-xs font-bold uppercase tracking-wide text-[#1C1A17]">
-                  {lang === "bn" ? "সহজ ৩টি নিয়মে রিপোর্টটি বুঝুন" : "HOW TO READ THIS BRIEF — 3 GOLDEN RULES"}
+                  {t.dossierRulesHeading}
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {[
                     {
-                      num: lang === "bn" ? "১" : "1",
+                      num: "1",
                       bg: "bg-[#ECFDF5] border-[#A7F3D0]",
                       accent: "#059669",
-                      title: lang === "bn" ? "সবুজ = সরকারি মিল" : "Green = Official Match",
-                      body:
-                        lang === "bn"
-                          ? "সবুজ ব্যাজ মানে সরকারি বা ব্যাংক ডেটাবেসে সরাসরি মিল পাওয়া গেছে।"
-                          : "Green tags come straight from official procurement or bank registries.",
+                      title: t.dossierRule1Title,
+                      body: t.dossierRule1Body,
                     },
                     {
-                      num: lang === "bn" ? "২" : "2",
+                      num: "2",
                       bg: "bg-[#FDF8EE] border-[#EADBC0]",
                       accent: "#C68B1C",
-                      title: lang === "bn" ? "সংকেত ≠ অপরাধ প্রমাণ" : "Signal ≠ Instant Guilt",
-                      body:
-                        lang === "bn"
-                          ? "লুপ বা একই ঠিকানা মানেই অপরাধ নয়; এটি কেবল তদন্তের সূত্র।"
-                          : "A loop or shared address is an audit clue — inspect invoices first.",
+                      title: t.dossierRule2Title,
+                      body: t.dossierRule2Body,
                     },
                     {
-                      num: lang === "bn" ? "৩" : "3",
+                      num: "3",
                       bg: "bg-[#F5F4F0] border-[#D5D0C5]",
                       accent: "#1E293B",
-                      title: lang === "bn" ? "মানুষের চূড়ান্ত সিদ্ধান্ত" : "Human Final Decision",
-                      body:
-                        lang === "bn"
-                          ? "সব নথি দেখে অনুমোদিত মানব তদন্তকারী চূড়ান্ত সিদ্ধান্ত নেবেন।"
-                          : "Software maps evidence paths; human auditors make the final call.",
+                      title: t.dossierRule3Title,
+                      body: t.dossierRule3Body,
                     },
                   ].map((r) => (
                     <div key={r.num} className={`rounded-xl border p-3.5 space-y-1.5 ${r.bg}`}>
@@ -1165,15 +1120,14 @@ function PageHeader({
   contractId: string;
   lang: Language;
 }) {
+  const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
   return (
     <div className="rounded-xl bg-[#0B0F12] text-white overflow-hidden">
       <div className="h-1 bg-[#FBBF24]" />
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-[#FBBF24]">
-            {lang === "bn"
-              ? `NEXUSPROOF ভিজ্যুয়াল ব্রিফ • পৃষ্ঠা ${pageNum} / ৩`
-              : `NEXUSPROOF VISUAL BRIEF • PAGE ${pageNum} OF 3`}
+            {`${t.dossierBrandHeader} • ${t.dossierPageLabel} ${pageNum} / 3`}
           </p>
           <h3 className="text-base font-bold text-white mt-0.5">{title}</h3>
         </div>

@@ -50,12 +50,12 @@ export function AnimatedIcon({
 }: AnimatedIconProps) {
   const hoverAnim =
     variant === "nudge"
-      ? { x: 3.5 }
+      ? { x: 2 }
       : variant === "spin"
-      ? { rotate: 24, scale: 1.05 }
+      ? { rotate: 18 }
       : variant === "pulse"
-      ? { scale: 1.15 }
-      : { y: -2, scale: 1.08 };
+      ? { opacity: 0.88 }
+      : { y: -1 };
 
   const ambientAnim =
     ambient === "float"
