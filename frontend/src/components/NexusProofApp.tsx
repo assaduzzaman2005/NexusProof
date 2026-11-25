@@ -132,6 +132,7 @@ interface RunHistoryEntry {
 
 const HISTORY_STORAGE_KEY = "nexusproof_run_history_v1";
 const TOTAL_RUNS_STORAGE_KEY = "nexusproof_total_runs_v1";
+const LANG_STORAGE_KEY = "nexusproof_lang_v1";
 
 const DB_KEY_TO_CODE: Record<string, string> = {
   bppa_tenders: "BPPA_EGP",
@@ -288,9 +289,11 @@ export function NexusProofApp() {
 
   // Hydrate Run History + Language + Live Registry Status on mount
   useEffect(() => {
-    const hydrateId = window.setTimeout(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
       try {
-        const savedLang = window.localStorage.getItem("nexusproof_lang_v1") as Language | null;
+        const savedLang = window.localStorage.getItem(LANG_STORAGE_KEY) as Language | null;
         if (savedLang && SUPPORTED_LANGUAGES.some((item) => item.code === savedLang)) {
           setLang(savedLang);
         }
@@ -306,14 +309,32 @@ export function NexusProofApp() {
         setRunHistory([]);
         setTotalRuns(0);
       }
-    }, 0);
+    });
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LANG_STORAGE_KEY && e.newValue) {
+        const next = e.newValue as Language;
+        if (SUPPORTED_LANGUAGES.some((item) => item.code === next)) {
+          setLang(next);
+        }
+      }
+    };
+    window.addEventListener("storage", onStorage);
 
     fetchConnectorStatus()
       .then((res) => setConnectorStatus(res))
       .catch(() => {});
 
-    return () => window.clearTimeout(hydrateId);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  }, [lang]);
 
   useEffect(() => {
     if (!caseDetail?.case_id) {
@@ -368,6 +389,11 @@ export function NexusProofApp() {
 
   function handleLanguageSwitch(nextLang: Language) {
     if (nextLang === lang) return;
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, nextLang);
+    } catch {
+      // ignore storage errors
+    }
     const dir: "ltr" | "rtl" = nextLang === "ar" ? "rtl" : "ltr";
 
     if (snapVanishTimerRef.current !== null) {
@@ -385,11 +411,6 @@ export function NexusProofApp() {
 
     snapVanishTimerRef.current = window.setTimeout(() => {
       // Phase 2: Switch language mid-snap and reform new text from settling dust
-      try {
-        window.localStorage.setItem("nexusproof_lang_v1", nextLang);
-      } catch {
-        // ignore storage errors
-      }
       setLang(nextLang);
       setSnapState({ phase: dir === "ltr" ? "reform-ltr" : "reform-rtl", seq });
       snapVanishTimerRef.current = null;
