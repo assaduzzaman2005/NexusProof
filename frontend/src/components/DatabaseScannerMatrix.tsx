@@ -310,7 +310,7 @@ export function DatabaseScannerMatrix({
             animate={{ opacity: 1, y: 0 }}
             whileHover={{ y: -3 }}
             transition={{ duration: 0.22, delay: idx * 0.04 }}
-            className={`group rounded-2xl border p-5 transition-shadow duration-200 hover:shadow-[0_10px_28px_rgba(28,26,23,0.08)] flex flex-col justify-between ${cardSurface}`}
+            className={`group rounded-2xl border p-4 sm:p-5 transition-shadow duration-200 hover:shadow-[0_10px_28px_rgba(28,26,23,0.08)] flex flex-col justify-between min-w-0 ${cardSurface}`}
           >
             <div>
               <div className="flex items-start justify-between gap-2.5 mb-3">

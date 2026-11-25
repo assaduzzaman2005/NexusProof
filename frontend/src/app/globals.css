@@ -30,10 +30,22 @@ body {
   background-attachment: fixed;
   color: var(--text-primary);
   overflow-x: hidden !important;
+  overflow-x: clip !important;
   max-width: 100vw !important;
   font-size: 16px;
   line-height: 1.65;
   font-family: var(--font-sans), var(--font-bn), system-ui, -apple-system, sans-serif;
+}
+
+@media (max-width: 767px) {
+  html {
+    scrollbar-gutter: auto;
+  }
+
+  html,
+  body {
+    background-attachment: scroll;
+  }
 }
 
 /* Institutional card classes with formal colored gradients & hover lift */
@@ -152,6 +164,18 @@ pre,
   background: #fdf8ee !important;
   color: #c68b1c !important;
   fill: #c68b1c !important;
+}
+
+@media (max-width: 639px) {
+  .react-flow__controls {
+    display: flex !important;
+    flex-direction: row !important;
+  }
+
+  .react-flow__controls-button {
+    border-bottom: none !important;
+    border-right: 1px solid #f1eee8 !important;
+  }
 }
 
 .react-flow__attribution {

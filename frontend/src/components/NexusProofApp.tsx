@@ -896,7 +896,7 @@ export function NexusProofApp() {
       >
         {/* Fixed-Position Full-Width Header — Never Moves on Scroll */}
         <header className="fixed top-0 left-0 right-0 z-40 w-full border-b border-slate-200/90 bg-white/95 backdrop-blur-md shadow-xs">
-          <div className="w-full px-4 sm:px-8 lg:px-12 h-[78px] flex items-center justify-between flex-nowrap gap-3 sm:gap-6">
+          <div className="w-full px-3 sm:px-8 lg:px-12 h-[64px] sm:h-[78px] flex items-center justify-between flex-nowrap gap-2 sm:gap-6">
             <motion.button
               type="button"
               whileHover={{ scale: 1.01 }}
@@ -908,7 +908,7 @@ export function NexusProofApp() {
               <NexusLogo lang={lang} snapPhase={snapState?.phase ?? null} />
             </motion.button>
 
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               {/* API Backend Switcher Button */}
               <motion.button
                 type="button"
@@ -921,7 +921,7 @@ export function NexusProofApp() {
                   setApiPingMsg("");
                   setApiModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-emerald-500 shadow-xs cursor-pointer select-none"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-slate-700 hover:border-emerald-500 shadow-xs cursor-pointer select-none"
                 title="API Server Settings (Kaggle GPU / Render / Local)"
               >
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -935,7 +935,7 @@ export function NexusProofApp() {
                 whileTap={{ scale: 0.96 }}
                 transition={springSnappy}
                 onClick={() => setHistoryOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-[#1C1A17] hover:border-[#D99B26] shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-1 sm:gap-1.5 rounded-xl border border-slate-200 bg-white px-2 sm:px-3.5 py-1.5 sm:py-2 text-xs font-bold text-[#1C1A17] hover:border-[#D99B26] shadow-xs cursor-pointer"
                 title={`${runHistory.length} verification runs`}
               >
                 <History className="h-3.5 w-3.5 text-[#C68B1C]" />
@@ -960,10 +960,11 @@ export function NexusProofApp() {
                         whileTap={{ scale: 0.96 }}
                         transition={springSnappy}
                         onClick={() => setLangMenuOpen(!langMenuOpen)}
-                        className="inline-flex h-[38px] items-center gap-2 rounded-xl border border-[#E4E0D8] bg-white px-3 py-1.5 text-xs font-bold text-[#1C1A17] hover:border-[#D99B26] shadow-xs cursor-pointer select-none"
+                        className="inline-flex h-[34px] sm:h-[38px] items-center gap-1.5 sm:gap-2 rounded-xl border border-[#E4E0D8] bg-white px-2 sm:px-3 py-1.5 text-xs font-bold text-[#1C1A17] hover:border-[#D99B26] shadow-xs cursor-pointer select-none"
                       >
                         <CountryFlag code={currentLangObj.code} className="h-3.5 w-5 rounded-xs shadow-xs shrink-0" />
-                        <span className="font-semibold">{currentLangObj.nativeName}</span>
+                        <span className="sm:hidden font-semibold">{currentLangObj.code.toUpperCase()}</span>
+                        <span className="hidden sm:inline font-semibold">{currentLangObj.nativeName}</span>
                         <ChevronDown
                           className={`h-3.5 w-3.5 text-[#5C564E] transition-transform duration-200 ${
                             langMenuOpen ? "rotate-180" : ""
@@ -983,7 +984,7 @@ export function NexusProofApp() {
                               animate={{ opacity: 1, y: 0, scale: 1 }}
                               exit={{ opacity: 0, y: 4, scale: 0.96 }}
                               transition={springSnappy}
-                              className="absolute right-0 top-[44px] z-50 w-52 rounded-2xl border border-[#E4E0D8] bg-white p-1.5 shadow-xl space-y-0.5"
+                              className="absolute ltr:right-0 rtl:left-0 top-[42px] sm:top-[44px] z-50 w-52 max-w-[calc(100vw-1.5rem)] max-h-[75vh] overflow-y-auto rounded-2xl border border-[#E4E0D8] bg-white p-1.5 shadow-xl space-y-0.5"
                             >
                               {SUPPORTED_LANGUAGES.map((opt) => {
                                 const active = lang === opt.code;
@@ -1028,7 +1029,7 @@ export function NexusProofApp() {
         </header>
 
         {/* Spacer to offset fixed header height */}
-        <div className="h-[78px] shrink-0" />
+        <div className="h-[64px] sm:h-[78px] shrink-0" />
 
         <ThanosSnapOverlay phase={snapState?.phase ?? null} seq={snapState?.seq ?? 0} />
 
@@ -1048,9 +1049,9 @@ export function NexusProofApp() {
                 animate={{ x: 0 }}
                 exit={{ x: "100%" }}
                 transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-md border-l border-[#E4E0D8] bg-[#FAF9F6] shadow-2xl flex flex-col"
+                className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-[min(100vw,28rem)] border-l border-[#E4E0D8] bg-[#FAF9F6] shadow-2xl flex flex-col"
               >
-                <div className="flex items-center justify-between border-b border-[#E4E0D8] bg-white px-5 py-4">
+                <div className="flex items-center justify-between border-b border-[#E4E0D8] bg-white px-4 sm:px-5 py-3.5 sm:py-4">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
                       <History className="h-4 w-4 text-[#C68B1C]" />
@@ -1174,7 +1175,7 @@ export function NexusProofApp() {
 
         {/* Main Workspace */}
         <main
-          className={`mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-8 lg:px-12 py-7 sm:py-10 ${
+          className={`mx-auto w-full max-w-[1440px] flex-1 min-w-0 px-3 sm:px-8 lg:px-12 py-5 sm:py-10 ${
             snapState?.phase ? `thanos-${snapState.phase}` : ""
           }`}
         >
@@ -1186,23 +1187,23 @@ export function NexusProofApp() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
-                className="space-y-6"
+                className="space-y-5 sm:space-y-6"
               >
                 {/* Concise Hero Title */}
-                <div className="max-w-3xl space-y-1.5 min-h-[96px]">
-                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1A17]">
+                <div className="max-w-3xl space-y-1.5 sm:min-h-[96px]">
+                  <h2 className="text-xl sm:text-3xl font-bold tracking-tight text-[#1C1A17] leading-snug">
                     {t.heroTitle}
                   </h2>
-                  <p className="text-sm sm:text-base text-[#5C564E]">
+                  <p className="text-xs sm:text-base text-[#5C564E] leading-relaxed">
                     {t.heroDesc}
                   </p>
                 </div>
 
                 {/* Main Intake Card */}
-                <div className="rounded-3xl card-executive p-5 sm:p-8 space-y-6">
+                <div className="rounded-2xl sm:rounded-3xl card-executive p-4 sm:p-8 space-y-5 sm:space-y-6">
                   {/* Intake Mode Switcher */}
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="inline-flex h-[44px] items-center rounded-2xl bg-[#EEECE6] p-1 border border-[#E4E0D8]">
+                    <div className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex min-h-[44px] items-stretch sm:items-center rounded-2xl bg-[#EEECE6] p-1 border border-[#E4E0D8]">
                       {(
                         [
                           {
@@ -1232,7 +1233,7 @@ export function NexusProofApp() {
                               setIntakeMode(tab.id);
                               setErrorMessage(null);
                             }}
-                            className="relative h-full inline-flex items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-semibold cursor-pointer"
+                            className="relative min-h-[36px] inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold cursor-pointer"
                           >
                             {active && (
                               <motion.span
@@ -1242,7 +1243,7 @@ export function NexusProofApp() {
                               />
                             )}
                             <span
-                              className={`relative z-10 inline-flex items-center gap-2 whitespace-nowrap ${
+                              className={`relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2 text-center leading-tight whitespace-normal sm:whitespace-nowrap ${
                                 active ? "text-white" : "text-[#5C564E] hover:text-[#1C1A17]"
                               }`}
                             >
@@ -1715,13 +1716,13 @@ export function NexusProofApp() {
                 className="space-y-6"
               >
                 {/* Top Action Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
                   <motion.button
                     type="button"
                     whileHover={{ x: -2 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={handleResetToIntake}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#E4E0D8] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#1C1A17] hover:bg-[#FAF9F6] cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-[#E4E0D8] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#1C1A17] hover:bg-[#FAF9F6] cursor-pointer"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     <span>{t.resetIntake}</span>
@@ -1737,7 +1738,7 @@ export function NexusProofApp() {
                       const el = document.getElementById("results-tabs-anchor");
                       if (el) el.scrollIntoView({ behavior: "smooth" });
                     }}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#D99B26] bg-[#FDF8EE] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#9A670D] hover:bg-[#FBEFCF] shadow-xs cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-[#D99B26] bg-[#FDF8EE] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#9A670D] hover:bg-[#FBEFCF] shadow-xs cursor-pointer"
                   >
                     <Eye className="h-4 w-4 text-[#D99B26]" />
                     <span>{t.viewPdf}</span>
@@ -1760,7 +1761,7 @@ export function NexusProofApp() {
                         summary: `Exported 3-page bilingual brief for ${caseDetail.case_id}`,
                       }).catch(() => {});
                     }}
-                    className="shimmer-cta inline-flex items-center gap-2 rounded-xl bg-[#0B0F12] px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#1E293B] shadow-xs"
+                    className="shimmer-cta w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B0F12] px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#1E293B] shadow-xs"
                   >
                     <Download className="h-4 w-4 text-[#FBBF24]" />
                     <span>
@@ -2106,7 +2107,7 @@ export function NexusProofApp() {
 
                 {/* Tabbed Details: Money Flow & Timeline | AI Reasoning & Evidence | 3-Page PDF Preview */}
                 <div id="results-tabs-anchor" className="space-y-4">
-                  <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#EEECE6] to-[#E5E1D8] p-1.5 border border-[#E4E0D8] shadow-inner">
+                  <div className="grid grid-cols-1 sm:inline-flex w-full sm:w-auto flex-wrap items-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#EEECE6] to-[#E5E1D8] p-1.5 border border-[#E4E0D8] shadow-inner">
                     {(
                       [
                         {
@@ -2136,7 +2137,7 @@ export function NexusProofApp() {
                           whileTap={{ scale: 0.96 }}
                           transition={springSnappy}
                           onClick={() => setActiveTab(tab.id)}
-                          className="relative inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
+                          className="relative w-full sm:w-auto inline-flex items-center justify-center sm:justify-start gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
                         >
                           {active && (
                             <motion.span
@@ -2206,7 +2207,7 @@ export function NexusProofApp() {
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 8 }}
                 transition={springSnappy}
-                className="relative z-10 w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-5"
+                className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-2xl space-y-5"
               >
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2.5">
@@ -2264,7 +2265,7 @@ export function NexusProofApp() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={async () => {

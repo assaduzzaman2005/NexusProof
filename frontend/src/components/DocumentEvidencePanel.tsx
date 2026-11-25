@@ -133,9 +133,9 @@ export function DocumentEvidencePanel({
           </div>
 
           {/* Interactive Organized Brief vs Original Messy Input */}
-          <div className="rounded-2xl border border-[#E4E0D8] bg-white p-4 space-y-3">
+          <div className="rounded-2xl border border-[#E4E0D8] bg-white p-3 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex rounded-xl bg-[#EEECE6] p-1 text-xs font-semibold">
+              <div className="inline-flex flex-wrap rounded-xl bg-[#EEECE6] p-1 text-xs font-semibold">
                 {(
                   [
                     {
@@ -228,7 +228,7 @@ export function DocumentEvidencePanel({
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] p-5 space-y-4"
+        className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 sm:p-5 space-y-4 min-w-0"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">

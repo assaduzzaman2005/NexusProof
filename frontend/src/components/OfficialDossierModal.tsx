@@ -366,8 +366,8 @@ export function OfficialDossierModal({
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E0D8] bg-white px-4 py-3 shadow-xs">
-        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[#EEECE6] p-1">
+      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-2xl border border-[#E4E0D8] bg-white px-3 sm:px-4 py-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[#EEECE6] p-1 w-full sm:w-auto justify-between sm:justify-start">
           {(["all", 1, 2, 3] as PageFilter[]).map((tab) => {
             const active = pageFilter === tab;
             return (
@@ -451,7 +451,7 @@ export function OfficialDossierModal({
       </div>
 
       {/* Preview Canvas */}
-      <div className="rounded-2xl border border-[#E4E0D8] bg-[#EEECE6]/70 p-4 md:p-6 overflow-x-hidden">
+      <div className="rounded-2xl border border-[#E4E0D8] bg-[#EEECE6]/70 p-2.5 sm:p-4 md:p-6 overflow-x-hidden">
         <div
           style={{
             transform: zoom === 100 ? undefined : `scale(${zoom / 100})`,
@@ -464,7 +464,7 @@ export function OfficialDossierModal({
             <motion.article
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="print-page-sheet rounded-2xl border border-[#E4E0D8] bg-white p-6 md:p-8 shadow-xs space-y-5"
+              className="print-page-sheet rounded-2xl border border-[#E4E0D8] bg-white p-4 sm:p-6 md:p-8 shadow-xs space-y-5"
             >
               <PageHeader
                 pageNum={1}
@@ -476,20 +476,20 @@ export function OfficialDossierModal({
 
               {/* Compact Layman Verdict Banner */}
               <div className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${decisionTone.cardBg}`}>
-                <div className="space-y-1.5 flex-1">
+                <div className="space-y-1.5 flex-1 min-w-0">
                   <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-bold tracking-wide ${decisionTone.badgeBg}`}>
                     {decisionTone.badgeLabel}
                   </span>
-                  <h4 className="text-base sm:text-lg font-bold text-[#1C1A17]">
+                  <h4 className="text-base sm:text-lg font-bold text-[#1C1A17] wrap-anywhere">
                     {lang === "bn" ? banner?.verdict_title_bn || cleanTitle : banner?.verdict_title_en || cleanTitle}
                   </h4>
-                  <p className="text-xs sm:text-sm text-[#5C564E] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#5C564E] leading-relaxed wrap-anywhere">
                     {lang === "bn"
                       ? banner?.direct_reason_bn || caseDetail.case_summary_bn
                       : banner?.direct_reason_en || caseDetail.case_summary_en}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E4E0D8] bg-white px-4 py-3 text-center shrink-0 min-w-[155px]">
+                <div className="rounded-xl border border-[#E4E0D8] bg-white px-4 py-3 text-center shrink-0 w-full sm:w-auto sm:min-w-[155px]">
                   <p className="text-[11px] font-bold uppercase text-[#787166]">
                     {t.kpiReviewedValue}
                   </p>
@@ -1124,14 +1124,14 @@ function PageHeader({
   return (
     <div className="rounded-xl bg-[#0B0F12] text-white overflow-hidden">
       <div className="h-1 bg-[#FBBF24]" />
-      <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#FBBF24]">
+      <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#FBBF24]">
             {`${t.dossierBrandHeader} • ${t.dossierPageLabel} ${pageNum} / 3`}
           </p>
-          <h3 className="text-base font-bold text-white mt-0.5">{title}</h3>
+          <h3 className="text-sm sm:text-base font-bold text-white mt-0.5 wrap-anywhere">{title}</h3>
         </div>
-        <div className="text-right text-xs text-[#D5D0C5] font-mono">
+        <div className="text-left sm:text-right text-[11px] sm:text-xs text-[#D5D0C5] font-mono min-w-0 wrap-anywhere">
           <p>
             <strong className="text-white">Ref:</strong> {refId}
           </p>

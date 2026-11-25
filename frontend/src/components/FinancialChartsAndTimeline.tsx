@@ -81,16 +81,16 @@ export function FinancialChartsAndTimeline({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
-        className="rounded-2xl bg-white border border-[#E4E0D8] p-5 sm:p-6 shadow-xs"
+        className="rounded-2xl bg-white border border-[#E4E0D8] p-4 sm:p-6 shadow-xs"
       >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5 pb-4 border-b border-[#EEECE6]">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <AnimatedIcon variant="lift" ambient="pulse">
               <div className="w-10 h-10 rounded-xl bg-[#FDF8EE] border border-[#EADBC0] text-[#9A6B12] flex items-center justify-center shrink-0">
                 <Banknote className="w-5 h-5" />
               </div>
             </AnimatedIcon>
-            <div>
+            <div className="min-w-0">
               <h4 className="text-base font-bold text-[#1C1A17]">
                 {t.finAmountsTitle}
               </h4>
@@ -149,16 +149,16 @@ export function FinancialChartsAndTimeline({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, delay: 0.05 }}
-        className="rounded-2xl bg-white border border-[#E4E0D8] p-5 sm:p-6 shadow-xs"
+        className="rounded-2xl bg-white border border-[#E4E0D8] p-4 sm:p-6 shadow-xs"
       >
-        <div className="flex items-center justify-between gap-2 mb-5 pb-4 border-b border-[#EEECE6]">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-5 pb-4 border-b border-[#EEECE6]">
+          <div className="flex items-center gap-3 min-w-0">
             <AnimatedIcon variant="spin" ambient="pulse">
               <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] flex items-center justify-center shrink-0">
                 <Clock className="w-5 h-5" />
               </div>
             </AnimatedIcon>
-            <div>
+            <div className="min-w-0">
               <h4 className="text-base font-bold text-[#1C1A17]">
                 {t.finTimelineTitle}
               </h4>
@@ -167,7 +167,7 @@ export function FinancialChartsAndTimeline({
               </p>
             </div>
           </div>
-          <span className="text-xs font-semibold text-[#5C564E]">
+          <span className="text-xs font-semibold text-[#5C564E] shrink-0">
             {caseDetail.timeline_events.length} {t.finStepUnit}
           </span>
         </div>

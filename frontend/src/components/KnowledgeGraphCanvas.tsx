@@ -502,13 +502,31 @@ function FitViewHelper({
   useEffect(() => {
     if (disabled) return;
     let timerId = 0;
-    const rafId = window.requestAnimationFrame(() => {
-      timerId = window.setTimeout(() => {
-        fitView({ padding: 0.14, duration: 260, maxZoom: 1.12 });
-      }, 120);
-    });
+    let rafId = 0;
+
+    const runFit = (delayMs: number, durationMs: number) => {
+      if (timerId) window.clearTimeout(timerId);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        timerId = window.setTimeout(() => {
+          const isNarrow = typeof window !== "undefined" && window.innerWidth < 640;
+          fitView({
+            padding: isNarrow ? 0.28 : 0.16,
+            duration: durationMs,
+            maxZoom: 1.05,
+          });
+        }, delayMs);
+      });
+    };
+
+    runFit(120, 240);
+
+    const onResize = () => runFit(140, 180);
+    window.addEventListener("resize", onResize);
+
     return () => {
-      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize);
+      if (rafId) window.cancelAnimationFrame(rafId);
       if (timerId) window.clearTimeout(timerId);
     };
   }, [fitView, triggerKey, disabled]);
@@ -1159,28 +1177,28 @@ export function KnowledgeGraphCanvas({
       id="nexusproof-er-diagram-container"
       className={
         isFullscreen
-          ? "fixed inset-0 z-[9999] w-screen h-screen flex flex-col bg-[#FAF9F6] p-4 sm:p-6 gap-3 overflow-hidden select-none"
-          : "rounded-3xl border border-[#E4E0D8] bg-white p-5 sm:p-7 shadow-[0_2px_8px_rgba(28,26,23,0.03)] space-y-5 min-w-0"
+          ? "fixed inset-0 z-[9999] w-screen h-screen flex flex-col bg-[#FAF9F6] p-3 sm:p-6 gap-2.5 sm:gap-3 overflow-hidden select-none"
+          : "rounded-2xl sm:rounded-3xl border border-[#E4E0D8] bg-white p-4 sm:p-7 shadow-[0_2px_8px_rgba(28,26,23,0.03)] space-y-4 sm:space-y-5 min-w-0"
       }
     >
-      <div className="flex flex-wrap items-start justify-between gap-4 shrink-0">
-        <div className="space-y-1">
-          <h3 className="text-lg font-bold text-[#1C1A17]">
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4 shrink-0">
+        <div className="space-y-1 min-w-0">
+          <h3 className="text-base sm:text-lg font-bold text-[#1C1A17]">
             {t.erTitle}
           </h3>
-          <p className="text-sm text-[#5C564E]">
+          <p className="text-xs sm:text-sm text-[#5C564E]">
             {t.erSubtitle}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[#E4E0D8] bg-[#EEECE6] p-1">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex rounded-xl border border-[#E4E0D8] bg-[#EEECE6] p-1">
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
               transition={springSnappy}
               onClick={() => setViewMode("graph")}
-              className="relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+              className="relative inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
             >
               {viewMode === "graph" && (
                 <motion.span
@@ -1206,7 +1224,7 @@ export function KnowledgeGraphCanvas({
               whileTap={{ scale: 0.96 }}
               transition={springSnappy}
               onClick={() => setViewMode("linear")}
-              className="relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+              className="relative inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
             >
               {viewMode === "linear" && (
                 <motion.span
@@ -1272,7 +1290,7 @@ export function KnowledgeGraphCanvas({
       </div>
 
       {/* Click-to-Focus & Zoom Interactive Legend Pills */}
-      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold shrink-0">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold shrink-0">
         {legendItems.map((item) => {
           const isActive = activeLegendFilter === item.key;
           const isDisabled = item.count === 0;
@@ -1329,7 +1347,7 @@ export function KnowledgeGraphCanvas({
           className={
             isFullscreen
               ? "flex-1 min-h-0 w-full h-full overflow-hidden rounded-2xl border border-[#D9D4CA] bg-white shadow-sm relative"
-              : "h-[460px] sm:h-[520px] w-full overflow-hidden rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6]"
+              : "h-[360px] sm:h-[460px] lg:h-[520px] w-full overflow-hidden rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6]"
           }
         >
           <ReactFlow
@@ -1342,10 +1360,10 @@ export function KnowledgeGraphCanvas({
             nodesDraggable={true}
             nodesConnectable={false}
             elementsSelectable={true}
-            minZoom={0.22}
+            minZoom={0.14}
             maxZoom={1.8}
             fitView
-            fitViewOptions={{ padding: 0.23, maxZoom: 1.02 }}
+            fitViewOptions={{ padding: 0.25, maxZoom: 1.02 }}
             onNodeDragStop={(_evt, node) => {
               userPositionsRef.current[node.id] = node.position;
               setHasDraggedNodes(true);
@@ -1369,12 +1387,12 @@ export function KnowledgeGraphCanvas({
               focusNodeIds={activeFocusNodeIdsArray}
             />
             <Background color="#D9D4CA" gap={26} size={1} />
-            <Panel position="bottom-left">
+            <Panel position="bottom-left" className="!m-2 sm:!m-4">
               <motion.div
                 drag
                 dragMomentum={false}
                 whileDrag={{ scale: 1.03 }}
-                className="cursor-grab active:cursor-grabbing"
+                className="cursor-grab active:cursor-grabbing scale-90 sm:scale-100 origin-bottom-left"
                 title={t.erDragToolbarTip}
               >
                 <Controls

@@ -18,9 +18,9 @@ export function NexusLogo({ lang, snapPhase = null }: NexusLogoProps) {
     <motion.div
       whileHover={{ y: -1 }}
       transition={springElastic}
-      className="flex items-center gap-3 min-w-0 select-none"
+      className="flex items-center gap-2 sm:gap-3 min-w-0 select-none"
     >
-      <div className="relative h-11 w-11 shrink-0 rounded-xl shadow-[0_6px_16px_rgba(11,15,18,0.22)] ring-1 ring-[#D99B26]/35 overflow-hidden">
+      <div className="relative h-9 w-9 sm:h-11 sm:w-11 shrink-0 rounded-xl shadow-[0_6px_16px_rgba(11,15,18,0.22)] ring-1 ring-[#D99B26]/35 overflow-hidden">
         <svg
           viewBox="0 0 44 44"
           className="h-full w-full"
@@ -87,8 +87,8 @@ export function NexusLogo({ lang, snapPhase = null }: NexusLogoProps) {
       </div>
 
       <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-[19px] font-bold tracking-[-0.03em] text-[#1C1A17] leading-none">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <span className="text-[16px] sm:text-[19px] font-bold tracking-[-0.03em] text-[#1C1A17] leading-none">
             Nexus<span className="text-[#059669]">Proof</span>
           </span>
           <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-[#D99B26]/40 bg-[#FDF8EE] px-1.5 py-0.5 text-[11px] font-semibold tracking-wider text-[#9A670D] uppercase leading-none">
@@ -96,7 +96,7 @@ export function NexusLogo({ lang, snapPhase = null }: NexusLogoProps) {
             Core
           </span>
         </div>
-        <p className="mt-1 h-[18px] leading-[18px] text-xs font-medium text-[#5C564E] truncate">
+        <p className="hidden sm:block mt-1 h-[18px] leading-[18px] text-xs font-medium text-[#5C564E] truncate">
           <span
             className={`inline-block ${snapPhase ? `thanos-${snapPhase}` : ""}`}
           >
