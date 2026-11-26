@@ -20,6 +20,9 @@ import { UI_TRANSLATIONS } from "@/lib/translations";
 import {
   cleanEntityDisplayName,
   formatSourceCitation,
+  getLocalizedDbCardFinding,
+  getLocalizedDbCardStatus,
+  getLocalizedVerdict,
   getPlainCaseTitle,
   getPlainEdgeLabel,
   getPlainNodeRole,
@@ -141,6 +144,7 @@ export function OfficialDossierModal({
   const cleanCount = dbCards.filter((d) => d.status === "verified_clean").length;
   const skippedCount = dbCards.filter((d) => d.status === "restricted_avoided").length;
 
+  const localizedVerdict = getLocalizedVerdict(caseDetail, lang);
   const urgency = banner?.urgency_level || "audit_recommended";
   const decisionTone =
     urgency === "no_audit_needed"
@@ -148,23 +152,20 @@ export function OfficialDossierModal({
           cardBg: "bg-[#ECFDF5] border-[#059669]/40",
           badgeBg: "bg-[#059669] text-white",
           hex: "#059669",
-          badgeLabel:
-            (lang === "bn" ? banner?.verdict_badge_bn : banner?.verdict_badge_en) || "CLEAN",
+          badgeLabel: localizedVerdict.badge,
         }
       : urgency === "identity_check_required"
       ? {
           cardBg: "bg-[#FDF8EE] border-[#C68B1C]/45",
           badgeBg: "bg-[#C68B1C] text-white",
           hex: "#C68B1C",
-          badgeLabel:
-            (lang === "bn" ? banner?.verdict_badge_bn : banner?.verdict_badge_en) || "HOLD",
+          badgeLabel: localizedVerdict.badge,
         }
       : {
           cardBg: "bg-[#FEF2F2] border-[#DC2626]/40",
           badgeBg: "bg-[#B91C1C] text-white",
           hex: "#B91C1C",
-          badgeLabel:
-            (lang === "bn" ? banner?.verdict_badge_bn : banner?.verdict_badge_en) || "REVIEW",
+          badgeLabel: localizedVerdict.badge,
         };
 
   // Venn Group States
@@ -481,12 +482,10 @@ export function OfficialDossierModal({
                     {decisionTone.badgeLabel}
                   </span>
                   <h4 className="text-base sm:text-lg font-bold text-[#1C1A17] wrap-anywhere">
-                    {lang === "bn" ? banner?.verdict_title_bn || cleanTitle : banner?.verdict_title_en || cleanTitle}
+                    {localizedVerdict.title}
                   </h4>
                   <p className="text-xs sm:text-sm text-[#5C564E] leading-relaxed wrap-anywhere">
-                    {lang === "bn"
-                      ? banner?.direct_reason_bn || caseDetail.case_summary_bn
-                      : banner?.direct_reason_en || caseDetail.case_summary_en}
+                    {localizedVerdict.reason}
                   </p>
                 </div>
                 <div className="rounded-xl border border-[#E4E0D8] bg-white px-4 py-3 text-center shrink-0 w-full sm:w-auto sm:min-w-[155px]">
@@ -639,18 +638,7 @@ export function OfficialDossierModal({
                   const isFlag = card.status === "anomaly_detected";
                   const dbMeta = resolveDbMeta(card.db_id || card.db_code, card.portal_name, "", lang);
                   const trDb = getDatabaseDisplayMeta(card.db_code || card.db_id, lang);
-                  const statusTxt =
-                    lang === "bn"
-                      ? card.direct_status_bn || card.badge_text
-                      : lang === "en"
-                      ? card.direct_status_en || card.badge_text
-                      : isSkipped
-                      ? t.dossierSegSkipped
-                      : isHold
-                      ? t.dossierSegHold
-                      : isFlag
-                      ? t.dossierSegSignal
-                      : t.dossierSegClean;
+                  const statusTxt = getLocalizedDbCardStatus(card, lang);
                   return (
                     <div
                       key={card.db_id}
@@ -702,11 +690,7 @@ export function OfficialDossierModal({
                           <span>{statusTxt}</span>
                         </span>
                         <p className="text-xs text-[#5C564E] line-clamp-2">
-                          {lang === "bn"
-                            ? card.simple_finding_bn || card.simple_finding_en
-                            : lang === "en"
-                            ? card.simple_finding_en || card.finding_summary
-                            : trDb.desc}
+                          {getLocalizedDbCardFinding(card, lang)}
                         </p>
                       </div>
                     </div>

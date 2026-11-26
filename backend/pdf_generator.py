@@ -18,7 +18,10 @@ try:
         get_db_badge_meta_i18n,
         get_golden_rules,
         get_node_role_map,
+        get_pdf_db_card_texts,
+        get_pdf_extra_labels,
         get_pdf_text,
+        get_pdf_verdict_texts,
     )
 except ImportError:
     from pdf_i18n import (
@@ -27,7 +30,10 @@ except ImportError:
         get_db_badge_meta_i18n,
         get_golden_rules,
         get_node_role_map,
+        get_pdf_db_card_texts,
+        get_pdf_extra_labels,
         get_pdf_text,
+        get_pdf_verdict_texts,
     )
 
 FONT_CANDIDATE_DIRS = [
@@ -360,21 +366,21 @@ def _compute_venn_groups(db_matrix: List[Dict[str, Any]], lang: str) -> List[Dic
     groups = [
         {
             "key": "proc_audit",
-            "title": "দরপত্র ও অডিট" if lang == "bn" else "Tenders & Audit",
+            "title": get_pdf_text("venn_tenders", lang),
             "sub": "BPPA + MoPA",
             "color": "#0F766E",
             "state": _group_state(["BPPA_EGP", "MOPA_CAG_ACC"]),
         },
         {
             "key": "owners_id",
-            "title": "মালিক ও পরিচয়" if lang == "bn" else "Owners & ID",
+            "title": get_pdf_text("venn_owners", lang),
             "sub": "RJSC + NID",
             "color": "#6D28D9",
             "state": _group_state(["RJSC_FORM12", "EC_NID_BDRIS"]),
         },
         {
             "key": "money_tax",
-            "title": "অর্থ ও কর তথ্য" if lang == "bn" else "Money & Tax",
+            "title": get_pdf_text("venn_money", lang),
             "sub": "BFIU + NBR",
             "color": "#B91C1C",
             "state": _group_state(["BFIU_IBAS_BANK", "NBR_ETIN_DLRMS"]),
@@ -410,15 +416,10 @@ def _render_page1(
     _draw_box(page, verdict_rect, fill_hex=card_bg, stroke_hex=card_bd, width=1.4, radius_pt=9.0)
     page.draw_rect(pymupdf.Rect(36, 86, 41.5, 164), color=None, fill=_hex_to_rgb(card_bd))
 
-    badge_txt = banner.get("verdict_badge_bn" if lang == "bn" else "verdict_badge_en", "REVIEW")
-    verdict_title = _clean_text(
-        banner.get("verdict_title_bn" if lang == "bn" else "verdict_title_en")
-        or detail.get("title_bn" if lang == "bn" else "title_en", "")
-    )
-    short_reason = _truncate(
-        _clean_text(banner.get("direct_reason_bn" if lang == "bn" else "direct_reason_en") or ""),
-        136,
-    )
+    raw_badge, raw_title, raw_reason = get_pdf_verdict_texts(detail, lang)
+    badge_txt = raw_badge
+    verdict_title = _clean_text(raw_title)
+    short_reason = _truncate(_clean_text(raw_reason), 136)
 
     reviews = detail.get("human_reviews") or []
     approved_cnt = sum(1 for r in reviews if r.get("status") == "approved")
@@ -644,7 +645,7 @@ def _render_page1(
         _draw_box(page, pymupdf.Rect(tx, ty, tx + tw, ty + 20), fill_hex=hdr_col, stroke_hex=None, radius_pt=7.0)
         page.draw_rect(pymupdf.Rect(tx, ty + 12, tx + tw, ty + 20), color=None, fill=_hex_to_rgb(hdr_col))
 
-        portal_short = _truncate(card.get("portal_name", card.get("db_code", "")), 26)
+        portal_short = _truncate(_db_badge_meta(card.get("db_code") or card.get("db_id") or "", lang)[0] or card.get("portal_name", ""), 26)
         tier_lbl = str(card.get("access_tier", "public")).upper()
         page.insert_htmlbox(
             pymupdf.Rect(tx + 7, ty + 3, tx + tw - 7, ty + 19),
@@ -656,9 +657,10 @@ def _render_page1(
             archive=font_archive,
         )
 
-        db_title = _truncate(card.get("clean_title_bn" if lang == "bn" else "clean_title") or card.get("db_title", ""), 34)
-        status_lbl = _truncate(card.get("direct_status_bn" if lang == "bn" else "direct_status_en", ""), 30)
-        finding = _truncate(card.get("simple_finding_bn" if lang == "bn" else "simple_finding_en", ""), 74)
+        raw_db_title, raw_status_lbl, raw_finding = get_pdf_db_card_texts(card, lang)
+        db_title = _truncate(raw_db_title, 34)
+        status_lbl = _truncate(raw_status_lbl, 30)
+        finding = _truncate(raw_finding, 74)
 
         tile_html = f"""
         <div>
@@ -1406,6 +1408,7 @@ def _render_page3(
     if human_reviews:
         _draw_box(page, pymupdf.Rect(36, 536, 559, 624), fill_hex="#F0FDFA", stroke_hex="#0F766E", width=1.1, radius_pt=9.0)
         page.draw_rect(pymupdf.Rect(36, 536, 42.0, 624), color=None, fill=_hex_to_rgb("#0F766E"))
+        extra_lbl = get_pdf_extra_labels(lang)
         rev_hdr = get_pdf_text("p3_rev_hdr", lang)
         rev_items_html = ""
         for r in human_reviews[:2]:
@@ -1424,7 +1427,7 @@ def _render_page3(
 
             rev_items_html += f"""
             <div style="margin-top:3.5px; font-size:7.4pt; line-height:1.35; color:#1C1A17;">
-              {st_badge} &nbsp; <strong>{escape(_truncate(lbl, 48))}</strong> &nbsp;&bull;&nbsp; <span style="color:#5C564E;">Officer: {escape(officer)}</span><br/>
+              {st_badge} &nbsp; <strong>{escape(_truncate(lbl, 48))}</strong> &nbsp;&bull;&nbsp; <span style="color:#5C564E;">{escape(extra_lbl['officer'])}: {escape(officer)}</span><br/>
               <span style="font-size:7pt; color:#44403C; margin-left:2px;">&rarr; {escape(st_desc)}</span>
             </div>
             """
@@ -1435,15 +1438,16 @@ def _render_page3(
             archive=font_archive,
         )
     elif structured:
+        extra_lbl = get_pdf_extra_labels(lang)
         _draw_box(page, pymupdf.Rect(36, 540, 559, 622), fill_hex="#FDF8EE", stroke_hex="#EADBC0", radius_pt=9.0)
         nstats = structured.get("normalization_stats") or {}
         sum_txt = _truncate(structured.get("normalized_summary_bn" if lang == "bn" else "normalized_summary_en", ""), 145)
         ai_hdr = get_pdf_text("ai_hdr", lang)
         ai_stats = (
-            f"Score: {structured.get('input_quality_score', 0)}%  |  "
-            f"Amounts: {nstats.get('amounts_normalized', 0)}  |  "
-            f"Dates: {nstats.get('dates_normalized', 0)}  |  "
-            f"Clauses: {nstats.get('clauses_reconstructed', 0)}"
+            f"{extra_lbl['score']}: {structured.get('input_quality_score', 0)}%  |  "
+            f"{extra_lbl['amounts']}: {nstats.get('amounts_normalized', 0)}  |  "
+            f"{extra_lbl['dates']}: {nstats.get('dates_normalized', 0)}  |  "
+            f"{extra_lbl['clauses']}: {nstats.get('clauses_reconstructed', 0)}"
         )
         page.insert_htmlbox(
             pymupdf.Rect(48, 546, 547, 616),

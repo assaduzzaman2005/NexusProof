@@ -28,6 +28,40 @@ export function setCustomApiUrl(url: string) {
   }
 }
 
+export interface KaggleDiscoveryResult {
+  ok: boolean;
+  configured: boolean;
+  api_url: string | null;
+  live: boolean;
+  updated_at?: string | null;
+  source?: string;
+  error?: string;
+}
+
+export async function discoverKaggleEndpoint(): Promise<KaggleDiscoveryResult> {
+  try {
+    const res = await fetch("/api/kaggle-endpoint", { cache: "no-store" });
+    if (!res.ok) {
+      return {
+        ok: false,
+        configured: false,
+        api_url: null,
+        live: false,
+        error: `Discovery HTTP ${res.status}`,
+      };
+    }
+    return (await res.json()) as KaggleDiscoveryResult;
+  } catch (err) {
+    return {
+      ok: false,
+      configured: false,
+      api_url: null,
+      live: false,
+      error: err instanceof Error ? err.message : "Failed to contact endpoint discovery route",
+    };
+  }
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const base = getApiBase();
   const res = await fetch(`${base}${path}`, {

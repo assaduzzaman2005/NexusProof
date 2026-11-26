@@ -51,6 +51,7 @@ import {
   cleanEntityDisplayName,
   formatSourceCitation,
   getEdgeDatabaseStyle,
+  getNodeBadgePrefixes,
   getPlainEdgeLabel,
   getPlainNodeRole,
   maskIdentifier,
@@ -139,6 +140,7 @@ function VibrantEntityNode({ data, selected }: NodeProps) {
   const palette = NODE_PALETTE[gnode.node_type] ?? NODE_PALETTE.Person;
   const Icon = palette.icon;
   const roleLabel = getPlainNodeRole(gnode.node_type, lang);
+  const prefixes = getNodeBadgePrefixes(lang);
   const displayName = cleanEntityDisplayName(
     lang === "bn" ? gnode.label_bn || gnode.label_en : gnode.label_en || gnode.label_bn
   );
@@ -189,7 +191,7 @@ function VibrantEntityNode({ data, selected }: NodeProps) {
           )}
         {gnode.company_reg_no && (
           <p className="text-[11px] font-medium text-[#475569] wrap-anywhere font-mono">
-            Reg: {gnode.company_reg_no}
+            {prefixes.reg}: {gnode.company_reg_no}
           </p>
         )}
 
@@ -200,7 +202,7 @@ function VibrantEntityNode({ data, selected }: NodeProps) {
         )}
         {gnode.vital_status === "DECEASED_VERIFIED" && (
           <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-bold text-[#991B1B] wrap-anywhere">
-            BDRIS Deceased: {gnode.death_date_bdris}
+            {prefixes.deceased}: {gnode.death_date_bdris}
           </div>
         )}
       </div>
@@ -1600,7 +1602,7 @@ export function KnowledgeGraphCanvas({
                     ? ` | NID: ${maskIdentifier(selectedNode.nid_10_digit, maskPii)}`
                     : ""}
                   {selectedNode.company_reg_no
-                    ? ` | Reg No: ${selectedNode.company_reg_no}`
+                    ? ` | ${getNodeBadgePrefixes(lang).reg}: ${selectedNode.company_reg_no}`
                     : ""}
                 </p>
               </div>

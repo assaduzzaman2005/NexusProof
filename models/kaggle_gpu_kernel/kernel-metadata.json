@@ -1,5 +1,5 @@
 {
-  "id": "demo_kaggle_user_replace_me/nexusproof-ner-entity-resolution-gpu",
+  "id": "prantobanik/nexusproof-ner-entity-resolution-gpu",
   "title": "NexusProof NER and Entity Resolution GPU Training",
   "code_file": "nexusproof_kaggle_gpu_train.py",
   "language": "python",

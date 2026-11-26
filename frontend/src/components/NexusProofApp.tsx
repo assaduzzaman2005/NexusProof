@@ -41,6 +41,7 @@ import {
 
 import {
   analyzeManualReport,
+  discoverKaggleEndpoint,
   fetchCaseDetail,
   fetchConnectorStatus,
   fetchGraph,
@@ -70,6 +71,7 @@ import {
   cleanEntityDisplayName,
   cleanExcerptForDisplay,
   formatSourceCitation,
+  getLocalizedVerdict,
   getPlainCaseTitle,
   getShortCaseRef,
 } from "@/lib/plainLanguage";
@@ -322,8 +324,20 @@ export function NexusProofApp() {
     window.addEventListener("storage", onStorage);
 
     fetchConnectorStatus()
-      .then((res) => setConnectorStatus(res))
-      .catch(() => {});
+      .then((res) => {
+        if (active) setConnectorStatus(res);
+      })
+      .catch(async () => {
+        const probe = await discoverKaggleEndpoint();
+        if (!active || !probe.ok || !probe.api_url) return;
+        setCustomApiUrl(probe.api_url);
+        setApiEndpoint(probe.api_url);
+        fetchConnectorStatus()
+          .then((res) => {
+            if (active) setConnectorStatus(res);
+          })
+          .catch(() => {});
+      });
 
     return () => {
       active = false;
@@ -1843,71 +1857,68 @@ export function NexusProofApp() {
                 </div>
 
                 {/* Editorial Verdict Card */}
-                <div className={`rounded-3xl border p-6 sm:p-7 space-y-4 ${verdictStyle.wrap}`}>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      {verdictStyle.icon}
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-bold tracking-wide ${verdictStyle.badge}`}
-                      >
-                        {(lang === "bn" ? banner?.verdict_badge_bn : banner?.verdict_badge_en) ||
-                          caseDetail.overall_status}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#5C564E]">
-                      <span>Ref: {getShortCaseRef(caseDetail.case_id)}</span>
-                      <span>&bull;</span>
-                      <span>
-                        {caseDetail.award_amount_bdt > 0
-                          ? formatBdt(caseDetail.award_amount_bdt, lang)
-                          : t.nonMonetary}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h2 className="text-xl sm:text-2xl font-bold text-[#1C1A17]">
-                      {(lang === "bn" ? banner?.verdict_title_bn : banner?.verdict_title_en) ||
-                        getPlainCaseTitle(
-                          caseDetail.case_id,
-                          caseDetail.title_en,
-                          lang,
-                          caseDetail.title_bn
-                        )}
-                    </h2>
-                    <p className="text-sm sm:text-base text-[#1C1A17]/90 leading-relaxed">
-                      {(lang === "bn" ? banner?.direct_reason_bn : banner?.direct_reason_en) ||
-                        (lang === "bn" ? caseDetail.case_summary_bn : caseDetail.case_summary_en)}
-                    </p>
-                  </div>
-
-                  {caseDetail.pattern_tags && caseDetail.pattern_tags.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {caseDetail.pattern_tags.map((tag) => {
-                        const info = PATTERN_LABELS[tag];
-                        if (!info) return null;
-                        return (
+                {(() => {
+                  const localizedVerdict = getLocalizedVerdict(caseDetail, lang);
+                  return (
+                    <div className={`rounded-3xl border p-6 sm:p-7 space-y-4 ${verdictStyle.wrap}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          {verdictStyle.icon}
                           <span
-                            key={tag}
-                            className={`rounded-full border px-3 py-1 text-xs font-bold ${info.tone}`}
+                            className={`rounded-full px-3 py-1 text-xs font-bold tracking-wide ${verdictStyle.badge}`}
                           >
-                            {getPatternLabelText(tag, lang)}
+                            {localizedVerdict.badge}
                           </span>
-                        );
-                      })}
-                    </div>
-                  )}
+                        </div>
 
-                  {(banner?.guardrail_note_en || banner?.guardrail_note_bn) && (
-                    <div className="rounded-xl border border-[#EADBC0] bg-white/80 px-4 py-3 text-xs sm:text-sm text-[#5C564E]">
-                      <strong className="text-[#1C1A17]">
-                        {t.guardrailLabel}
-                      </strong>{" "}
-                      {lang === "bn" ? banner?.guardrail_note_bn : banner?.guardrail_note_en}
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#5C564E]">
+                          <span>Ref: {getShortCaseRef(caseDetail.case_id)}</span>
+                          <span>&bull;</span>
+                          <span>
+                            {caseDetail.award_amount_bdt > 0
+                              ? formatBdt(caseDetail.award_amount_bdt, lang)
+                              : t.nonMonetary}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <h2 className="text-xl sm:text-2xl font-bold text-[#1C1A17]">
+                          {localizedVerdict.title}
+                        </h2>
+                        <p className="text-sm sm:text-base text-[#1C1A17]/90 leading-relaxed">
+                          {localizedVerdict.reason}
+                        </p>
+                      </div>
+
+                      {caseDetail.pattern_tags && caseDetail.pattern_tags.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {caseDetail.pattern_tags.map((tag) => {
+                            const info = PATTERN_LABELS[tag];
+                            if (!info) return null;
+                            return (
+                              <span
+                                key={tag}
+                                className={`rounded-full border px-3 py-1 text-xs font-bold ${info.tone}`}
+                              >
+                                {getPatternLabelText(tag, lang)}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {localizedVerdict.guardrail && (
+                        <div className="rounded-xl border border-[#EADBC0] bg-white/80 px-4 py-3 text-xs sm:text-sm text-[#5C564E]">
+                          <strong className="text-[#1C1A17]">
+                            {t.guardrailLabel}
+                          </strong>{" "}
+                          {localizedVerdict.guardrail}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                })()}
 
                 {/* Contextual Inline Human Confirmation + Cancel / Undo / Redo Bar */}
                 {caseReviews.length > 0 && (
@@ -2266,29 +2277,58 @@ export function NexusProofApp() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setApiPingStatus("testing");
-                      try {
-                        const target = apiEndpoint.trim().replace(/\/+$/, "");
-                        const res = await fetch(`${target}/api/system/status`, { cache: "no-store" });
-                        if (res.ok) {
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setApiPingStatus("testing");
+                        setApiPingMsg(t.apiAutoConnecting);
+                        const probe = await discoverKaggleEndpoint();
+                        if (probe.ok && probe.api_url) {
+                          setApiEndpoint(probe.api_url);
+                          setCustomApiUrl(probe.api_url);
                           setApiPingStatus("ok");
-                          setApiPingMsg(t.apiConnectedOk);
+                          setApiPingMsg(
+                            probe.live
+                              ? `${t.apiConnectedOk} (${probe.api_url})`
+                              : `${probe.api_url}`
+                          );
+                          fetchConnectorStatus()
+                            .then((res) => setConnectorStatus(res))
+                            .catch(() => {});
                         } else {
                           setApiPingStatus("error");
-                          setApiPingMsg(`HTTP error: ${res.status}`);
+                          setApiPingMsg(probe.error || t.apiAutoConnectFail);
                         }
-                      } catch {
-                        setApiPingStatus("error");
-                        setApiPingMsg(t.apiConnError);
-                      }
-                    }}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
-                  >
-                    {t.apiTestPing}
-                  </button>
+                      }}
+                      className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                    >
+                      {t.apiAutoConnect}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setApiPingStatus("testing");
+                        try {
+                          const target = apiEndpoint.trim().replace(/\/+$/, "");
+                          const res = await fetch(`${target}/api/system/status`, { cache: "no-store" });
+                          if (res.ok) {
+                            setApiPingStatus("ok");
+                            setApiPingMsg(t.apiConnectedOk);
+                          } else {
+                            setApiPingStatus("error");
+                            setApiPingMsg(`HTTP error: ${res.status}`);
+                          }
+                        } catch {
+                          setApiPingStatus("error");
+                          setApiPingMsg(t.apiConnError);
+                        }
+                      }}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    >
+                      {t.apiTestPing}
+                    </button>
+                  </div>
 
                   <div className="flex items-center gap-2">
                     <button

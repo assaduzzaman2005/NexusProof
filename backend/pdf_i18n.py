@@ -1310,3 +1310,462 @@ def get_golden_rules(lang: str = "en") -> List[Tuple[str, str, str, str, str, st
             get_pdf_text("r3_b", lang),
         ),
     ]
+
+
+PDF_VERDICT_BY_LANG: Dict[str, Dict[str, Tuple[str, str, str]]] = {
+    "es": {
+        "no_audit": (
+            "LIMPIO — SIN VÍNCULOS DE RIESGO",
+            "No se requiere auditoría según los registros disponibles",
+            "Los registros de licitaciones, empresas y bancos consultados no muestran vínculos de riesgo.",
+        ),
+        "id_check": (
+            "ESPERA — VERIFICAR IDENTIDAD PRIMERO",
+            "Se requiere verificación humana de identidad antes de vincular",
+            "Se detectó una coincidencia parcial de nombre sin NID verificado; requiere confirmación oficial.",
+        ),
+        "unverified_cycle": (
+            "PISTA DE CICLO EN INGRESO — SIN VERIFICAR",
+            "Bucle circular reconstruido — En espera de prueba en registros",
+            "Las notas describen un flujo circular pendiente de confirmación en registros oficiales.",
+        ),
+        "deceased": (
+            "REVISIÓN — REGISTRO POSTERIOR AL FALLECIMIENTO",
+            "Persona fallecida figura en registro societario posterior",
+            "Se detectó actividad comercial después de la fecha oficial de fallecimiento en BDRIS.",
+        ),
+        "soft_clue": (
+            "PISTA INICIAL — BAJA CONFIANZA",
+            "Solo coincidencia de dirección compartida",
+            "Las entidades comparten domicilio sin evidencia de propiedad común ni transferencias.",
+        ),
+        "cycle": (
+            "REVISIÓN — FLUJO CIRCULAR DETECTADO",
+            "Bucle monetario circular hallado — Auditar facturas y bancos",
+            "Los fondos pasaron por intermediarios y retornaron hacia la entidad adjudicataria.",
+        ),
+        "conflict": (
+            "REVISIÓN — CONFLICTO / RUTA DE PAGO",
+            "Vínculo conectado o ruta de pago detectada",
+            "La evidencia cruzada relaciona aprobaciones de licitación, propiedad societaria o pagos.",
+        ),
+    },
+    "fr": {
+        "no_audit": (
+            "CONFORME — AUCUN LIEN À RISQUE",
+            "Aucune escalade d'audit requise d'après les registres",
+            "Les registres publics, sociétaires et bancaires ne révèlent aucun lien suspect.",
+        ),
+        "id_check": (
+            "ATTENTE — VÉRIFIER L'IDENTITÉ D'ABORD",
+            "Validation humaine d'identité requise avant rapprochement",
+            "Une similarité nominative sans NID vérifié nécessite la confirmation d'un agent.",
+        ),
+        "unverified_cycle": (
+            "INDICE DE BOUCLE — NON VÉRIFIÉ",
+            "Boucle financière signalée — En attente de preuve officielle",
+            "Le document décrit un circuit circulaire restant à confirmer dans les registres.",
+        ),
+        "deceased": (
+            "REVUE — ANOMALIE POST-DÉCÈS",
+            "Personne décédée mentionnée dans un dépôt ultérieur",
+            "Une activité figure au registre après la date de décès confirmée au BDRIS.",
+        ),
+        "soft_clue": (
+            "INDICE LÉGER — FAIBLE CONFIANCE",
+            "Simple adresse partagée sans lien prouvé",
+            "Les entités partagent une même adresse commerciale sans virement ni lien capitalistique.",
+        ),
+        "cycle": (
+            "REVUE — BOUCLE FINANCIÈRE DÉTECTÉE",
+            "Circuit financier circulaire — Audit bancaire recommandé",
+            "Des fonds acheminés via des intermédiaires sont revenus vers l'entité d'origine.",
+        ),
+        "conflict": (
+            "REVUE — CONFLIT D'INTÉRÊT / FLUX LIÉ",
+            "Relation connectée ou piste de paiement identifiée",
+            "Le croisement des registres relie approbations publiques, sociétés ou paiements.",
+        ),
+    },
+    "de": {
+        "no_audit": (
+            "SAUBER — KEIN RISIKOTREFFER",
+            "Keine Prüfungs-Eskalation aus verfügbaren Registern",
+            "Geprüfte Vergabe-, Firmen- und Bankregister zeigen keine verdächtige Verknüpfung.",
+        ),
+        "id_check": (
+            "WARTEN — IDENTITÄT ZUERST PRÜFEN",
+            "Menschliche Identitätsprüfung vor Verknüpfung erforderlich",
+            "Ähnlicher Name ohne verifizierte NID erkannt; Bestätigung durch Prüfer nötig.",
+        ),
+        "unverified_cycle": (
+            "ZYKLUS-HINWEIS — UNGEPRÜFT",
+            "Gemeldeter Geldkreislauf — Registerbestätigung ausstehend",
+            "Die Notizen beschreiben einen Kreislauf, der amtlich noch nicht bestätigt ist.",
+        ),
+        "deceased": (
+            "PRÜFUNG — EINTRAG NACH TODESDATUM",
+            "Verstorbene Person in späterer Firmenmeldung",
+            "Nach dem bestätigten BDRIS-Sterbedatum liegt ein aktiver Registereintrag vor.",
+        ),
+        "soft_clue": (
+            "SCHWACHER HINWEIS — GERINGE KONFIDENZ",
+            "Nur gemeinsame Gebäudeadresse",
+            "Einheiten teilen eine Adresse ohne belegte Eigentums- oder Zahlungsverbindung.",
+        ),
+        "cycle": (
+            "PRÜFUNG — ZIRKULÄRER GELDFLUSS",
+            "Geldkreislauf gefunden — Rechnungs- und Bankprüfung empfohlen",
+            "Mittel flossen über Vermittler zurück in Richtung des Auftragnehmers.",
+        ),
+        "conflict": (
+            "PRÜFUNG — INTERESSENKONFLIKT / ZAHLUNG",
+            "Verbundener Konflikt oder Zahlungspfad erkannt",
+            "Registerdaten verknüpfen Vergabeentscheidungen, Inhaberschaft oder Überweisungen.",
+        ),
+    },
+    "ar": {
+        "no_audit": (
+            "سليم — لا توجد روابط خطورة",
+            "لا يتطلب الأمر تصعيداً وفق السجلات المتاحة",
+            "السجلات المفحوصة للمناقصات والشركات والبنوك لا تظهر أي ارتباط خطر.",
+        ),
+        "id_check": (
+            "معلق — يجب تأكيد الهوية أولاً",
+            "مطلوب تحقق بشري من الهوية قبل الربط",
+            "ظهر تشابه اسمي بدون رقم هوية وطنية NID موثق؛ بانتظار تأكيد المحقق.",
+        ),
+        "unverified_cycle": (
+            "مؤشر حلقة — غير مؤكد",
+            "حلقة مالية مبلّغ عنها — بانتظار إثبات السجلات",
+            "تصف الملاحظات تدفقاً دائرياً ينتظر المطابقة مع السجلات الرسمية.",
+        ),
+        "deceased": (
+            "مراجعة — تسجيل بعد تاريخ الوفاة",
+            "إدراج شخص متوفى في سجل شركات لاحق",
+            "ظهرت معاملات أو ملكية في السجل بعد تاريخ الوفاة الموثق في BDRIS.",
+        ),
+        "soft_clue": (
+            "مؤشر أولي — ثقة منخفضة",
+            "تطابق عنوان مشترك فقط",
+            "تشترك الكيانات في العنوان دون إثبات ملكية مشتركة أو تحويلات مالية.",
+        ),
+        "cycle": (
+            "مراجعة — رصد تدفق مالي دائري",
+            "حلقة عودة مالية — يوصى بتدقيق الفواتير والبنوك",
+            "مرت الأموال عبر وسطاء وعادت نحو الجهة المتعاقدة الأصلية في السجلات.",
+        ),
+        "conflict": (
+            "مراجعة — تضارب مصالح / مسار مالي",
+            "رصد صلة مترابطة أو مسار تحويل مالي",
+            "تربط الأدلة المشتركة بين الموافقات الحكومية وملكية الشركات أو التحويلات.",
+        ),
+    },
+    "hi": {
+        "no_audit": (
+            "स्वच्छ — कोई जोखिम लिंक नहीं मिला",
+            "उपलब्ध रिकॉर्ड के आधार पर ऑडिट आवश्यक नहीं",
+            "जांचे गए खरीद, कंपनी और बैंक रिकॉर्ड में कोई संदिग्ध संबंध नहीं मिला।",
+        ),
+        "id_check": (
+            "लंबित — पहले पहचान सत्यापित करें",
+            "लिंक करने से पहले अधिकारी द्वारा पहचान की पुष्टि आवश्यक",
+            "सत्यापित NID के बिना आंशिक नाम मिलान मिला है; मानव पुष्टि आवश्यक है।",
+        ),
+        "unverified_cycle": (
+            "इनटेक चक्र संकेत — असत्यापित",
+            "रिपोर्ट किया गया धन लूप — सरकारी पुष्टि लंबित",
+            "दस्तावेज़ में चक्रीय प्रवाह का वर्णन है, जिसकी रजिस्ट्री पुष्टि शेष है।",
+        ),
+        "deceased": (
+            "समीक्षा — मृत्यु के बाद फाइलिंग विसंगति",
+            "मृत्यु तिथि के बाद कॉर्पोरेट फाइलिंग में नाम दर्ज",
+            "BDRIS मृत्यु तिथि के बाद भी कंपनी या निविदा रिकॉर्ड में उपस्थिति दिखी।",
+        ),
+        "soft_clue": (
+            "प्रारंभिक संकेत — कम विश्वास",
+            "केवल साझा पते का मिलान",
+            "स्वामित्व या भुगतान साक्ष्य के बिना केवल समान पता उल्लेखित है।",
+        ),
+        "cycle": (
+            "समीक्षा — चक्रीय धन प्रवाह पाया गया",
+            "चक्रीय धन लूप — बैंक और चालान ऑडिट की सलाह",
+            "राशि मध्यस्थों से घूमकर वापस मूल ठेकेदार से जुड़ी इकाई में लौटती दिखी।",
+        ),
+        "conflict": (
+            "समीक्षा — हितों का टकराव / भुगतान मार्ग",
+            "संबंधित हित-टकराव या भुगतान श्रृंखला का संकेत",
+            "क्रॉस-रजिस्ट्री साक्ष्य खरीद स्वीकृति, कंपनी स्वामित्व या बैंक ट्रांसफर जोड़ता है।",
+        ),
+    },
+    "zh": {
+        "no_audit": (
+            "正常 — 未发现风险关联",
+            "根据现有记录无需升级审计",
+            "已核验的采购、工商及银行注册库均未发现风险关联线索。",
+        ),
+        "id_check": (
+            "暂缓 — 请先核实个人身份",
+            "建立关联前必须由人工审核员核验身份",
+            "发现未附带已核实 NID 的模糊姓名匹配，需人工确认后方可关联。",
+        ),
+        "unverified_cycle": (
+            "录入闭环线索 — 待核实",
+            "已重构上报循环路径 — 等待注册库核验",
+            "提交文本描述了资金回流闭环，仍需官方注册库交叉印证。",
+        ),
+        "deceased": (
+            "复核 — 死亡后申报记录异常",
+            "已故人员仍出现在后续企业文件中",
+            "在官方 BDRIS 死亡日期之后仍检索到该人员的工商或合同记录。",
+        ),
+        "soft_clue": (
+            "初步线索 — 低置信度",
+            "仅发现次级地址重叠",
+            "实体共用同一街区或楼宇地址，但未发现持股控制或资金往来。",
+        ),
+        "cycle": (
+            "复核 — 检测到资金循环回流",
+            "发现资金循环闭环 — 建议审计银行与发票",
+            "跨库追踪显示资金经多方流转后回流至原中标关联方。",
+        ),
+        "conflict": (
+            "复核 — 利益冲突 / 资金流向",
+            "发现关联利益冲突或资金支付链路",
+            "跨库证据将招标审批、企业股权或银行转账连接起来。",
+        ),
+    },
+    "ja": {
+        "no_audit": (
+            "正常 — リスク関連一致なし",
+            "利用可能な記録では追加監査不要",
+            "照合済みの調達・法人・銀行台帳でリスク関連は検出されませんでした。",
+        ),
+        "id_check": (
+            "保留 — 先に本人確認が必要",
+            "関連付け前に担当者による本人確認が必要です",
+            "確認済み NID のない類似氏名が検出され、人間の確認待ちです。",
+        ),
+        "unverified_cycle": (
+            "入力循環手掛かり — 未確認",
+            "循環フローを再構成 — 台帳裏付け待ち",
+            "提出メモの循環送金記述について公的台帳との照合が未完了です。",
+        ),
+        "deceased": (
+            "要精査 — 死亡後の登記不整合",
+            "死去後の日付で法人登記に故人の記載",
+            "BDRIS 死亡確認日以降に該当人物の登記・契約記録が存在します。",
+        ),
+        "soft_clue": (
+            "初期手掛かり — 低信頼度",
+            "同一住所の重複のみ",
+            "支配関係や資金移動の証拠なく、住所表記のみが一致しています。",
+        ),
+        "cycle": (
+            "要精査 — 循環資金フローを検出",
+            "資金循環ループ — 請求書・銀行監査を推奨",
+            "資金が仲介先を経由して発注先・元請側へ還流する経路を確認しました。",
+        ),
+        "conflict": (
+            "要精査 — 利益相反 / 資金ルート",
+            "関連する利益相反または送金経路を検出",
+            "台帳横断の証拠が入札承認・法人所有・銀行送金を結び付けています。",
+        ),
+    },
+}
+
+PDF_DB_CARD_TITLES_9L: Dict[str, Dict[str, str]] = {
+    "es": {
+        "BPPA_EGP": "Portal de Licitaciones (BPPA e-GP)",
+        "RJSC_FORM12": "Registro Societario (RJSC Form-12)",
+        "EC_NID_BDRIS": "Identidad Nacional y BDRIS",
+        "NBR_ETIN_DLRMS": "Registro Fiscal y Tierras (NBR)",
+        "BFIU_IBAS_BANK": "Flujo Bancario y Financiero (BFIU)",
+        "MOPA_CAG_ACC": "Funcionarios y Auditoría (MoPA)",
+    },
+    "fr": {
+        "BPPA_EGP": "Portail des Marchés Publics (e-GP)",
+        "RJSC_FORM12": "Registre des Sociétés (RJSC)",
+        "EC_NID_BDRIS": "Identité Nationale & État Civil",
+        "NBR_ETIN_DLRMS": "Registre Fiscal & Foncier (NBR)",
+        "BFIU_IBAS_BANK": "Flux Bancaires & Trésor (BFIU)",
+        "MOPA_CAG_ACC": "Agents Publics & Audit (MoPA)",
+    },
+    "de": {
+        "BPPA_EGP": "Vergabeportal (BPPA e-GP)",
+        "RJSC_FORM12": "Handelsregister (RJSC Form-12)",
+        "EC_NID_BDRIS": "Nationale ID & Personenstand",
+        "NBR_ETIN_DLRMS": "Steuer- & Grundbuchregister (NBR)",
+        "BFIU_IBAS_BANK": "Bank- & Zahlungsspur (BFIU)",
+        "MOPA_CAG_ACC": "Beamte & Rechnungsprüfung (MoPA)",
+    },
+    "ar": {
+        "BPPA_EGP": "بوابة المشتريات الحكومية (e-GP)",
+        "RJSC_FORM12": "سجل الشركات والملكية (RJSC)",
+        "EC_NID_BDRIS": "الهوية الوطنية والوفيات (EC/BDRIS)",
+        "NBR_ETIN_DLRMS": "الضرائب وسجل الأراضي (NBR)",
+        "BFIU_IBAS_BANK": "التدفقات البنكية والخزانة (BFIU)",
+        "MOPA_CAG_ACC": "سجل الموظفين والتدقيق (MoPA)",
+    },
+    "hi": {
+        "BPPA_EGP": "सार्वजनिक निविदा पोर्टल (BPPA e-GP)",
+        "RJSC_FORM12": "कॉर्पोरेट स्वामित्व रजिस्ट्री (RJSC)",
+        "EC_NID_BDRIS": "राष्ट्रीय पहचान व मृत्यु रिकॉर्ड (EC)",
+        "NBR_ETIN_DLRMS": "कर व भूमि स्वामित्व रजिस्ट्री (NBR)",
+        "BFIU_IBAS_BANK": "बैंक भुगतान और ट्रेजरी ट्रेल (BFIU)",
+        "MOPA_CAG_ACC": "लोक सेवक और ऑडिट निगरानी (MoPA)",
+    },
+    "zh": {
+        "BPPA_EGP": "政府电子采购平台 (BPPA e-GP)",
+        "RJSC_FORM12": "企业注册与股权登记库 (RJSC)",
+        "EC_NID_BDRIS": "国家身份证与生卒登记库 (EC)",
+        "NBR_ETIN_DLRMS": "税务与不动产登记库 (NBR)",
+        "BFIU_IBAS_BANK": "银行转账与财政资金库 (BFIU)",
+        "MOPA_CAG_ACC": "公职人员与审计监督库 (MoPA)",
+    },
+    "ja": {
+        "BPPA_EGP": "公共電子調達ポータル (BPPA e-GP)",
+        "RJSC_FORM12": "法人登記・株主台帳 (RJSC)",
+        "EC_NID_BDRIS": "国民ID・出生死亡台帳 (EC)",
+        "NBR_ETIN_DLRMS": "税務・不動産登記台帳 (NBR)",
+        "BFIU_IBAS_BANK": "銀行送金・国庫決済記録 (BFIU)",
+        "MOPA_CAG_ACC": "公務員・監査記録台帳 (MoPA)",
+    },
+}
+
+PDF_DB_CARD_STATUS_9L: Dict[str, Dict[str, str]] = {
+    "es": {"anomaly_detected": "Señal detectada", "identity_hold": "Verificar ID", "restricted_avoided": "Omitida", "verified_clean": "Sin riesgo"},
+    "fr": {"anomaly_detected": "Signal détecté", "identity_hold": "Vérif. identité", "restricted_avoided": "Ignorée", "verified_clean": "Conforme"},
+    "de": {"anomaly_detected": "Signal erkannt", "identity_hold": "ID prüfen", "restricted_avoided": "Übersprungen", "verified_clean": "Sauber"},
+    "ar": {"anomaly_detected": "إشارة مرصودة", "identity_hold": "تحقق هوية", "restricted_avoided": "مستبعد", "verified_clean": "سليم"},
+    "hi": {"anomaly_detected": "संकेत मिला", "identity_hold": "पहचान जांच", "restricted_avoided": "छोड़ा गया", "verified_clean": "सामान्य"},
+    "zh": {"anomaly_detected": "发现风险信号", "identity_hold": "待核验身份", "restricted_avoided": "已跳过", "verified_clean": "正常"},
+    "ja": {"anomaly_detected": "シグナル検出", "identity_hold": "本人確認待ち", "restricted_avoided": "スキップ", "verified_clean": "正常"},
+}
+
+PDF_DB_CARD_FINDING_9L: Dict[str, Dict[str, str]] = {
+    "es": {
+        "anomaly_detected": "Vínculo entre registros o señal de anomalía detectada.",
+        "identity_hold": "Coincidencia parcial de nombre — requiere confirmar NID.",
+        "restricted_avoided": "Omitida por nivel de acceso o selección.",
+        "verified_clean": "Sin vínculos adversos en los registros consultados.",
+    },
+    "fr": {
+        "anomaly_detected": "Lien inter-registres ou signal d'anomalie relevé.",
+        "identity_hold": "Nom similaire — confirmation humaine du NID requise.",
+        "restricted_avoided": "Ignorée selon restriction d'accès ou sélection.",
+        "verified_clean": "Aucun lien suspect relevé dans ce registre.",
+    },
+    "de": {
+        "anomaly_detected": "Registerübergreifende Verknüpfung oder Risikosignal.",
+        "identity_hold": "Ähnlicher Name — menschliche NID-Prüfung nötig.",
+        "restricted_avoided": "Gemäß Zugriffsbeschränkung übersprungen.",
+        "verified_clean": "Keine verdächtige Verknüpfung in diesem Register.",
+    },
+    "ar": {
+        "anomaly_detected": "تم رصد ارتباط بين السجلات أو مؤشر يستدعي المراجعة.",
+        "identity_hold": "تشابه اسمي — يتطلب تأكيد الهوية الوطنية بشرياً.",
+        "restricted_avoided": "تم تجاوزه وفق قيود الوصول أو التحديد.",
+        "verified_clean": "لم يُعثر على ارتباط خطر في هذا السجل.",
+    },
+    "hi": {
+        "anomaly_detected": "क्रॉस-रजिस्ट्री संबंध या विसंगति संकेत पुष्ट हुआ।",
+        "identity_hold": "आंशिक नाम मिलान — मानव NID सत्यापन प्रतीक्षित।",
+        "restricted_avoided": "पहुंच सीमा या चयन के अनुसार छोड़ा गया।",
+        "verified_clean": "जांचे गए रिकॉर्ड में कोई जोखिम लिंक नहीं मिला।",
+    },
+    "zh": {
+        "anomaly_detected": "在此注册库中发现跨库关联或异常风险信号。",
+        "identity_hold": "发现近似姓名线索 — 等待人工核对 NID。",
+        "restricted_avoided": "因访问限制或设置已跳过核验。",
+        "verified_clean": "在已核验的注册库中未发现异常关联。",
+    },
+    "ja": {
+        "anomaly_detected": "この台帳で横断関連リンクまたは異常シグナルを検出。",
+        "identity_hold": "類似氏名を検出 — 担当者による NID 確認待ち。",
+        "restricted_avoided": "アクセス制限または設定によりスキップ。",
+        "verified_clean": "照合した台帳内でリスク関連は検出されませんでした。",
+    },
+}
+
+PDF_EXTRA_LABELS_9L: Dict[str, Dict[str, str]] = {
+    "bn": {"officer": "কর্মকর্তা", "score": "স্কোর", "amounts": "টাকার অঙ্ক", "dates": "তারিখ", "clauses": "ধারা"},
+    "en": {"officer": "Officer", "score": "Score", "amounts": "Amounts", "dates": "Dates", "clauses": "Clauses"},
+    "es": {"officer": "Oficial", "score": "Puntaje", "amounts": "Montos", "dates": "Fechas", "clauses": "Cláusulas"},
+    "fr": {"officer": "Agent", "score": "Score", "amounts": "Montants", "dates": "Dates", "clauses": "Clauses"},
+    "de": {"officer": "Prüfer", "score": "Wert", "amounts": "Beträge", "dates": "Daten", "clauses": "Klauseln"},
+    "ar": {"officer": "المحقق", "score": "النتيجة", "amounts": "المبالغ", "dates": "التواريخ", "clauses": "البنود"},
+    "hi": {"officer": "अधिकारी", "score": "स्कोर", "amounts": "राशियाँ", "dates": "तिथियाँ", "clauses": "धाराएँ"},
+    "zh": {"officer": "调查员", "score": "质量分", "amounts": "金额数", "dates": "日期数", "clauses": "条款数"},
+    "ja": {"officer": "担当者", "score": "スコア", "amounts": "金額数", "dates": "日付数", "clauses": "条項数"},
+}
+
+
+def get_pdf_verdict_texts(detail: Dict[str, Any], lang: str = "en") -> Tuple[str, str, str]:
+    """Return (badge_txt, verdict_title, short_reason) in the selected language."""
+    norm = lang.lower() if lang and lang.lower() in SUPPORTED_PDF_LANGS else "en"
+    banner = detail.get("decision_banner") or {}
+    if norm == "bn":
+        return (
+            str(banner.get("verdict_badge_bn") or banner.get("verdict_badge_en") or "REVIEW"),
+            str(banner.get("verdict_title_bn") or detail.get("title_bn") or detail.get("title_en") or ""),
+            str(banner.get("direct_reason_bn") or detail.get("case_summary_bn") or ""),
+        )
+    if norm == "en":
+        return (
+            str(banner.get("verdict_badge_en") or "REVIEW"),
+            str(banner.get("verdict_title_en") or detail.get("title_en") or ""),
+            str(banner.get("direct_reason_en") or detail.get("case_summary_en") or ""),
+        )
+    tbl = PDF_VERDICT_BY_LANG.get(norm, {})
+    urgency = str(banner.get("urgency_level") or "audit_recommended")
+    badge_en = str(banner.get("verdict_badge_en") or "").upper()
+    tags = set(detail.get("pattern_tags") or [])
+    if urgency == "no_audit_needed":
+        key = "no_audit"
+    elif urgency == "identity_check_required":
+        key = "id_check"
+    elif "UNVERIFIED" in badge_en or "INTAKE" in badge_en:
+        key = "unverified_cycle"
+    elif "POST-DEATH" in badge_en or "POST_DEATH_ANOMALY" in tags:
+        key = "deceased"
+    elif "SOFT CLUE" in badge_en or "SOFT_CLUE_ONLY" in tags:
+        key = "soft_clue"
+    elif detail.get("is_financial_cycle") or "CIRCULAR" in badge_en:
+        key = "cycle"
+    else:
+        key = "conflict"
+    return tbl.get(key) or (
+        str(banner.get("verdict_badge_en") or "REVIEW"),
+        str(banner.get("verdict_title_en") or detail.get("title_en") or ""),
+        str(banner.get("direct_reason_en") or detail.get("case_summary_en") or ""),
+    )
+
+
+def get_pdf_db_card_texts(card: Dict[str, Any], lang: str = "en") -> Tuple[str, str, str]:
+    """Return (db_title, status_lbl, finding) localized for all 9 PDF languages."""
+    norm = lang.lower() if lang and lang.lower() in SUPPORTED_PDF_LANGS else "en"
+    if norm == "bn":
+        return (
+            str(card.get("clean_title_bn") or card.get("clean_title") or card.get("db_title", "")),
+            str(card.get("direct_status_bn") or card.get("badge_text") or ""),
+            str(card.get("simple_finding_bn") or card.get("simple_finding_en") or ""),
+        )
+    if norm == "en":
+        return (
+            str(card.get("clean_title") or card.get("db_title", "")),
+            str(card.get("direct_status_en") or card.get("badge_text") or ""),
+            str(card.get("simple_finding_en") or card.get("finding_summary") or ""),
+        )
+    db_code = str(card.get("db_code") or card.get("db_id") or "")
+    st = str(card.get("status") or "verified_clean")
+    title = PDF_DB_CARD_TITLES_9L.get(norm, {}).get(db_code) or str(card.get("clean_title") or card.get("db_title", ""))
+    status_lbl = PDF_DB_CARD_STATUS_9L.get(norm, {}).get(st) or str(card.get("direct_status_en") or "")
+    finding = PDF_DB_CARD_FINDING_9L.get(norm, {}).get(st) or str(card.get("simple_finding_en") or "")
+    return title, status_lbl, finding
+
+
+def get_pdf_extra_labels(lang: str = "en") -> Dict[str, str]:
+    """Return localized Page 3 Officer & AI metric labels."""
+    norm = lang.lower() if lang and lang.lower() in PDF_EXTRA_LABELS_9L else "en"
+    return PDF_EXTRA_LABELS_9L[norm]

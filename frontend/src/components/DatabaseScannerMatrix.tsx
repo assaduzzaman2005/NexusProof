@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { getDatabaseDisplayMeta, type Language } from "@/lib/i18n";
+import { getLocalizedDbCardFinding, getLocalizedDbCardStatus } from "@/lib/plainLanguage";
 import { UI_TRANSLATIONS } from "@/lib/translations";
 import type { DatabaseVerificationCard } from "@/lib/types";
 import { springSnappy } from "./MotionPrimitives";
@@ -234,12 +235,7 @@ export function DatabaseScannerMatrix({
             ? "bg-[#F0FDFA] text-[#115E59] border-[#99F6E4]"
             : "bg-[#EEECE6] text-[#1C1A17] border-[#D9D4CA]";
 
-        const summaryText =
-          lang === "bn"
-            ? card.simple_finding_bn || card.simple_finding_en || card.finding_summary
-            : lang === "en"
-            ? card.simple_finding_en || card.finding_summary
-            : dbMeta.desc || card.simple_finding_en || card.finding_summary;
+        const summaryText = getLocalizedDbCardFinding(card, lang);
 
         let cardSurface = "bg-white border-[#E4E0D8]";
         let pillClass = "bg-[#EEECE6] text-[#5C564E] border-[#D9D4CA]";
@@ -256,42 +252,19 @@ export function DatabaseScannerMatrix({
             : "bg-[#0B0F12] text-[#F5C451] border-[#0B0F12]";
           pillText = isSkipped ? excludedFallback : t.scanningNow;
         } else if (isScannedDone) {
+          pillText = getLocalizedDbCardStatus(card, lang);
           if (isSkipped) {
             cardSurface = "bg-[#F9F8F5] border-[#D9D4CA] border-dashed";
             pillClass = "bg-[#EEECE6] text-[#5C564E] border-[#D9D4CA]";
-            pillText =
-              lang === "bn"
-                ? card.direct_status_bn || excludedFallback
-                : lang === "en"
-                ? card.direct_status_en || excludedFallback
-                : excludedFallback;
           } else if (isHold) {
             cardSurface = "bg-[#FDF8EE]/80 border-[#F3D89B]";
             pillClass = "bg-[#FDF8EE] text-[#9A670D] border-[#F3D89B]";
-            pillText =
-              lang === "bn"
-                ? card.direct_status_bn || t.dossierSegHold
-                : lang === "en"
-                ? card.direct_status_en || t.dossierSegHold
-                : t.dossierSegHold;
           } else if (isFlagged) {
             cardSurface = "bg-[#FEF2F2]/65 border-[#FECACA]";
             pillClass = "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]";
-            pillText =
-              lang === "bn"
-                ? card.direct_status_bn || t.dossierSegSignal
-                : lang === "en"
-                ? card.direct_status_en || t.dossierSegSignal
-                : t.dossierSegSignal;
           } else {
             cardSurface = "bg-[#ECFDF5]/55 border-[#A7F3D0]";
             pillClass = "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]";
-            pillText =
-              lang === "bn"
-                ? card.direct_status_bn || t.dossierSegClean
-                : lang === "en"
-                ? card.direct_status_en || t.dossierSegClean
-                : t.dossierSegClean;
           }
         }
 
