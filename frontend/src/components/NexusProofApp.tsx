@@ -41,6 +41,7 @@ import {
 
 import {
   analyzeManualReport,
+  clearStaleTunnelOverride,
   discoverKaggleEndpoint,
   fetchCaseDetail,
   fetchConnectorStatus,
@@ -49,6 +50,7 @@ import {
   formatBdt,
   getApiBase,
   getExportUrl,
+  isDeployedOrigin,
   launchKaggleBackend,
   logAuditEvent,
   previewManualReport,
@@ -324,6 +326,9 @@ export function NexusProofApp() {
     };
     window.addEventListener("storage", onStorage);
 
+    clearStaleTunnelOverride();
+    setApiEndpoint(getApiBase());
+
     let pollId: number | null = null;
     fetchConnectorStatus()
       .then((res) => {
@@ -332,14 +337,20 @@ export function NexusProofApp() {
       .catch(async () => {
         const probe = await discoverKaggleEndpoint();
         if (!active) return;
-        if (probe.ok && probe.live && probe.api_url) {
-          setCustomApiUrl(probe.api_url);
-          setApiEndpoint(probe.api_url);
+        const applyDiscoveredEndpoint = (discoveredUrl: string) => {
+          const effectiveBase = isDeployedOrigin() ? getApiBase() : discoveredUrl;
+          if (!isDeployedOrigin()) {
+            setCustomApiUrl(discoveredUrl);
+          }
+          setApiEndpoint(effectiveBase);
           fetchConnectorStatus()
             .then((res) => {
               if (active) setConnectorStatus(res);
             })
             .catch(() => {});
+        };
+        if (probe.ok && probe.live && probe.api_url) {
+          applyDiscoveredEndpoint(probe.api_url);
           return;
         }
         if (probe.configured) {
@@ -356,13 +367,7 @@ export function NexusProofApp() {
             const nextProbe = await discoverKaggleEndpoint();
             if (active && nextProbe.ok && nextProbe.live && nextProbe.api_url) {
               if (pollId !== null) window.clearInterval(pollId);
-              setCustomApiUrl(nextProbe.api_url);
-              setApiEndpoint(nextProbe.api_url);
-              fetchConnectorStatus()
-                .then((res) => {
-                  if (active) setConnectorStatus(res);
-                })
-                .catch(() => {});
+              applyDiscoveredEndpoint(nextProbe.api_url);
             }
           }, 6000);
         }
@@ -2313,15 +2318,23 @@ export function NexusProofApp() {
                       onClick={async () => {
                         setApiPingStatus("testing");
                         setApiPingMsg(t.apiAutoConnecting);
-                        const probe = await discoverKaggleEndpoint();
-                        if (probe.ok && probe.live && probe.api_url) {
-                          setApiEndpoint(probe.api_url);
-                          setCustomApiUrl(probe.api_url);
+                        const finishConnected = (discoveredUrl: string) => {
+                          const effectiveBase = isDeployedOrigin() ? "/api/proxy" : discoveredUrl;
+                          setApiEndpoint(effectiveBase);
+                          setCustomApiUrl(isDeployedOrigin() ? "" : discoveredUrl);
                           setApiPingStatus("ok");
-                          setApiPingMsg(`${t.apiConnectedOk} (${probe.api_url})`);
+                          setApiPingMsg(
+                            isDeployedOrigin()
+                              ? `${t.apiConnectedOk} (/api/proxy -> Kaggle GPU)`
+                              : `${t.apiConnectedOk} (${discoveredUrl})`
+                          );
                           fetchConnectorStatus()
                             .then((res) => setConnectorStatus(res))
                             .catch(() => {});
+                        };
+                        const probe = await discoverKaggleEndpoint();
+                        if (probe.ok && probe.live && probe.api_url) {
+                          finishConnected(probe.api_url);
                           return;
                         }
                         const launch = await launchKaggleBackend();
@@ -2331,13 +2344,7 @@ export function NexusProofApp() {
                           return;
                         }
                         if (launch.live && launch.api_url) {
-                          setApiEndpoint(launch.api_url);
-                          setCustomApiUrl(launch.api_url);
-                          setApiPingStatus("ok");
-                          setApiPingMsg(`${t.apiConnectedOk} (${launch.api_url})`);
-                          fetchConnectorStatus()
-                            .then((res) => setConnectorStatus(res))
-                            .catch(() => {});
+                          finishConnected(launch.api_url);
                           return;
                         }
                         setApiPingStatus("testing");
@@ -2346,13 +2353,7 @@ export function NexusProofApp() {
                           await new Promise((r) => setTimeout(r, 5000));
                           const nextProbe = await discoverKaggleEndpoint();
                           if (nextProbe.ok && nextProbe.live && nextProbe.api_url) {
-                            setApiEndpoint(nextProbe.api_url);
-                            setCustomApiUrl(nextProbe.api_url);
-                            setApiPingStatus("ok");
-                            setApiPingMsg(`${t.apiConnectedOk} (${nextProbe.api_url})`);
-                            fetchConnectorStatus()
-                              .then((res) => setConnectorStatus(res))
-                              .catch(() => {});
+                            finishConnected(nextProbe.api_url);
                             return;
                           }
                         }
@@ -2368,7 +2369,7 @@ export function NexusProofApp() {
                       onClick={async () => {
                         setApiPingStatus("testing");
                         try {
-                          const target = apiEndpoint.trim().replace(/\/+$/, "");
+                          const target = apiEndpoint.trim().replace(/\/+$/, "") || getApiBase();
                           const res = await fetch(`${target}/api/system/status`, { cache: "no-store" });
                           if (res.ok) {
                             setApiPingStatus("ok");

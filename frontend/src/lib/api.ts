@@ -8,10 +8,36 @@ import type {
   ReviewQueueItem,
 } from "./types";
 
+const SAME_ORIGIN_PROXY_BASE = "/api/proxy";
+const VERCEL_SAFE_UPLOAD_BYTES = 4 * 1024 * 1024;
+const RETRYABLE_HTTP_STATUSES = new Set([502, 503, 504]);
+
+export function isDeployedOrigin(): boolean {
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname.toLowerCase();
+  return host !== "localhost" && host !== "127.0.0.1";
+}
+
+export function clearStaleTunnelOverride(): void {
+  if (!isDeployedOrigin()) return;
+  try {
+    const local = window.localStorage.getItem("nexusproof_api_url")?.trim() || "";
+    if (local && (/\.trycloudflare\.com/i.test(local) || local === SAME_ORIGIN_PROXY_BASE)) {
+      window.localStorage.removeItem("nexusproof_api_url");
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function getApiBase(): string {
   if (typeof window !== "undefined") {
+    clearStaleTunnelOverride();
     const local = window.localStorage.getItem("nexusproof_api_url")?.trim();
     if (local) return local.replace(/\/+$/, "");
+    if (isDeployedOrigin()) {
+      return SAME_ORIGIN_PROXY_BASE;
+    }
   }
   return (
     process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://127.0.0.1:8000"
@@ -20,10 +46,15 @@ export function getApiBase(): string {
 
 export function setCustomApiUrl(url: string) {
   if (typeof window !== "undefined") {
-    if (!url.trim()) {
+    const cleaned = url.trim().replace(/\/+$/, "");
+    if (
+      !cleaned ||
+      cleaned === SAME_ORIGIN_PROXY_BASE ||
+      (isDeployedOrigin() && /\.trycloudflare\.com/i.test(cleaned))
+    ) {
       window.localStorage.removeItem("nexusproof_api_url");
     } else {
-      window.localStorage.setItem("nexusproof_api_url", url.trim().replace(/\/+$/, ""));
+      window.localStorage.setItem("nexusproof_api_url", cleaned);
     }
   }
 }
@@ -83,23 +114,60 @@ export async function launchKaggleBackend(): Promise<KaggleDiscoveryResult> {
   }
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const base = getApiBase();
-  const res = await fetch(`${base}${path}`, {
-    ...init,
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    let msg = `API error ${res.status}`;
+async function requestJsonWithBase<T>(
+  base: string,
+  path: string,
+  init?: RequestInit
+): Promise<T> {
+  const backoffMs = [1000, 2000];
+  let lastError: unknown = null;
+
+  for (let attempt = 0; attempt <= backoffMs.length; attempt += 1) {
     try {
-      const data = await res.json();
-      if (data?.detail) msg = String(data.detail);
-    } catch {
-      // keep default status text
+      const res = await fetch(`${base}${path}`, {
+        ...init,
+        cache: "no-store",
+      });
+      if (res.ok) {
+        return (await res.json()) as Promise<T>;
+      }
+
+      let msg = `API error ${res.status}`;
+      try {
+        const data = await res.json();
+        if (data?.detail) msg = String(data.detail);
+      } catch {
+        // keep default status text
+      }
+
+      if (RETRYABLE_HTTP_STATUSES.has(res.status) && attempt < backoffMs.length) {
+        await new Promise((r) => setTimeout(r, backoffMs[attempt]));
+        continue;
+      }
+
+      const err = new Error(msg) as Error & { status?: number };
+      err.status = res.status;
+      throw err;
+    } catch (err) {
+      lastError = err;
+      const errStatus = typeof (err as { status?: unknown })?.status === "number"
+        ? (err as { status: number }).status
+        : null;
+      const isRetryableHttp = errStatus !== null && RETRYABLE_HTTP_STATUSES.has(errStatus);
+      const isNetworkErr = errStatus === null;
+      if ((isRetryableHttp || isNetworkErr) && attempt < backoffMs.length) {
+        await new Promise((r) => setTimeout(r, backoffMs[attempt]));
+        continue;
+      }
+      throw err;
     }
-    throw new Error(msg);
   }
-  return res.json() as Promise<T>;
+
+  throw lastError instanceof Error ? lastError : new Error("API request failed");
+}
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  return requestJsonWithBase<T>(getApiBase(), path, init);
 }
 
 export function fetchCaseDetail(caseId: string, excludedDbs?: string[]): Promise<CaseDetail> {
@@ -163,19 +231,50 @@ export async function uploadDocument(
   linkedCaseId?: string,
   excludedDbs?: string[]
 ): Promise<DocumentUploadResult> {
-  const form = new FormData();
-  form.append("file", file);
-  if (linkedCaseId && linkedCaseId !== "ALL") {
-    form.append("linked_case_id", linkedCaseId);
+  const buildForm = () => {
+    const form = new FormData();
+    form.append("file", file);
+    if (linkedCaseId && linkedCaseId !== "ALL") {
+      form.append("linked_case_id", linkedCaseId);
+    }
+    if (excludedDbs && excludedDbs.length > 0) {
+      form.append("excluded_dbs", excludedDbs.join(","));
+    }
+    form.append("uploaded_by", "ANALYST-CONSOLE");
+    return form;
+  };
+
+  const base = getApiBase();
+  if (isDeployedOrigin() && base === SAME_ORIGIN_PROXY_BASE && file.size > VERCEL_SAFE_UPLOAD_BYTES) {
+    const probe = await discoverKaggleEndpoint();
+    if (probe.ok && probe.live && probe.api_url) {
+      return requestJsonWithBase<DocumentUploadResult>(probe.api_url, "/api/documents/upload", {
+        method: "POST",
+        body: buildForm(),
+      });
+    }
   }
-  if (excludedDbs && excludedDbs.length > 0) {
-    form.append("excluded_dbs", excludedDbs.join(","));
+
+  try {
+    return await requestJsonWithBase<DocumentUploadResult>(base, "/api/documents/upload", {
+      method: "POST",
+      body: buildForm(),
+    });
+  } catch (err) {
+    const errStatus = typeof (err as { status?: unknown })?.status === "number"
+      ? (err as { status: number }).status
+      : null;
+    if (isDeployedOrigin() && base === SAME_ORIGIN_PROXY_BASE && errStatus === 413) {
+      const probe = await discoverKaggleEndpoint();
+      if (probe.ok && probe.live && probe.api_url) {
+        return requestJsonWithBase<DocumentUploadResult>(probe.api_url, "/api/documents/upload", {
+          method: "POST",
+          body: buildForm(),
+        });
+      }
+    }
+    throw err;
   }
-  form.append("uploaded_by", "ANALYST-CONSOLE");
-  return requestJson<DocumentUploadResult>("/api/documents/upload", {
-    method: "POST",
-    body: form,
-  });
 }
 
 export function previewManualReport(payload: {

@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 
@@ -176,19 +177,43 @@ def publish_live_endpoint_to_kaggle(public_url: str) -> bool:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-def start_backend_and_tunnel():
-    print(">>> [3/4] Launching FastAPI backend server on port 8000...")
-    backend_proc = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"],
+def _wait_for_local_health(timeout_sec: int = 30) -> bool:
+    deadline = time.time() + timeout_sec
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8000/api/health", timeout=2) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            pass
+        time.sleep(1)
+    return False
+
+
+def _launch_backend_process() -> subprocess.Popen:
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "backend.main:app",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "8000",
+            "--timeout-keep-alive",
+            "30",
+        ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+    _wait_for_local_health(30)
+    print(f"    Backend process alive (PID: {proc.pid})")
+    return proc
 
-    time.sleep(3)
-    print("    Backend process alive (PID:", backend_proc.pid, ")")
 
-    print(">>> [4/4] Establishing secure public HTTPS tunnel...")
-    tunnel_proc = subprocess.Popen(
+def _launch_tunnel_with_drain(last_url_holder: dict):
+    proc = subprocess.Popen(
         ["./cloudflared", "tunnel", "--url", "http://127.0.0.1:8000"],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -196,24 +221,55 @@ def start_backend_and_tunnel():
         bufsize=1,
     )
 
-    public_url = None
-    for line in iter(tunnel_proc.stdout.readline, ''):
-        match = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com", line)
-        if match:
-            public_url = match.group(0)
-            synced = publish_live_endpoint_to_kaggle(public_url)
-            print("\n" + "=" * 70)
-            print(">>> NEXUSPROOF GPU LIVE BACKEND IS READY!")
-            print(f">>> PUBLIC API URL: {public_url}")
-            if synced:
-                print(">>> AUTO-CONNECT ACTIVE: Frontend discovers this URL automatically via Kaggle API.")
-            else:
-                print(f">>> Fallback: Paste this URL in Frontend -> API Settings, or add KAGGLE_API_TOKEN to Kaggle Secrets.")
-            print("=" * 70 + "\n")
-            break
+    def drain_stream(stream) -> None:
+        if stream is None:
+            return
+        try:
+            for line in iter(stream.readline, ""):
+                match = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com", line)
+                if match:
+                    public_url = match.group(0)
+                    if public_url != last_url_holder.get("url"):
+                        last_url_holder["url"] = public_url
+                        synced = publish_live_endpoint_to_kaggle(public_url)
+                        print("\n" + "=" * 70)
+                        print(">>> NEXUSPROOF GPU LIVE BACKEND IS READY!")
+                        print(f">>> PUBLIC API URL: {public_url}")
+                        if synced:
+                            print(">>> AUTO-CONNECT ACTIVE: Frontend discovers this URL automatically via Kaggle API.")
+                        else:
+                            print(">>> Fallback: Paste this URL in Frontend -> API Settings, or add KAGGLE_API_TOKEN to Kaggle Secrets.")
+                        print("=" * 70 + "\n")
+        except Exception:
+            pass
+        finally:
+            try:
+                stream.close()
+            except Exception:
+                pass
+
+    thread = threading.Thread(target=drain_stream, args=(proc.stdout,), daemon=True)
+    thread.start()
+    return proc
+
+
+def start_backend_and_tunnel():
+    print(">>> [3/4] Launching FastAPI backend server on port 8000...")
+    backend_proc = _launch_backend_process()
+
+    print(">>> [4/4] Establishing secure public HTTPS tunnel...")
+    last_url_holder = {"url": None}
+    tunnel_proc = _launch_tunnel_with_drain(last_url_holder)
 
     try:
-        tunnel_proc.wait()
+        while True:
+            time.sleep(5)
+            if backend_proc.poll() is not None:
+                print(f"    [WATCHDOG] FastAPI exited ({backend_proc.returncode}); restarting...")
+                backend_proc = _launch_backend_process()
+            if tunnel_proc.poll() is not None:
+                print(f"    [WATCHDOG] Cloudflared exited ({tunnel_proc.returncode}); restarting...")
+                tunnel_proc = _launch_tunnel_with_drain(last_url_holder)
     except KeyboardInterrupt:
         print("\nStopping server and tunnel...")
         backend_proc.terminate()

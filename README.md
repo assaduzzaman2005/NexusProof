@@ -10,28 +10,27 @@
 
 ---
 
-## 🌐 Live Interactive Demo (Powered by Free Kaggle GPU)
+## 🌐 Live Interactive Demo (Zero-Setup Auto-Connect via Kaggle GPU)
 
-You can experience the fully functional **NexusProof** platform live directly in your browser!
+You can experience the fully functional **NexusProof** platform directly in your browser—no manual setup or API key pasting required:
 
-### ⚡ 4-Step Quick Demo Setup
+👉 **[Launch NexusProof Live App](https://nexus-proof.vercel.app/)**
 
-1. **Start the Free GPU Backend on Kaggle:**  
-   Open a new notebook on [Kaggle](https://www.kaggle.com/code) with both **GPU T4** accelerators enabled and **Internet ON**. Run the following commands in a code cell:
+* The live app automatically proxies all requests through `/api/proxy` to the active **Kaggle GPU** backend (and automatically wakes the GPU server if it is sleeping).
+* Every team member, judge, and user can open the link directly from any network without `trycloudflare.com` DNS blocks or manual configuration.
+
+<details>
+<summary>Optional: Self-Host Your Own Kaggle GPU Backend</summary>
+
+1. Open a new notebook on [Kaggle](https://www.kaggle.com/code) with **GPU T4** enabled and **Internet ON**, then run:
    ```bash
    !git clone https://github.com/assaduzzaman2005/NexusProof.git
    %cd NexusProof
    !python models/kaggle_gpu_kernel/kaggle_gpu_live_server.py
    ```
+2. Copy the printed `https://*.trycloudflare.com` URL and optionally set it in the header **API** modal (or run the frontend locally).
 
-2. **Copy the Public URL:**  
-   Once the server starts, copy the **first PUBLIC API URL** (e.g., `https://xxxx.trycloudflare.com`).
-
-3. **Connect to the Live Frontend:**  
-   Visit **[NexusProof Live Demo](https://nexus-proof.vercel.app/)**, go to the **API** section in the header, paste the copied URL, and click **Save & Connect**.
-
-4. **Test the Project!**  
-   Now you can test the full software in real-time with full GPU acceleration!
+</details>
 
 ---
 
