@@ -25,17 +25,38 @@ import time
 import urllib.request
 
 def install_prerequisites():
-    print(">>> [1/4] Checking hardware and installing backend packages...")
+    print(">>> [1/4] Checking hardware and backend packages...")
     try:
         import torch
         if torch.cuda.is_available():
             print(f"    [GPU DETECTED] {torch.cuda.get_device_name(0)} (CUDA {torch.version.cuda})")
         else:
-            print("    [NOTICE] Running on CPU. (Tip: In Kaggle sidebar -> Notebook options -> Accelerator -> Turn on GPU T4)")
+            print("    [NOTICE] Running on CPU.")
     except Exception as e:
         print(f"    Torch check note: {e}")
 
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt"], check=False)
+    required_modules = {
+        "fastapi": "fastapi",
+        "uvicorn": "uvicorn",
+        "fitz": "pymupdf",
+        "multipart": "python-multipart",
+        "networkx": "networkx",
+        "rapidocr_onnxruntime": "rapidocr-onnxruntime",
+        "dotenv": "python-dotenv",
+        "kaggle": "kaggle",
+    }
+    missing = []
+    for mod, pkg in required_modules.items():
+        try:
+            __import__(mod)
+        except ImportError:
+            missing.append(pkg)
+
+    if missing:
+        print(f"    Installing missing runtime packages: {', '.join(missing)}")
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", *missing], check=False)
+    else:
+        print("    All required backend packages already present (fast boot).")
 
 def download_cloudflared():
     print(">>> [2/4] Setting up Cloudflare tunnel binary...")

@@ -33,6 +33,9 @@ export interface KaggleDiscoveryResult {
   configured: boolean;
   api_url: string | null;
   live: boolean;
+  starting?: boolean;
+  launched?: boolean;
+  kernel_status?: string | null;
   updated_at?: string | null;
   source?: string;
   error?: string;
@@ -58,6 +61,24 @@ export async function discoverKaggleEndpoint(): Promise<KaggleDiscoveryResult> {
       api_url: null,
       live: false,
       error: err instanceof Error ? err.message : "Failed to contact endpoint discovery route",
+    };
+  }
+}
+
+export async function launchKaggleBackend(): Promise<KaggleDiscoveryResult> {
+  try {
+    const res = await fetch("/api/kaggle-endpoint", {
+      method: "POST",
+      cache: "no-store",
+    });
+    return (await res.json()) as KaggleDiscoveryResult;
+  } catch (err) {
+    return {
+      ok: false,
+      configured: false,
+      api_url: null,
+      live: false,
+      error: err instanceof Error ? err.message : "Failed to wake Kaggle GPU server",
     };
   }
 }

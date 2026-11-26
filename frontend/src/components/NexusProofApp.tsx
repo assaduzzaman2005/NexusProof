@@ -49,6 +49,7 @@ import {
   formatBdt,
   getApiBase,
   getExportUrl,
+  launchKaggleBackend,
   logAuditEvent,
   previewManualReport,
   runAnalysis,
@@ -323,24 +324,53 @@ export function NexusProofApp() {
     };
     window.addEventListener("storage", onStorage);
 
+    let pollId: number | null = null;
     fetchConnectorStatus()
       .then((res) => {
         if (active) setConnectorStatus(res);
       })
       .catch(async () => {
         const probe = await discoverKaggleEndpoint();
-        if (!active || !probe.ok || !probe.api_url) return;
-        setCustomApiUrl(probe.api_url);
-        setApiEndpoint(probe.api_url);
-        fetchConnectorStatus()
-          .then((res) => {
-            if (active) setConnectorStatus(res);
-          })
-          .catch(() => {});
+        if (!active) return;
+        if (probe.ok && probe.live && probe.api_url) {
+          setCustomApiUrl(probe.api_url);
+          setApiEndpoint(probe.api_url);
+          fetchConnectorStatus()
+            .then((res) => {
+              if (active) setConnectorStatus(res);
+            })
+            .catch(() => {});
+          return;
+        }
+        if (probe.configured) {
+          // Remotely boot the private Kaggle GPU server with zero user action
+          await launchKaggleBackend();
+          if (!active) return;
+          let attempts = 0;
+          pollId = window.setInterval(async () => {
+            attempts += 1;
+            if (!active || attempts > 30) {
+              if (pollId !== null) window.clearInterval(pollId);
+              return;
+            }
+            const nextProbe = await discoverKaggleEndpoint();
+            if (active && nextProbe.ok && nextProbe.live && nextProbe.api_url) {
+              if (pollId !== null) window.clearInterval(pollId);
+              setCustomApiUrl(nextProbe.api_url);
+              setApiEndpoint(nextProbe.api_url);
+              fetchConnectorStatus()
+                .then((res) => {
+                  if (active) setConnectorStatus(res);
+                })
+                .catch(() => {});
+            }
+          }, 6000);
+        }
       });
 
     return () => {
       active = false;
+      if (pollId !== null) window.clearInterval(pollId);
       window.removeEventListener("storage", onStorage);
     };
   }, []);
@@ -2284,22 +2314,50 @@ export function NexusProofApp() {
                         setApiPingStatus("testing");
                         setApiPingMsg(t.apiAutoConnecting);
                         const probe = await discoverKaggleEndpoint();
-                        if (probe.ok && probe.api_url) {
+                        if (probe.ok && probe.live && probe.api_url) {
                           setApiEndpoint(probe.api_url);
                           setCustomApiUrl(probe.api_url);
                           setApiPingStatus("ok");
-                          setApiPingMsg(
-                            probe.live
-                              ? `${t.apiConnectedOk} (${probe.api_url})`
-                              : `${probe.api_url}`
-                          );
+                          setApiPingMsg(`${t.apiConnectedOk} (${probe.api_url})`);
                           fetchConnectorStatus()
                             .then((res) => setConnectorStatus(res))
                             .catch(() => {});
-                        } else {
-                          setApiPingStatus("error");
-                          setApiPingMsg(probe.error || t.apiAutoConnectFail);
+                          return;
                         }
+                        const launch = await launchKaggleBackend();
+                        if (!launch.ok && !launch.starting) {
+                          setApiPingStatus("error");
+                          setApiPingMsg(launch.error || t.apiAutoConnectFail);
+                          return;
+                        }
+                        if (launch.live && launch.api_url) {
+                          setApiEndpoint(launch.api_url);
+                          setCustomApiUrl(launch.api_url);
+                          setApiPingStatus("ok");
+                          setApiPingMsg(`${t.apiConnectedOk} (${launch.api_url})`);
+                          fetchConnectorStatus()
+                            .then((res) => setConnectorStatus(res))
+                            .catch(() => {});
+                          return;
+                        }
+                        setApiPingStatus("testing");
+                        setApiPingMsg(`${t.apiAutoConnecting} (${launch.kernel_status || "GPU BOOTING"})`);
+                        for (let i = 0; i < 24; i += 1) {
+                          await new Promise((r) => setTimeout(r, 5000));
+                          const nextProbe = await discoverKaggleEndpoint();
+                          if (nextProbe.ok && nextProbe.live && nextProbe.api_url) {
+                            setApiEndpoint(nextProbe.api_url);
+                            setCustomApiUrl(nextProbe.api_url);
+                            setApiPingStatus("ok");
+                            setApiPingMsg(`${t.apiConnectedOk} (${nextProbe.api_url})`);
+                            fetchConnectorStatus()
+                              .then((res) => setConnectorStatus(res))
+                              .catch(() => {});
+                            return;
+                          }
+                        }
+                        setApiPingStatus("error");
+                        setApiPingMsg(t.apiAutoConnectFail);
                       }}
                       className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
                     >
