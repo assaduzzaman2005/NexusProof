@@ -212,6 +212,23 @@ def _launch_backend_process() -> subprocess.Popen:
     return proc
 
 
+def _wait_for_public_tunnel(public_url: str, min_wait_sec: int = 12, max_wait_sec: int = 45) -> bool:
+    """Wait until the new trycloudflare hostname resolves and answers /api/health
+    before publishing it to Kaggle so Vercel's DNS resolver does not negative-cache NXDOMAIN.
+    """
+    time.sleep(min_wait_sec)
+    deadline = time.time() + max(1, max_wait_sec - min_wait_sec)
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(f"{public_url}/api/health", timeout=4) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            pass
+        time.sleep(3)
+    return False
+
+
 def _launch_tunnel_with_drain(last_url_holder: dict):
     proc = subprocess.Popen(
         ["./cloudflared", "tunnel", "--url", "http://127.0.0.1:8000"],
@@ -231,6 +248,7 @@ def _launch_tunnel_with_drain(last_url_holder: dict):
                     public_url = match.group(0)
                     if public_url != last_url_holder.get("url"):
                         last_url_holder["url"] = public_url
+                        _wait_for_public_tunnel(public_url)
                         synced = publish_live_endpoint_to_kaggle(public_url)
                         print("\n" + "=" * 70)
                         print(">>> NEXUSPROOF GPU LIVE BACKEND IS READY!")
