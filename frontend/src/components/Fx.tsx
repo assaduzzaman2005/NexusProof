@@ -99,8 +99,7 @@ interface RevealProps extends Omit<HTMLMotionProps<"div">, "initial" | "animate"
 export function Reveal({
   children,
   delay = 0,
-  y = 30,
-  tilt = 5,
+  y = 12,
   amount = "some" as const,
   once = true,
   className,
@@ -109,11 +108,11 @@ export function Reveal({
 }: Omit<RevealProps, "amount"> & { amount?: number | "some" | "all" }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y, rotateX: tilt, scale: 0.985 }}
-      whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
-      viewport={{ once, amount, margin: "0px 0px 80px 0px" }}
-      transition={{ duration: 0.7, delay, ease: [0.16, 1, 0.3, 1] }}
-      style={{ transformPerspective: 1200, transformOrigin: "50% 0%", ...style }}
+      initial={{ opacity: 0, y: Math.min(y, 14) }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once, amount, margin: "0px 0px 100px 0px" }}
+      transition={{ duration: 0.24, delay: Math.min(delay, 0.12), ease: "easeOut" }}
+      style={style}
       className={className}
       {...rest}
     >
@@ -126,7 +125,7 @@ export function Reveal({
 export function RevealList({
   children,
   className,
-  stagger = 0.06,
+  stagger = 0.03,
   delay = 0,
 }: {
   children: React.ReactNode;
@@ -138,7 +137,7 @@ export function RevealList({
     <motion.div
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, amount: 0.1, margin: "0px 0px -5% 0px" }}
+      viewport={{ once: true, amount: "some", margin: "0px 0px 80px 0px" }}
       variants={{
         hidden: {},
         visible: { transition: { staggerChildren: stagger, delayChildren: delay } },
@@ -153,7 +152,7 @@ export function RevealList({
 export function RevealItem({
   children,
   className,
-  y = 22,
+  y = 10,
 }: {
   children: React.ReactNode;
   className?: string;
@@ -162,12 +161,11 @@ export function RevealItem({
   return (
     <motion.div
       variants={{
-        hidden: { opacity: 0, y, scale: 0.98 },
+        hidden: { opacity: 0, y: Math.min(y, 12) },
         visible: {
           opacity: 1,
           y: 0,
-          scale: 1,
-          transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] },
+          transition: { duration: 0.22, ease: "easeOut" },
         },
       }}
       className={className}

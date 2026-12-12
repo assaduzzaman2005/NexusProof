@@ -114,3 +114,34 @@ export function appendStoredAuditEntry(
     // ignore storage errors
   }
 }
+
+export function mergeAndPersistAuditEntries(serverEntries: AuditLogEntry[]): AuditLogEntry[] {
+  const local = readStoredAuditEntries();
+  const byKey = new Map<string, AuditLogEntry>();
+
+  for (const item of [...local, ...serverEntries]) {
+    if (!item) continue;
+    const key = item.log_id || `${item.timestamp}|${item.action_type}|${item.target_id}`;
+    if (!byKey.has(key)) {
+      byKey.set(key, item);
+    }
+  }
+
+  const sorted = Array.from(byKey.values())
+    .sort((a, b) => {
+      const ta = new Date(a.timestamp || 0).getTime();
+      const tb = new Date(b.timestamp || 0).getTime();
+      if (tb !== ta) return tb - ta;
+      return (b.seq_id || 0) - (a.seq_id || 0);
+    })
+    .slice(0, 40);
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(LOCAL_AUDIT_KEY, JSON.stringify(sorted));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+  return sorted;
+}

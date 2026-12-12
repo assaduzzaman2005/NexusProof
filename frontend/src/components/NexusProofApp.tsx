@@ -406,6 +406,34 @@ export function NexusProofApp() {
             if (active) void handleOpenCaseFromDashboard(targetToOpen);
           });
         }
+      } else {
+        try {
+          const rawNav = window.sessionStorage.getItem("nexusproof_nav_state_v1");
+          if (rawNav) {
+            const parsedNav = JSON.parse(rawNav) as {
+              view?: "verify" | "dashboard";
+              step?: "intake" | "result";
+              activeTab?: ResultTab;
+              caseId?: string | null;
+            };
+            if (parsedNav.view === "dashboard") {
+              Promise.resolve().then(() => {
+                if (active) setView("dashboard");
+              });
+            } else if (parsedNav.step === "result" && parsedNav.caseId) {
+              const targetId = parsedNav.caseId;
+              const targetTab = parsedNav.activeTab || "financial";
+              Promise.resolve().then(() => {
+                if (!active) return;
+                void handleOpenCaseFromDashboard(targetId).then(() => {
+                  if (active) setActiveTab(targetTab);
+                });
+              });
+            }
+          }
+        } catch {
+          // ignore sessionStorage errors
+        }
       }
     }
 
@@ -425,6 +453,23 @@ export function NexusProofApp() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   }, [lang]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(
+        "nexusproof_nav_state_v1",
+        JSON.stringify({
+          view,
+          step,
+          activeTab,
+          caseId: caseDetail?.case_id || null,
+        })
+      );
+    } catch {
+      // ignore sessionStorage errors
+    }
+  }, [view, step, activeTab, caseDetail?.case_id]);
 
   useEffect(() => {
     if (!caseDetail?.case_id) {

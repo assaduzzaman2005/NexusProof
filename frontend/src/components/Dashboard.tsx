@@ -33,6 +33,7 @@ import {
 } from "@/lib/api";
 import {
   appendStoredAuditEntry,
+  mergeAndPersistAuditEntries,
   readStoredAuditEntries,
   readStoredUploadedCases,
   removeStoredUploadedCase,
@@ -239,14 +240,14 @@ export function Dashboard({
     readStoredUploadedCases().map((x) => x.summary)
   );
   const [localAudit, setLocalAudit] = useState<AuditLogEntry[]>(() => readStoredAuditEntries());
+  const [refreshAnimNonce, setRefreshAnimNonce] = useState(0);
   const hasLoadedOnceRef = useRef(false);
 
-  const load = useCallback(async (silent = false) => {
+  const load = useCallback(async (silent = false, animateRefresh = false) => {
     if (silent && hasLoadedOnceRef.current) {
       setRefreshing(true);
     }
     setLocalUploaded(readStoredUploadedCases().map((x) => x.summary));
-    setLocalAudit(readStoredAuditEntries());
     const [system, summary, cases, connectors, audit] = await Promise.allSettled([
       fetchSystemStatus(),
       fetchDashboardSummary(),
@@ -254,12 +255,15 @@ export function Dashboard({
       fetchConnectorStatus(),
       fetchAuditLogs(),
     ]);
+    const serverAudit = audit.status === "fulfilled" ? audit.value : [];
+    const stableAudit = mergeAndPersistAuditEntries(serverAudit);
+    setLocalAudit(stableAudit);
     const next: DashboardData = {
       system: system.status === "fulfilled" ? system.value : null,
       summary: summary.status === "fulfilled" ? summary.value : null,
       cases: cases.status === "fulfilled" ? cases.value : [],
       connectors: connectors.status === "fulfilled" ? connectors.value : null,
-      audit: audit.status === "fulfilled" ? audit.value : [],
+      audit: stableAudit,
     };
     setData(next);
     setFailed([system, summary, cases, connectors, audit].every((r) => r.status === "rejected"));
@@ -267,6 +271,9 @@ export function Dashboard({
     hasLoadedOnceRef.current = true;
     setLoading(false);
     setRefreshing(false);
+    if (animateRefresh) {
+      setRefreshAnimNonce((n) => n + 1);
+    }
   }, []);
 
   useEffect(() => {
@@ -287,7 +294,7 @@ export function Dashboard({
   }, [failed, load]);
 
   function handleRefresh() {
-    void load(hasLoadedOnceRef.current);
+    void load(hasLoadedOnceRef.current, true);
   }
 
   async function handleToggleInvestigation(
@@ -425,18 +432,7 @@ export function Dashboard({
   }
 
   const auditValid = system?.audit_chain_status?.valid ?? true;
-  const mergedAudit = useMemo(() => {
-    const seen = new Set<string>();
-    const out: AuditLogEntry[] = [];
-    for (const item of [...localAudit, ...audit]) {
-      const k = item.log_id || `${item.timestamp}-${item.target_id}`;
-      if (!seen.has(k)) {
-        seen.add(k);
-        out.push(item);
-      }
-    }
-    return out;
-  }, [localAudit, audit]);
+  const mergedAudit = localAudit.length > 0 ? localAudit : audit;
   const recentAudit = mergedAudit.slice(0, 6);
   const auditTotalCount = Math.max(
     system?.audit_chain_status?.total_entries ?? summary?.audit_log_count ?? 0,
@@ -446,7 +442,7 @@ export function Dashboard({
   return (
     <section className="space-y-6">
       {/* Title row */}
-      <Reveal y={16} tilt={0}>
+      <Reveal y={12} tilt={0}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 max-w-2xl">
             <h2 className="font-display text-[1.75rem] font-semibold leading-tight text-[#0F1A3A] sm:text-[2.25rem]">
@@ -472,6 +468,14 @@ export function Dashboard({
           </div>
         </div>
       </Reveal>
+
+      <motion.div
+        key={refreshAnimNonce}
+        initial={refreshAnimNonce > 0 ? { opacity: 0.45, y: 10 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.24, ease: "easeOut" }}
+        className="space-y-6"
+      >
 
       {failed && !loading && (
         <div className="card-gradient-amber flex items-start gap-3 rounded-2xl p-4 text-sm font-medium text-[#7A540C]">
@@ -965,10 +969,9 @@ export function Dashboard({
                 {recentAudit.map((e, i) => (
                   <motion.li
                     key={e.log_id}
-                    initial={{ opacity: 0, y: 14 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.4 }}
-                    transition={{ duration: 0.5, delay: i * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.18, delay: i * 0.03, ease: "easeOut" }}
                     className="relative flex gap-4 py-2.5 pl-0"
                   >
                     <span className="relative z-10 mt-1.5 h-[15px] w-[15px] shrink-0 rounded-full border-[3px] border-white bg-[#2B59E8] shadow-[0_0_0_1px_#C6D0E6]" />
@@ -993,6 +996,7 @@ export function Dashboard({
           </Panel>
         </Reveal>
       </div>
+      </motion.div>
     </section>
   );
 }
