@@ -64,6 +64,11 @@ import {
   verifySealQuery,
 } from "@/lib/api";
 import {
+  appendStoredAuditEntry,
+  findStoredUploadedCase,
+  saveStoredUploadedCase,
+} from "@/lib/localCaseStore";
+import {
   ALL_DATABASE_OPTIONS,
   type DatabaseOption,
   getDatabaseDisplayMeta,
@@ -534,6 +539,13 @@ export function NexusProofApp() {
     } catch {
       // Ignore storage quota issues gracefully
     }
+    saveStoredUploadedCase(params.detail, params.graph, params.sourceLabel);
+    appendStoredAuditEntry(
+      params.sourceKind === "file" ? "DOCUMENT-INTAKE" : "ANALYST-CONSOLE",
+      params.sourceKind === "file" ? "DOCUMENT_VERIFIED" : "MANUAL_REPORT_ANALYZED",
+      params.detail.case_id,
+      `Verified ${params.sourceLabel} (${params.detail.overall_status})`
+    );
   }
 
   function handleOpenHistoryRun(entry: RunHistoryEntry) {
@@ -933,10 +945,29 @@ export function NexusProofApp() {
     setGuardMessage(null);
     setOpeningCaseId(caseId);
     try {
-      const [detail, graph] = await Promise.all([
-        fetchCaseDetail(caseId, excludedDbs),
-        fetchGraph({ caseId, excludedDbs }),
-      ]);
+      let detail: CaseDetail;
+      let graph: GraphResponse | null = null;
+      try {
+        const [dRes, gRes] = await Promise.all([
+          fetchCaseDetail(caseId, excludedDbs),
+          fetchGraph({ caseId, excludedDbs }),
+        ]);
+        detail = dRes;
+        graph = gRes;
+      } catch (fetchErr) {
+        const cached = findStoredUploadedCase(caseId);
+        if (!cached) throw fetchErr;
+        detail = cached.detail;
+        graph = cached.graph || {
+          total_nodes_in_graph: detail.node_details.length,
+          total_edges_in_graph: detail.edges.length,
+          filtered_nodes_count: detail.node_details.length,
+          filtered_edges_count: detail.edges.length,
+          applied_filters: {},
+          nodes: detail.node_details,
+          edges: detail.edges,
+        };
+      }
       setLastSourceKind("file");
       setCaseDetail(detail);
       setGraphData(graph);
@@ -2436,7 +2467,6 @@ export function NexusProofApp() {
                 )}
 
                 {/* Tabbed Details: Money Flow & Timeline | AI Reasoning & Evidence | 3-Page PDF Preview */}
-                <Reveal y={34} tilt={5}>
                 <div id="results-tabs-anchor" className="space-y-4">
                   <div className="grid grid-cols-1 sm:inline-flex w-full sm:w-auto flex-wrap items-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#E8EDF8] to-[#DCE5F7] p-1.5 border border-[#DCE3F1] shadow-inner">
                     {(
@@ -2532,7 +2562,6 @@ export function NexusProofApp() {
                   </motion.div>
                   </AnimatePresence>
                 </div>
-                </Reveal>
               </motion.section>
             )}
           </AnimatePresence>

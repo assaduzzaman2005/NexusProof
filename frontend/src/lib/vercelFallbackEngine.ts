@@ -899,6 +899,14 @@ export async function handleVercelFallback(
     return { status: 200, body: detail };
   }
 
+  if (caseMatch && method === "DELETE") {
+    const cid = decodeURIComponent(caseMatch[1]);
+    const deleted = uploadedCasesStore.delete(cid);
+    investigationStore.delete(cid);
+    appendFallbackAudit("INVESTIGATOR-WEB", "UPLOADED_CASE_DELETED", cid, `Removed uploaded case ${cid} from queue.`);
+    return { status: 200, body: { status: "ok", case_id: cid, deleted } };
+  }
+
   if (pathname === "/api/dashboard/summary") {
     const cases = buildCaseSummaries();
     const statusDist: Record<string, number> = {

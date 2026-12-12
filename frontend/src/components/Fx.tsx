@@ -101,17 +101,17 @@ export function Reveal({
   delay = 0,
   y = 30,
   tilt = 5,
-  amount = 0.12,
+  amount = "some" as const,
   once = true,
   className,
   style,
   ...rest
-}: RevealProps) {
+}: Omit<RevealProps, "amount"> & { amount?: number | "some" | "all" }) {
   return (
     <motion.div
       initial={{ opacity: 0, y, rotateX: tilt, scale: 0.985 }}
       whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
-      viewport={{ once, amount, margin: "0px 0px -6% 0px" }}
+      viewport={{ once, amount, margin: "0px 0px 80px 0px" }}
       transition={{ duration: 0.7, delay, ease: [0.16, 1, 0.3, 1] }}
       style={{ transformPerspective: 1200, transformOrigin: "50% 0%", ...style }}
       className={className}

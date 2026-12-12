@@ -48,6 +48,7 @@ export interface DashboardText {
   queueTabAll?: string;
   markDoneBtn?: string;
   reopenBtn?: string;
+  deleteBtn?: string;
   doneBadge?: string;
   notePlaceholder?: string;
   noPendingQueue?: string;
@@ -484,6 +485,7 @@ const TRACKER_EXTRA: Record<"en" | "bn", Required<Pick<
   | "noPendingQueue"
   | "noCompletedQueue"
   | "uploadedTag"
+  | "deleteBtn"
 >>> = {
   en: {
     queueTabPending: "Pending Queue",
@@ -496,6 +498,7 @@ const TRACKER_EXTRA: Record<"en" | "bn", Required<Pick<
     noPendingQueue: "All cases in the queue have completed investigation.",
     noCompletedQueue: "No cases marked completed yet.",
     uploadedTag: "Live Upload",
+    deleteBtn: "Delete",
   },
   bn: {
     queueTabPending: "বাকি সিরিয়াল লিস্ট",
@@ -508,6 +511,7 @@ const TRACKER_EXTRA: Record<"en" | "bn", Required<Pick<
     noPendingQueue: "সিরিয়াল লিস্টের সব কেসের তদন্ত সম্পন্ন হয়েছে।",
     noCompletedQueue: "এখনো কোনো কেস সম্পন্ন হিসেবে চিহ্নিত হয়নি।",
     uploadedTag: "লাইভ আপলোড",
+    deleteBtn: "মুছুন",
   },
 };
 

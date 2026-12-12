@@ -460,6 +460,14 @@ export function logAuditEvent(payload: {
   });
 }
 
+export async function deleteUploadedCase(
+  caseId: string
+): Promise<{ status: string; case_id: string; deleted?: boolean }> {
+  return requestJson(`/api/cases/${encodeURIComponent(caseId)}`, {
+    method: "DELETE",
+  });
+}
+
 export function getExportUrl(
   caseId: string,
   format: "json" | "pdf",

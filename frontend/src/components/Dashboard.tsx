@@ -16,11 +16,13 @@ import {
   ScanLine,
   Server,
   ShieldCheck,
+  Trash2,
   UserCheck,
   WifiOff,
 } from "lucide-react";
 
 import {
+  deleteUploadedCase,
   fetchAuditLogs,
   fetchCaseList,
   fetchConnectorStatus,
@@ -29,6 +31,12 @@ import {
   formatBdt,
   updateCaseInvestigationStatus,
 } from "@/lib/api";
+import {
+  appendStoredAuditEntry,
+  readStoredAuditEntries,
+  readStoredUploadedCases,
+  removeStoredUploadedCase,
+} from "@/lib/localCaseStore";
 import { getDashboardText } from "@/lib/dashboardI18n";
 import { ALL_DATABASE_OPTIONS, getDatabaseDisplayMeta, type Language } from "@/lib/i18n";
 import { formatPlainStatus } from "@/lib/plainLanguage";
@@ -227,12 +235,18 @@ export function Dashboard({
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [busyCaseId, setBusyCaseId] = useState<string | null>(null);
   const [localInvMap, setLocalInvMap] = useState<LocalInvMap>(() => readLocalInvestigations());
+  const [localUploaded, setLocalUploaded] = useState<CaseSummary[]>(() =>
+    readStoredUploadedCases().map((x) => x.summary)
+  );
+  const [localAudit, setLocalAudit] = useState<AuditLogEntry[]>(() => readStoredAuditEntries());
   const hasLoadedOnceRef = useRef(false);
 
   const load = useCallback(async (silent = false) => {
     if (silent && hasLoadedOnceRef.current) {
       setRefreshing(true);
     }
+    setLocalUploaded(readStoredUploadedCases().map((x) => x.summary));
+    setLocalAudit(readStoredAuditEntries());
     const [system, summary, cases, connectors, audit] = await Promise.allSettled([
       fetchSystemStatus(),
       fetchDashboardSummary(),
@@ -290,6 +304,13 @@ export function Dashboard({
     };
     setLocalInvMap(updatedLocal);
     writeLocalInvestigations(updatedLocal);
+    appendStoredAuditEntry(
+      "INVESTIGATOR-WEB",
+      "CASE_INVESTIGATION_UPDATED",
+      caseId,
+      `Marked ${caseId} as ${nextStatus === "completed" ? "Investigation Done" : "Reopened (Pending)"}.`
+    );
+    setLocalAudit(readStoredAuditEntries());
 
     try {
       await updateCaseInvestigationStatus(caseId, {
@@ -306,10 +327,34 @@ export function Dashboard({
     }
   }
 
+  async function handleDeleteUploadedCase(caseId: string) {
+    setBusyCaseId(caseId);
+    removeStoredUploadedCase(caseId);
+    setLocalUploaded(readStoredUploadedCases().map((x) => x.summary));
+    const nextInv = { ...localInvMap };
+    delete nextInv[caseId];
+    setLocalInvMap(nextInv);
+    writeLocalInvestigations(nextInv);
+    appendStoredAuditEntry("INVESTIGATOR-WEB", "UPLOADED_CASE_DELETED", caseId, `Removed uploaded case ${caseId}.`);
+    setLocalAudit(readStoredAuditEntries());
+    try {
+      await deleteUploadedCase(caseId);
+      await load(true);
+      onDataChanged?.();
+    } catch {
+      // local removal already applied
+    } finally {
+      setBusyCaseId(null);
+    }
+  }
+
   const { system, summary, cases, connectors, audit } = data;
 
   const mergedCases = useMemo(() => {
-    return cases.map((c) => {
+    const serverIds = new Set(cases.map((c) => c.case_id));
+    const missingLocal = localUploaded.filter((lc) => !serverIds.has(lc.case_id));
+    const combined = [...missingLocal, ...cases];
+    return combined.map((c) => {
       const localRec = localInvMap[c.case_id];
       const serverDone = c.investigation_status === "completed";
       const invStatus: "pending" | "completed" =
@@ -321,7 +366,7 @@ export function Dashboard({
         investigation_updated_at: localRec?.updatedAt ?? c.investigation_updated_at ?? null,
       };
     });
-  }, [cases, localInvMap]);
+  }, [cases, localUploaded, localInvMap]);
 
   const pendingCases = useMemo(
     () => mergedCases.filter((c) => c.investigation_status !== "completed"),
@@ -380,7 +425,23 @@ export function Dashboard({
   }
 
   const auditValid = system?.audit_chain_status?.valid ?? true;
-  const recentAudit = audit.slice(0, 6);
+  const mergedAudit = useMemo(() => {
+    const seen = new Set<string>();
+    const out: AuditLogEntry[] = [];
+    for (const item of [...localAudit, ...audit]) {
+      const k = item.log_id || `${item.timestamp}-${item.target_id}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(item);
+      }
+    }
+    return out;
+  }, [localAudit, audit]);
+  const recentAudit = mergedAudit.slice(0, 6);
+  const auditTotalCount = Math.max(
+    system?.audit_chain_status?.total_entries ?? summary?.audit_log_count ?? 0,
+    mergedAudit.length
+  );
 
   return (
     <section className="space-y-6">
@@ -466,7 +527,7 @@ export function Dashboard({
             node: (
               <KpiTile
                 label={d.kpiAudit}
-                value={system?.audit_chain_status?.total_entries ?? summary?.audit_log_count ?? null}
+                value={loading ? null : auditTotalCount}
                 note={d.entries}
                 icon={<ShieldCheck className="h-[18px] w-[18px]" />}
                 accent="#0EA66B"
@@ -648,6 +709,18 @@ export function Dashboard({
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               <span>{d.markDoneBtn}</span>
                             </button>
+                            {(c.source_kind === "uploaded" || c.case_id.startsWith("DOC-")) && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleDeleteUploadedCase(c.case_id)}
+                                title={d.deleteBtn}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2 py-1 text-[11px] font-semibold text-[#B91C1C] hover:bg-[#FFE4E6] disabled:opacity-50 cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                <span>{d.deleteBtn}</span>
+                              </button>
+                            )}
                           </>
                         ) : (
                           <>
@@ -660,15 +733,29 @@ export function Dashboard({
                                 </span>
                               )}
                             </span>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void handleToggleInvestigation(c.case_id, "pending")}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#CBD4E8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4A5578] hover:border-[#2B59E8] hover:text-[#0F1A3A] disabled:opacity-50 cursor-pointer"
-                            >
-                              <RotateCcw className="h-3 w-3" />
-                              <span>{d.reopenBtn}</span>
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleToggleInvestigation(c.case_id, "pending")}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#CBD4E8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4A5578] hover:border-[#2B59E8] hover:text-[#0F1A3A] disabled:opacity-50 cursor-pointer"
+                              >
+                                <RotateCcw className="h-3 w-3" />
+                                <span>{d.reopenBtn}</span>
+                              </button>
+                              {(c.source_kind === "uploaded" || c.case_id.startsWith("DOC-")) && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => void handleDeleteUploadedCase(c.case_id)}
+                                  title={d.deleteBtn}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2 py-1 text-[11px] font-semibold text-[#B91C1C] hover:bg-[#FFE4E6] disabled:opacity-50 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                  <span>{d.deleteBtn}</span>
+                                </button>
+                              )}
+                            </div>
                           </>
                         )}
                       </div>
