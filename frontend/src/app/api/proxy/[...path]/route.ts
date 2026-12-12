@@ -65,7 +65,17 @@ async function handleProxy(
       bodyBuffer && bodyBuffer.byteLength > 0 && !ctype.includes("multipart/form-data")
         ? new TextDecoder().decode(bodyBuffer)
         : "";
-    const fb = await handleVercelFallback(upstreamPath, method, bodyText);
+    const fb = await handleVercelFallback(upstreamPath, method, bodyText, bodyBuffer, ctype);
+    if (fb.rawBody !== undefined) {
+      return new NextResponse(fb.rawBody, {
+        status: fb.status,
+        headers: {
+          "cache-control": "no-store",
+          "x-nexusproof-mode": "always-on-mesh",
+          ...(fb.headers || {}),
+        },
+      });
+    }
     return NextResponse.json(fb.body, {
       status: fb.status,
       headers: {
