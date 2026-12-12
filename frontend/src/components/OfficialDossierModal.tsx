@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -10,6 +10,7 @@ import {
   Download,
   FileText,
   KeyRound,
+  Loader2,
   Lock,
   Printer,
   RotateCcw,
@@ -19,7 +20,10 @@ import {
 } from "lucide-react";
 
 import { formatBdt } from "@/lib/api";
-import { downloadForensicPdfInBrowser } from "@/lib/forensicPdfGenerator";
+import {
+  downloadForensicPdfInBrowser,
+  exportVisualDossierPdf,
+} from "@/lib/forensicPdfGenerator";
 import { getDatabaseDisplayMeta, type Language } from "@/lib/i18n";
 import { UI_TRANSLATIONS } from "@/lib/translations";
 import {
@@ -49,6 +53,7 @@ interface OfficialDossierModalProps {
   onReMask?: () => void;
   unmaskAuditReceipt?: { logId: string; hash: string } | null;
   onDownloadAudit?: () => void;
+  autoDownloadNonce?: number;
 }
 
 type PageFilter = "all" | number;
@@ -135,6 +140,7 @@ export function OfficialDossierModal({
   onReMask,
   unmaskAuditReceipt,
   onDownloadAudit,
+  autoDownloadNonce = 0,
 }: OfficialDossierModalProps) {
   const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
   const u = getUpgradeText(lang);
@@ -155,6 +161,54 @@ export function OfficialDossierModal({
   }
   const [pageFilter, setPageFilter] = useState<PageFilter>("all");
   const [zoom, setZoom] = useState<number>(100);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const dossierSheetsRef = useRef<HTMLDivElement>(null);
+  const lastHandledNonceRef = useRef(0);
+
+  const handleVisualPdfDownload = useCallback(async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      if (pageFilter !== "all") {
+        setPageFilter("all");
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      const prefix =
+        outputTemplate === "clearance"
+          ? "NexusProof_Clearance_NOC"
+          : "NexusProof_Forensic_Dossier";
+      const fname = `${prefix}_${caseDetail.case_id}.pdf`;
+      if (dossierSheetsRef.current) {
+        await exportVisualDossierPdf(dossierSheetsRef.current, fname);
+      } else {
+        downloadForensicPdfInBrowser(caseDetail, {
+          excludedDbs,
+          maskPii,
+          template: outputTemplate,
+        });
+      }
+      onDownloadAudit?.();
+    } catch {
+      downloadForensicPdfInBrowser(caseDetail, {
+        excludedDbs,
+        maskPii,
+        template: outputTemplate,
+      });
+      onDownloadAudit?.();
+    } finally {
+      setExportingPdf(false);
+    }
+  }, [caseDetail, excludedDbs, exportingPdf, maskPii, onDownloadAudit, outputTemplate, pageFilter]);
+
+  useEffect(() => {
+    if (autoDownloadNonce > 0 && autoDownloadNonce !== lastHandledNonceRef.current) {
+      lastHandledNonceRef.current = autoDownloadNonce;
+      const timer = window.setTimeout(() => {
+        void handleVisualPdfDownload();
+      }, 380);
+      return () => window.clearTimeout(timer);
+    }
+  }, [autoDownloadNonce, handleVisualPdfDownload]);
 
   const refId = getShortCaseRef(caseDetail.case_id);
   const cleanTitle = getPlainCaseTitle(
@@ -554,23 +608,25 @@ export function OfficialDossierModal({
 
           <motion.button
             type="button"
+            disabled={exportingPdf}
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.98 }}
-            onClick={() => {
-              downloadForensicPdfInBrowser(caseDetail, {
-                excludedDbs,
-                maskPii,
-                template: outputTemplate,
-              });
-              onDownloadAudit?.();
-            }}
-            className="shimmer-cta inline-flex items-center gap-1.5 rounded-xl bg-[#13245F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1B2F82] transition-colors cursor-pointer"
+            onClick={() => void handleVisualPdfDownload()}
+            className="shimmer-cta inline-flex items-center gap-1.5 rounded-xl bg-[#13245F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1B2F82] disabled:opacity-60 transition-colors cursor-pointer"
           >
             <AnimatedIcon variant="nudge">
-              <Download className="h-3.5 w-3.5 text-[#BAE6FD]" />
+              {exportingPdf ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#BAE6FD]" />
+              ) : (
+                <Download className="h-3.5 w-3.5 text-[#BAE6FD]" />
+              )}
             </AnimatedIcon>
             <span>
-              {outputTemplate === "clearance"
+              {exportingPdf
+                ? lang === "bn"
+                  ? "PDF তৈরি হচ্ছে..."
+                  : "Exporting PDF..."
+                : outputTemplate === "clearance"
                 ? u.downloadClearancePdf
                 : t.dossierDownloadPdf}
             </span>
@@ -594,6 +650,7 @@ export function OfficialDossierModal({
       {/* Preview Canvas */}
       <div className="rounded-2xl border border-[#DCE3F1] bg-[#E8EDF8]/70 p-2.5 sm:p-4 md:p-6 overflow-x-hidden">
         <div
+          ref={dossierSheetsRef}
           style={{
             transform: zoom === 100 ? undefined : `scale(${zoom / 100})`,
             transformOrigin: "top center",

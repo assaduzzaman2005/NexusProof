@@ -166,28 +166,23 @@ export function VerifiableQrSeal({
         </div>
       )}
 
-      {/* Cryptographic Seal Details */}
+      {/* Simple Verification Details */}
       <div className="space-y-1.5 min-w-0 flex-1 text-center sm:text-left">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>{u.verifiableQrSeal}</span>
+            <span>{lang === "bn" ? "যাচাইযোগ্য QR সিল" : "Verification QR"}</span>
           </span>
           <span className="font-mono text-xs font-bold text-[#13245F]">{code}</span>
         </div>
 
-        <p className="text-[11px] font-mono text-slate-600 wrap-anywhere">
-          HMAC-SHA256: <span className="text-emerald-700 font-semibold">{hash ? `${hash.slice(0, 28)}…` : "VERIFIED"}</span>
-        </p>
-
         <p className="text-[11px] text-slate-600">
           {lang === "bn"
-            ? "QR কোডে কোনো ব্যক্তিগত NID বা নাম নেই — কেবল ক্রিপ্টোগ্রাফিক হ্যাশ।"
-            : "Zero PII inside QR — cryptographic proof hash only."}
+            ? "রিপোর্টটি যাচাই করতে ও দেখতে এই QR কোডটি স্ক্যান করুন।"
+            : "Scan this QR code to verify and open this report."}
         </p>
 
-        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
-          <span className="text-[11px] text-slate-500 font-mono">{u.slaTurnaround}</span>
+        <div className="no-print flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
           <button
             type="button"
             onClick={handleCopy}
@@ -201,7 +196,7 @@ export function VerifiableQrSeal({
             ) : (
               <>
                 <Copy className="h-3 w-3" />
-                <span>{lang === "bn" ? "যাচাই লিংক কপি" : "Copy Proof URI"}</span>
+                <span>{lang === "bn" ? "লিংক কপি" : "Copy Link"}</span>
               </>
             )}
           </button>

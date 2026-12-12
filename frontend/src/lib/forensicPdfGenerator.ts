@@ -1,5 +1,55 @@
+import { toPng } from "html-to-image";
+import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
 import type { CaseDetail } from "./types";
+
+export async function exportVisualDossierPdf(
+  containerEl: HTMLElement,
+  filename: string
+): Promise<void> {
+  const sheets = Array.from(containerEl.querySelectorAll<HTMLElement>(".print-page-sheet"));
+  const targets = sheets.length > 0 ? sheets : [containerEl];
+
+  const pdf = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
+
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+  const margin = 8;
+  const maxW = pageW - margin * 2;
+  const maxH = pageH - margin * 2;
+
+  for (let i = 0; i < targets.length; i++) {
+    const el = targets[i];
+    const dataUrl = await toPng(el, {
+      pixelRatio: 2,
+      backgroundColor: "#ffffff",
+      cacheBust: true,
+      filter: (node) => {
+        if (node instanceof HTMLElement && node.classList.contains("no-print")) {
+          return false;
+        }
+        return true;
+      },
+    });
+
+    const imgProps = pdf.getImageProperties(dataUrl);
+    const ratio = Math.min(maxW / imgProps.width, maxH / imgProps.height);
+    const drawW = imgProps.width * ratio;
+    const drawH = imgProps.height * ratio;
+    const x = (pageW - drawW) / 2;
+    const y = margin;
+
+    if (i > 0) pdf.addPage();
+    pdf.addImage(dataUrl, "PNG", x, y, drawW, drawH, undefined, "FAST");
+  }
+
+  pdf.save(filename);
+}
 
 export interface ForensicPdfOptions {
   excludedDbs?: string[];
@@ -194,17 +244,12 @@ class PdfPageBuilder {
 
     const tx = qrX + qrBoxSize + 18;
     this.ops.push("0.02 0.47 0.34 rg");
-    this.ops.push(`BT /F2 9.5 Tf ${tx} ${boxY + 86} Td (${pdfEsc(`VERIFIABLE CRYPTOGRAPHIC QR SEAL (${tl})`)}) Tj ET`);
+    this.ops.push(`BT /F2 9.5 Tf ${tx} ${boxY + 76} Td (${pdfEsc(`VERIFICATION QR SEAL (${tl})`)}) Tj ET`);
     this.ops.push("0.075 0.141 0.373 rg");
-    this.ops.push(`BT /F2 9 Tf ${tx} ${boxY + 70} Td (${pdfEsc(`Clearance Code: ${clrCode}`)}) Tj ET`);
-    this.ops.push("0.29 0.33 0.47 rg");
-    this.ops.push(`BT /F1 8 Tf ${tx} ${boxY + 55} Td (${pdfEsc(`HMAC-SHA256: ${sigHex.slice(0, 48)}...`)}) Tj ET`);
-    const urlLines = wrapText(`Verify URL: ${qrPayload}`, 64);
-    urlLines.slice(0, 3).forEach((ln, idx) => {
-      this.ops.push(`BT /F1 7.6 Tf ${tx} ${boxY + 40 - idx * 10} Td (${pdfEsc(ln)}) Tj ET`);
-    });
+    this.ops.push(`BT /F2 9 Tf ${tx} ${boxY + 58} Td (${pdfEsc(`Verification Code: ${clrCode}`)}) Tj ET`);
     this.ops.push("0.39 0.45 0.55 rg");
-    this.ops.push(`BT /F1 7.5 Tf ${tx} ${boxY + 10} Td (${pdfEsc("Scan QR with any smartphone camera to verify authenticity & open this report.")}) Tj ET`);
+    this.ops.push(`BT /F1 8.2 Tf ${tx} ${boxY + 34} Td (${pdfEsc("Scan this QR code with any smartphone camera to verify")}) Tj ET`);
+    this.ops.push(`BT /F1 8.2 Tf ${tx} ${boxY + 21} Td (${pdfEsc("authenticity and open this forensic report directly.")}) Tj ET`);
 
     this.y = boxY - 12;
   }

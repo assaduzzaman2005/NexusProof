@@ -68,7 +68,6 @@ import {
   findStoredUploadedCase,
   saveStoredUploadedCase,
 } from "@/lib/localCaseStore";
-import { downloadForensicPdfInBrowser } from "@/lib/forensicPdfGenerator";
 import {
   ALL_DATABASE_OPTIONS,
   type DatabaseOption,
@@ -310,6 +309,7 @@ export function NexusProofApp() {
   const [pendingGraph, setPendingGraph] = useState<GraphResponse | null>(null);
   const [pendingUpload, setPendingUpload] = useState<DocumentUploadResult | null>(null);
   const [activeTab, setActiveTab] = useState<ResultTab>("financial");
+  const [dossierDownloadNonce, setDossierDownloadNonce] = useState(0);
 
   // Track last input source so live 1-6 DB toggles re-run seamlessly
   const [lastSourceKind, setLastSourceKind] = useState<"file" | "manual">("file");
@@ -2089,15 +2089,10 @@ export function NexusProofApp() {
                     whileHover={{ y: -1.5 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => {
-                      downloadForensicPdfInBrowser(caseDetail, {
-                        excludedDbs,
-                        maskPii: !piiUnmasked,
-                      });
-                      logAuditEvent({
-                        action_type: "PDF_EXPORTED",
-                        target_id: caseDetail.case_id,
-                        summary: `Downloaded full forensic report PDF for ${caseDetail.case_id}`,
-                      }).catch(() => {});
+                      setActiveTab("dossier");
+                      setDossierDownloadNonce((n) => n + 1);
+                      const el = document.getElementById("results-tabs-anchor");
+                      if (el) el.scrollIntoView({ behavior: "smooth" });
                     }}
                     className="shimmer-cta w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#13245F] px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#1B2F82] shadow-xs cursor-pointer"
                   >
@@ -2554,6 +2549,7 @@ export function NexusProofApp() {
                       excludedDbs={excludedDbs}
                       maskPii={!piiUnmasked}
                       mission={policy.mission}
+                      autoDownloadNonce={dossierDownloadNonce}
                       onRequestUnmask={() => setFourEyesModalOpen(true)}
                       onReMask={() => setPiiUnmasked(false)}
                       unmaskAuditReceipt={unmaskAuditReceipt}
