@@ -18,7 +18,8 @@ import {
   ZoomOut,
 } from "lucide-react";
 
-import { formatBdt, getExportUrl } from "@/lib/api";
+import { formatBdt } from "@/lib/api";
+import { downloadForensicPdfInBrowser } from "@/lib/forensicPdfGenerator";
 import { getDatabaseDisplayMeta, type Language } from "@/lib/i18n";
 import { UI_TRANSLATIONS } from "@/lib/translations";
 import {
@@ -352,12 +353,6 @@ export function OfficialDossierModal({
 
   const maxPayAmt = Math.max(...payBars.map((p) => p.amount), 1);
   const showPage = (p: number) => pageFilter === "all" || pageFilter === p;
-  const pdfDownloadUrl = getExportUrl(caseDetail.case_id, "pdf", {
-    lang,
-    excludedDbs,
-    maskPii,
-    template: outputTemplate,
-  });
 
   // Compute SVG Donut arcs cleanly using circumference offsets
   const donutSegs = useMemo(() => {
@@ -557,14 +552,19 @@ export function OfficialDossierModal({
             </motion.button>
           </div>
 
-          <motion.a
+          <motion.button
+            type="button"
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.98 }}
-            href={pdfDownloadUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => onDownloadAudit?.()}
-            className="shimmer-cta inline-flex items-center gap-1.5 rounded-xl bg-[#13245F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1B2F82] transition-colors"
+            onClick={() => {
+              downloadForensicPdfInBrowser(caseDetail, {
+                excludedDbs,
+                maskPii,
+                template: outputTemplate,
+              });
+              onDownloadAudit?.();
+            }}
+            className="shimmer-cta inline-flex items-center gap-1.5 rounded-xl bg-[#13245F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1B2F82] transition-colors cursor-pointer"
           >
             <AnimatedIcon variant="nudge">
               <Download className="h-3.5 w-3.5 text-[#BAE6FD]" />
@@ -574,7 +574,7 @@ export function OfficialDossierModal({
                 ? u.downloadClearancePdf
                 : t.dossierDownloadPdf}
             </span>
-          </motion.a>
+          </motion.button>
 
           <motion.button
             type="button"

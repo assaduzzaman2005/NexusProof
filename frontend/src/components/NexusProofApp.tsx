@@ -68,6 +68,7 @@ import {
   findStoredUploadedCase,
   saveStoredUploadedCase,
 } from "@/lib/localCaseStore";
+import { downloadForensicPdfInBrowser } from "@/lib/forensicPdfGenerator";
 import {
   ALL_DATABASE_OPTIONS,
   type DatabaseOption,
@@ -391,12 +392,20 @@ export function NexusProofApp() {
       const qVerify = qs.get("verify");
       const qCase = qs.get("case");
       const qSig = qs.get("sig");
+      const qRef = qs.get("ref") || undefined;
+      const qTl = qs.get("tl") || undefined;
       if (qVerify && qCase && qSig) {
-        verifySealQuery({ caseId: qCase, verify: qVerify, sig: qSig })
+        verifySealQuery({ caseId: qCase, verify: qVerify, sig: qSig, ref: qRef, tl: qTl })
           .then((res) => {
             if (active) setSealVerificationBanner(res);
           })
           .catch(() => {});
+        const targetToOpen = findStoredUploadedCase(qCase) ? qCase : qRef || qCase;
+        if (targetToOpen) {
+          Promise.resolve().then(() => {
+            if (active) void handleOpenCaseFromDashboard(targetToOpen);
+          });
+        }
       }
     }
 
@@ -2075,30 +2084,28 @@ export function NexusProofApp() {
                     <span>{t.viewPdf}</span>
                   </motion.button>
 
-                  <motion.a
+                  <motion.button
+                    type="button"
                     whileHover={{ y: -1.5 }}
                     whileTap={{ scale: 0.97 }}
-                    href={getExportUrl(caseDetail.case_id, "pdf", {
-                      lang,
-                      excludedDbs,
-                      maskPii: true,
-                    })}
-                    target="_blank"
-                    rel="noopener noreferrer"
                     onClick={() => {
+                      downloadForensicPdfInBrowser(caseDetail, {
+                        excludedDbs,
+                        maskPii: !piiUnmasked,
+                      });
                       logAuditEvent({
                         action_type: "PDF_EXPORTED",
                         target_id: caseDetail.case_id,
-                        summary: `Exported dynamic bilingual forensic brief for ${caseDetail.case_id}`,
+                        summary: `Downloaded full forensic report PDF for ${caseDetail.case_id}`,
                       }).catch(() => {});
                     }}
-                    className="shimmer-cta w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#13245F] px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#1B2F82] shadow-xs"
+                    className="shimmer-cta w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#13245F] px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#1B2F82] shadow-xs cursor-pointer"
                   >
                     <Download className="h-4 w-4 text-[#BAE6FD]" />
                     <span>
                       {t.downloadPdf}
                     </span>
-                  </motion.a>
+                  </motion.button>
                 </div>
 
                 {/* Live Interactive 1–6 DB Toggle & Mode Telemetry Bar */}

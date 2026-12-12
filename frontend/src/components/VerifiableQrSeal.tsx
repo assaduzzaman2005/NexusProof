@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Check, CheckCircle2, Copy, QrCode, ShieldAlert, ShieldCheck } from "lucide-react";
+import QRCode from "qrcode";
 
 import { verifySealQuery } from "@/lib/api";
 import type { Language } from "@/lib/i18n";
@@ -33,8 +34,6 @@ export function VerifiableQrSeal({
   const hash = passport?.verification_hash || "";
   const code = passport?.clearance_code || "NXP-CLR-VERIFIED";
   const rawPayload = passport?.qr_payload || code;
-  const rows = passport?.qr_matrix && passport.qr_matrix.length >= 21 ? passport.qr_matrix : [];
-  const gridSize = rows.length;
 
   function buildLocalOrOriginUrl(): string {
     if (typeof window === "undefined") return rawPayload;
@@ -45,6 +44,28 @@ export function VerifiableQrSeal({
       return rawPayload;
     }
   }
+
+  const rows = useMemo(() => {
+    if (passport?.qr_matrix && passport.qr_matrix.length >= 21) {
+      return passport.qr_matrix;
+    }
+    try {
+      const qr = QRCode.create(rawPayload, { errorCorrectionLevel: "M" });
+      const size = qr.modules.size;
+      const out: string[] = [];
+      for (let r = 0; r < size; r++) {
+        let rowStr = "";
+        for (let c = 0; c < size; c++) {
+          rowStr += qr.modules.data[r * size + c] ? "1" : "0";
+        }
+        out.push(rowStr);
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  }, [passport?.qr_matrix, rawPayload]);
+  const gridSize = rows.length;
 
   function extractCaseId(): string {
     if (caseId) return caseId;
@@ -68,11 +89,22 @@ export function VerifiableQrSeal({
     const cid = extractCaseId();
     if (!cid || !hash) return;
     setVerifying(true);
+    let refParam: string | undefined;
+    let tlParam: string | undefined = passport?.traffic_light;
+    try {
+      const parsed = new URL(rawPayload);
+      refParam = parsed.searchParams.get("ref") || undefined;
+      tlParam = parsed.searchParams.get("tl") || tlParam;
+    } catch {
+      // ignore non-URL payloads
+    }
     try {
       const res = await verifySealQuery({
         caseId: cid,
         verify: code,
         sig: hash.slice(0, 20),
+        ref: refParam,
+        tl: tlParam,
       });
       setLiveSealStatus({
         valid: Boolean(res.valid),

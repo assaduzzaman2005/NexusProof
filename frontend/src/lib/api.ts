@@ -389,6 +389,8 @@ export function verifySealQuery(params: {
   caseId: string;
   verify: string;
   sig: string;
+  ref?: string;
+  tl?: string;
 }): Promise<{
   valid: boolean;
   case_id: string;
@@ -402,6 +404,8 @@ export function verifySealQuery(params: {
     verify: params.verify,
     sig: params.sig,
   });
+  if (params.ref) qs.set("ref", params.ref);
+  if (params.tl) qs.set("tl", params.tl);
   return requestJson(`/api/security/verify-seal?${qs.toString()}`);
 }
 

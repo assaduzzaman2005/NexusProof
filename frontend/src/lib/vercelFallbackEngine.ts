@@ -1,6 +1,15 @@
 import crypto from "node:crypto";
 import groundTruthRaw from "@/data/nexusproof_ground_truth_cases.json";
 import knowledgeGraphRaw from "@/data/nexusproof_knowledge_graph.json";
+import { buildForensicPdfBytes } from "./forensicPdfGenerator";
+import type { CaseDetail } from "./types";
+
+function computeStatelessSealSig(caseId: string, tl: string, refCaseId: string): string {
+  return crypto
+    .createHmac("sha256", "NXP-SEAL-V2")
+    .update(`${caseId}|${tl}|${refCaseId}`)
+    .digest("hex");
+}
 
 interface RawGtCase {
   case_id: string;
@@ -1043,16 +1052,27 @@ export async function handleVercelFallback(
     const cid = qs.get("case_id") || "";
     const verify = qs.get("verify") || "";
     const sig = qs.get("sig") || "";
+    const ref = qs.get("ref") || "";
+    const tlParam = qs.get("tl") || "";
     const detail = buildCaseDetailFallback(cid);
     const cp = detail?.clearance_passport as { clearance_code?: string; verification_hash?: string; traffic_light?: string } | undefined;
-    const ok = Boolean(cp && cp.clearance_code === verify && cp.verification_hash?.startsWith(sig));
+    let ok = Boolean(cp && cp.clearance_code === verify && cp.verification_hash?.startsWith(sig));
+    let resolvedTl = cp?.traffic_light || tlParam || "AMBER";
+    if (!ok && cid && verify && sig && ref && tlParam) {
+      const expectedSig = computeStatelessSealSig(cid, tlParam, ref);
+      const expectedCode = `NXP-CLR-${expectedSig.slice(0, 8).toUpperCase()}`;
+      if (verify === expectedCode && expectedSig.startsWith(sig)) {
+        ok = true;
+        resolvedTl = tlParam;
+      }
+    }
     return {
       status: 200,
       body: {
         valid: ok,
         case_id: cid,
         clearance_code: verify,
-        traffic_light: cp?.traffic_light || "AMBER",
+        traffic_light: resolvedTl,
         message_en: ok ? `Authentic NexusProof digital certificate verified (${verify}).` : "Signature mismatch.",
         message_bn: ok ? `খাঁটি ও অক্ষত NexusProof ডিজিটাল সনদ যাচাইকৃত (${verify})।` : "ডিজিটাল সিগনেচার মেলেনি।",
       },
@@ -1126,10 +1146,8 @@ export async function handleVercelFallback(
     );
 
     const cp = (base.clearance_passport || {}) as Record<string, unknown>;
-    const sigHex = crypto
-      .createHash("sha256")
-      .update(`v2|${docId}|${String(base.contract_id || docId)}|${String(base.overall_status || "REVIEW")}|${String(cp.traffic_light || "RED")}`)
-      .digest("hex");
+    const tlVal = String(cp.traffic_light || "AMBER");
+    const sigHex = computeStatelessSealSig(docId, tlVal, matchedCaseId);
     const clrCode = `NXP-CLR-${sigHex.slice(0, 8).toUpperCase()}`;
 
     const liveCase: Record<string, unknown> = {
@@ -1143,7 +1161,7 @@ export async function handleVercelFallback(
         clearance_code: clrCode,
         verification_hash: sigHex,
         issued_at_utc: new Date().toISOString(),
-        qr_payload: `https://nexus-proof.vercel.app/?verify=${clrCode}&case=${docId}&tl=${String(cp.traffic_light || "AMBER")}&sig=${sigHex.slice(0, 20)}`,
+        qr_payload: `https://nexus-proof.vercel.app/?verify=${clrCode}&case=${docId}&ref=${matchedCaseId}&tl=${tlVal}&sig=${sigHex.slice(0, 20)}`,
       },
     };
 
@@ -1316,25 +1334,23 @@ export async function handleVercelFallback(
         },
       };
     }
-    const cp = (detail.clearance_passport || {}) as Record<string, unknown>;
-    const pdfBuf = buildMinimalPdfBuffer(`NexusProof Forensic Dossier — ${cid}`, [
-      `Case ID: ${String(detail.case_id || cid)}`,
-      `Title: ${String(detail.title_en || "")}`,
-      `Contract ID: ${String(detail.contract_id || "")}`,
-      `Status: ${String(detail.overall_status || "")}`,
-      `Clearance Code: ${String(cp.clearance_code || "NXP-CLR-VERIFIED")}`,
-      `Traffic Light: ${String(cp.traffic_light || "AMBER")}`,
-      `Verification Hash: ${String(cp.verification_hash || "")}`,
-      `Audit Anchor: ${String(cp.audit_anchor_prefix || "GENESIS")}`,
-      `Summary: ${String(detail.case_summary_en || detail.case_summary_bn || "")}`,
-      `Disclaimer: Deterministic investigative lead only. PII remains masked.`,
-    ]);
+    const excludedParam = (qs.get("excluded_dbs") || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const maskPiiParam = qs.get("mask_pii") !== "false";
+    const templateParam = qs.get("template") === "clearance" ? "clearance" : "forensic";
+    const pdfBytes = buildForensicPdfBytes(detail as unknown as CaseDetail, {
+      excludedDbs: excludedParam,
+      maskPii: maskPiiParam,
+      template: templateParam,
+    });
     return {
       status: 200,
-      rawBody: new Uint8Array(pdfBuf),
+      rawBody: pdfBytes as unknown as BodyInit,
       headers: {
         "content-type": "application/pdf",
-        "content-disposition": `attachment; filename="NexusProof_Dossier_${cid}.pdf"`,
+        "content-disposition": `attachment; filename="NexusProof_Forensic_Report_${cid}.pdf"`,
       },
     };
   }
