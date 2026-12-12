@@ -160,6 +160,17 @@ def init_db() -> None:
             )
             """
         )
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS case_investigations (
+                case_id TEXT PRIMARY KEY,
+                investigation_status TEXT NOT NULL,
+                officer_note TEXT DEFAULT '',
+                updated_by TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
         conn.commit()
     finally:
         conn.close()
@@ -904,3 +915,85 @@ def delete_live_registry_source(source_system: str, actor: str = "ADMIN_CLEANUP"
         details={"source_system": source_system, "removed_count": removed},
     )
     return removed
+
+
+def list_case_investigations() -> Dict[str, Dict[str, Any]]:
+    """Return manual investigation completion state keyed by case_id."""
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        exists = cur.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='case_investigations'"
+        ).fetchone()
+        if not exists:
+            return {}
+        rows = cur.execute(
+            "SELECT case_id, investigation_status, officer_note, updated_by, updated_at FROM case_investigations"
+        ).fetchall()
+        return {
+            r["case_id"]: {
+                "case_id": r["case_id"],
+                "investigation_status": r["investigation_status"],
+                "officer_note": r["officer_note"] or "",
+                "updated_by": r["updated_by"],
+                "updated_at": r["updated_at"],
+            }
+            for r in rows
+        }
+    finally:
+        conn.close()
+
+
+def set_case_investigation_status(
+    case_id: str,
+    status: str,
+    officer_note: str = "",
+    updated_by: str = "INVESTIGATOR-01",
+) -> Dict[str, Any]:
+    """Persist manual completion state ('completed' or 'pending') for a case and append to audit chain."""
+    clean_status = "completed" if str(status).lower() == "completed" else "pending"
+    clean_note = _normalize_db_marks(officer_note or "")[:500]
+    now = _utc_now()
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS case_investigations (
+                case_id TEXT PRIMARY KEY,
+                investigation_status TEXT NOT NULL,
+                officer_note TEXT DEFAULT '',
+                updated_by TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        cur.execute(
+            """
+            INSERT OR REPLACE INTO case_investigations (
+                case_id, investigation_status, officer_note, updated_by, updated_at
+            ) VALUES (?, ?, ?, ?, ?)
+            """,
+            (case_id, clean_status, clean_note, updated_by, now),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    append_audit_log(
+        actor=updated_by,
+        action_type="CASE_INVESTIGATION_UPDATED",
+        target_id=case_id,
+        summary=(
+            f"Marked case {case_id} investigation as {clean_status.upper()}"
+            + (f" ({clean_note})" if clean_note else ".")
+        ),
+        details={"case_id": case_id, "status": clean_status, "note": clean_note},
+    )
+    return {
+        "case_id": case_id,
+        "investigation_status": clean_status,
+        "officer_note": clean_note,
+        "updated_by": updated_by,
+        "updated_at": now,
+    }

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import {
-  ensureKaggleBackendRunning,
   getCachedOrFreshApiUrl,
   invalidateEndpointCache,
 } from "@/lib/kaggleEndpointServer";
+import { handleVercelFallback } from "@/lib/vercelFallbackEngine";
 
 const TRANSIENT_GATEWAY_STATUSES = new Set([502, 503, 504, 522, 524, 530]);
 const FORWARDED_RESPONSE_HEADERS = [
@@ -51,17 +51,32 @@ async function handleProxy(
   const method = req.method.toUpperCase();
   const hasBody = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
   const bodyBuffer = hasBody ? await req.arrayBuffer() : undefined;
+  const isHeavyOp =
+    upstreamPath.startsWith("/api/documents/upload") ||
+    upstreamPath.startsWith("/api/reports/");
+  const timeoutMs = isHeavyOp ? 25_000 : 3_500;
 
-  let targetBase = await getCachedOrFreshApiUrl(false);
-  if (!targetBase) {
-    ensureKaggleBackendRunning();
-    return NextResponse.json(
-      {
-        detail: "Kaggle GPU backend is starting up. Please retry in a few seconds.",
-        starting: true,
+  const envBackend = (process.env.BACKEND_API_URL || "").trim().replace(/\/+$/, "");
+  const targetBase = envBackend || (await getCachedOrFreshApiUrl(false));
+
+  const runFallback = async () => {
+    const ctype = req.headers.get("content-type") || "";
+    const bodyText =
+      bodyBuffer && bodyBuffer.byteLength > 0 && !ctype.includes("multipart/form-data")
+        ? new TextDecoder().decode(bodyBuffer)
+        : "";
+    const fb = await handleVercelFallback(upstreamPath, method, bodyText);
+    return NextResponse.json(fb.body, {
+      status: fb.status,
+      headers: {
+        "cache-control": "no-store",
+        "x-nexusproof-mode": "always-on-mesh",
       },
-      { status: 503, headers: { "cache-control": "no-store" } }
-    );
+    });
+  };
+
+  if (!targetBase) {
+    return runFallback();
   }
 
   const forwardOnce = async (base: string) =>
@@ -70,7 +85,7 @@ async function handleProxy(
       headers: buildUpstreamHeaders(req),
       body: bodyBuffer && bodyBuffer.byteLength > 0 ? bodyBuffer : undefined,
       cache: "no-store",
-      signal: AbortSignal.timeout(55_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
   try {
@@ -79,48 +94,20 @@ async function handleProxy(
       return buildProxyResponse(firstRes, targetBase);
     }
 
-    // Tunnel may have rotated; refresh Kaggle endpoint and retry once
-    invalidateEndpointCache();
-    const freshBase = await getCachedOrFreshApiUrl(true);
-    if (freshBase && freshBase !== targetBase) {
-      const retryRes = await forwardOnce(freshBase);
-      if (!TRANSIENT_GATEWAY_STATUSES.has(retryRes.status)) {
-        return buildProxyResponse(retryRes, freshBase);
-      }
-      targetBase = freshBase;
-    }
-
-    ensureKaggleBackendRunning();
-    return NextResponse.json(
-      {
-        detail: "Kaggle GPU tunnel is reconnecting. Please retry in a few seconds.",
-        starting: true,
-        upstream_status: firstRes.status,
-      },
-      { status: 503, headers: { "cache-control": "no-store" } }
-    );
-  } catch {
-    invalidateEndpointCache();
-    const freshBase = await getCachedOrFreshApiUrl(true);
-    if (freshBase) {
-      try {
+    if (!envBackend) {
+      invalidateEndpointCache();
+      const freshBase = await getCachedOrFreshApiUrl(true);
+      if (freshBase && freshBase !== targetBase) {
         const retryRes = await forwardOnce(freshBase);
         if (!TRANSIENT_GATEWAY_STATUSES.has(retryRes.status)) {
           return buildProxyResponse(retryRes, freshBase);
         }
-      } catch {
-        // Fall through to 503 below
       }
     }
 
-    ensureKaggleBackendRunning();
-    return NextResponse.json(
-      {
-        detail: "Kaggle GPU backend is waking up or reconnecting. Please retry shortly.",
-        starting: true,
-      },
-      { status: 503, headers: { "cache-control": "no-store" } }
-    );
+    return runFallback();
+  } catch {
+    return runFallback();
   }
 }
 

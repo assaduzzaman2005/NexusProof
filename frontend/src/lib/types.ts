@@ -120,15 +120,25 @@ export interface CaseSummary {
   triggered_rules: string[];
   case_summary_en: string;
   case_summary_bn: string;
+  investigation_status?: "pending" | "completed";
+  investigation_note?: string;
+  investigation_updated_at?: string | null;
+  source_kind?: "baseline" | "uploaded";
 }
 
 export interface DatabaseVerificationCard {
   db_id: string;
   db_code: string;
   db_title: string;
+  layer?: "core" | "extended";
   clean_title?: string;
   clean_title_bn?: string;
+  global_title_en?: string;
+  global_title_bn?: string;
   portal_name?: string;
+  global_portal_name?: string;
+  canonical_standard?: string;
+  zero_copy_token?: string;
   connector_id?: string;
   ingestion_mode?: string;
   access_tier?: "public" | "authorized" | "restricted";
@@ -186,6 +196,7 @@ export interface DecisionBanner {
 export interface ConnectorItemStatus {
   connector_id: string;
   db_key: string;
+  db_code?: string;
   agency_name_en: string;
   agency_name_bn: string;
   portal_name: string;
@@ -212,9 +223,13 @@ export interface ConnectorArchitectureStatus {
   active_source: string;
   active_source_bn: string;
   connected_count: number;
+  extended_connected_count?: number;
+  total_mesh_count?: number;
+  zero_copy_psi_active?: boolean;
   total_records_indexed: number;
   checked_at_utc: string;
   connectors: ConnectorItemStatus[];
+  extended_connectors?: ConnectorItemStatus[];
 }
 
 export interface AnalyticsSummary {
@@ -231,6 +246,85 @@ export interface AnalyticsSummary {
     financial_cycle: number;
     shared_or_identity_hold: number;
   };
+}
+
+export interface CounterEvidenceRiskSignal {
+  signal_id: string;
+  severity: "high" | "medium" | "soft_clue";
+  rule_code: string;
+  source_registry: string;
+  event_date: string;
+  title_en: string;
+  title_bn: string;
+  detail_en: string;
+  detail_bn: string;
+}
+
+export interface CounterEvidenceMitigatingCheck {
+  check_id: string;
+  outcome: "corroborated_benign" | "no_benign_explanation" | "verified_clear";
+  registry_checked: string;
+  title_en: string;
+  title_bn: string;
+  detail_en: string;
+  detail_bn: string;
+}
+
+export interface CounterEvidenceBundle {
+  risk_signals: CounterEvidenceRiskSignal[];
+  mitigating_checks: CounterEvidenceMitigatingCheck[];
+  corroborated_benign_count: number;
+  ruled_out_benign_count: number;
+  benign_override_advisory: boolean;
+  false_positive_shield_note_en: string;
+  false_positive_shield_note_bn: string;
+}
+
+export interface MissionChecklistItem {
+  item_en: string;
+  item_bn: string;
+  passed: boolean;
+}
+
+export interface ClearancePassport {
+  clearance_code: string;
+  traffic_light: "GREEN" | "AMBER" | "RED";
+  badge_en: string;
+  badge_bn: string;
+  turnaround_seconds: number;
+  sla_target_seconds: number;
+  registries_checked: number;
+  registries_total: number;
+  registries_clean: number;
+  zero_copy_psi_enforced: boolean;
+  signature_algorithm: string;
+  verification_hash: string;
+  audit_anchor_prefix: string;
+  issued_at_utc: string;
+  qr_payload: string;
+  qr_matrix?: string[];
+  mission_checklists?: Record<string, MissionChecklistItem[]>;
+}
+
+export interface MissionPresetItem {
+  preset_id: string;
+  mission: string;
+  badge_en: string;
+  badge_bn: string;
+  title_en: string;
+  title_bn: string;
+  raw_text: string;
+}
+
+export interface FourEyesUnmaskResponse {
+  authorized: boolean;
+  case_id: string;
+  warrant_reference: string;
+  investigator_id: string;
+  supervisor_id: string;
+  audit_log_id: string;
+  audit_chain_hash: string;
+  unmasked_case_detail: CaseDetail;
 }
 
 export interface CaseDetail {
@@ -254,6 +348,10 @@ export interface CaseDetail {
   edges: GraphEdge[];
   timeline_events: TimelineEvent[];
   database_verification_matrix: DatabaseVerificationCard[];
+  extended_verification_matrix?: DatabaseVerificationCard[];
+  counter_evidence?: CounterEvidenceBundle;
+  clearance_passport?: ClearancePassport;
+  human_reviews?: ReviewQueueItem[];
   analytics_summary: AnalyticsSummary;
   decision_banner?: DecisionBanner;
   connector_architecture?: ConnectorArchitectureStatus;
@@ -474,4 +572,20 @@ export interface RegistrySearchResponse {
     registry: string;
     record: Record<string, string>;
   }>;
+}
+
+export interface DashboardSummary {
+  platform_name: string;
+  engine_version: string;
+  total_nodes: number;
+  total_edges: number;
+  verified_payment_edges: number;
+  csv_records_total: number;
+  csv_table_counts: Record<string, number>;
+  status_distribution: Record<string, number>;
+  pending_human_reviews: number;
+  uploaded_documents_count: number;
+  audit_log_count: number;
+  completed_cases_count?: number;
+  pending_cases_count?: number;
 }

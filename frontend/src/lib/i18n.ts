@@ -53,7 +53,7 @@ export const ALL_DATABASE_OPTIONS: DatabaseOption[] = [
     descEn: "Contract awards, NOA & tender disclosures",
     descBn: "দরপত্র, চুক্তিমূল্য ও মূল্যায়ন কমিটি রেকর্ড",
     tier: "public",
-    accentHex: "#1E293B",
+    accentHex: "#2B59E8",
   },
   {
     dbCode: "RJSC_FORM12",
@@ -226,7 +226,7 @@ export const PATTERN_LABELS: Record<string, { en: string; bn: string; tone: stri
   soft_clue_only: {
     en: "Soft Clue Only",
     bn: "প্রাথমিক সূত্র মাত্র",
-    tone: "bg-[#EEECE6] text-[#5C564E] border-[#D9D4CA]",
+    tone: "bg-[#E8EDF8] text-[#4A5578] border-[#CBD4E8]",
   },
   partial_restricted_coverage: {
     en: "Custom DB Scope",
@@ -236,6 +236,11 @@ export const PATTERN_LABELS: Record<string, { en: string; bn: string; tone: stri
   clean_record: {
     en: "Clean Record",
     bn: "স্বাভাবিক রেকর্ড",
+    tone: "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
+  },
+  benign_refund_verified: {
+    en: "Verified Benign Refund",
+    bn: "বৈধ রিফান্ড প্রমাণিত",
     tone: "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
   },
 };

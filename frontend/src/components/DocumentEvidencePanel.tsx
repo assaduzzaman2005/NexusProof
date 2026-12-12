@@ -43,7 +43,7 @@ export function DocumentEvidencePanel({
 
   if (!uploadedDoc) {
     return (
-      <div className="rounded-2xl border border-[#E4E0D8] bg-white p-6 text-sm text-[#5C564E]">
+      <div className="rounded-2xl border border-[#DCE3F1] bg-white p-6 text-sm text-[#4A5578]">
         {t.docNoUploadHint}
       </div>
     );
@@ -70,15 +70,15 @@ export function DocumentEvidencePanel({
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EADBC0] pb-4">
             <div className="flex items-start gap-2.5">
               <AnimatedIcon variant="pulse" ambient="pulse">
-                <div className="h-9 w-9 rounded-xl bg-[#0B0F12] text-[#FBBF24] flex items-center justify-center shrink-0">
+                <div className="h-9 w-9 rounded-xl bg-[#13245F] text-[#BAE6FD] flex items-center justify-center shrink-0">
                   <Sparkles className="h-4.5 w-4.5" />
                 </div>
               </AnimatedIcon>
               <div>
-                <h4 className="text-base font-bold text-[#1C1A17]">
+                <h4 className="text-base font-bold text-[#0F1A3A]">
                   {t.docAiReasoningTitle}
                 </h4>
-                <p className="text-xs sm:text-sm text-[#5C564E]">
+                <p className="text-xs sm:text-sm text-[#4A5578]">
                   {lang === "bn"
                     ? structured.normalized_summary_bn
                     : structured.normalized_summary_en}
@@ -90,7 +90,7 @@ export function DocumentEvidencePanel({
               <span className="rounded-full border border-[#EADBC0] bg-white px-3 py-1 text-xs font-bold text-[#9A6B12] font-mono tabular-nums">
                 {t.docScoreLabel} {structured.input_quality_score}%
               </span>
-              <span className="rounded-full border border-[#E4E0D8] bg-white px-3 py-1 text-xs font-semibold text-[#1C1A17] uppercase">
+              <span className="rounded-full border border-[#DCE3F1] bg-white px-3 py-1 text-xs font-semibold text-[#0F1A3A] uppercase">
                 {structured.detected_language}
               </span>
             </div>
@@ -98,44 +98,44 @@ export function DocumentEvidencePanel({
 
           {/* Normalization Metrics Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="rounded-xl border border-[#E4E0D8] bg-white p-3">
-              <p className="text-[#787166] font-semibold">
+            <div className="rounded-xl border border-[#DCE3F1] bg-white p-3">
+              <p className="text-[#6A7592] font-semibold">
                 {t.docMetricAmounts}
               </p>
-              <p className="text-base font-bold text-[#1C1A17] mt-0.5 font-mono tabular-nums">
+              <p className="text-base font-bold text-[#0F1A3A] mt-0.5 font-mono tabular-nums">
                 {structured.normalization_stats.amounts_normalized}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E4E0D8] bg-white p-3">
-              <p className="text-[#787166] font-semibold">
+            <div className="rounded-xl border border-[#DCE3F1] bg-white p-3">
+              <p className="text-[#6A7592] font-semibold">
                 {t.docMetricDates}
               </p>
-              <p className="text-base font-bold text-[#1C1A17] mt-0.5 font-mono tabular-nums">
+              <p className="text-base font-bold text-[#0F1A3A] mt-0.5 font-mono tabular-nums">
                 {structured.normalization_stats.dates_normalized}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E4E0D8] bg-white p-3">
-              <p className="text-[#787166] font-semibold">
+            <div className="rounded-xl border border-[#DCE3F1] bg-white p-3">
+              <p className="text-[#6A7592] font-semibold">
                 {t.docMetricClauses}
               </p>
-              <p className="text-base font-bold text-[#1C1A17] mt-0.5 font-mono tabular-nums">
+              <p className="text-base font-bold text-[#0F1A3A] mt-0.5 font-mono tabular-nums">
                 {structured.normalization_stats.clauses_reconstructed}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E4E0D8] bg-white p-3">
-              <p className="text-[#787166] font-semibold">
+            <div className="rounded-xl border border-[#DCE3F1] bg-white p-3">
+              <p className="text-[#6A7592] font-semibold">
                 {t.docMetricSoftClues}
               </p>
-              <p className="text-base font-bold text-[#1C1A17] mt-0.5 font-mono tabular-nums">
+              <p className="text-base font-bold text-[#0F1A3A] mt-0.5 font-mono tabular-nums">
                 {structured.normalization_stats.soft_clues_flagged}
               </p>
             </div>
           </div>
 
           {/* Interactive Organized Brief vs Original Messy Input */}
-          <div className="rounded-2xl border border-[#E4E0D8] bg-white p-3 sm:p-4 space-y-3">
+          <div className="rounded-2xl border border-[#DCE3F1] bg-white p-3 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex flex-wrap rounded-xl bg-[#EEECE6] p-1 text-xs font-semibold">
+              <div className="inline-flex flex-wrap rounded-xl bg-[#E8EDF8] p-1 text-xs font-semibold">
                 {(
                   [
                     {
@@ -163,12 +163,12 @@ export function DocumentEvidencePanel({
                         <motion.span
                           layoutId="raw-vs-organized-pill"
                           transition={springSnappy}
-                          className="absolute inset-0 rounded-lg bg-[#0B0F12] shadow-xs"
+                          className="absolute inset-0 rounded-lg bg-[#13245F] shadow-xs"
                         />
                       )}
                       <span
                         className={`relative z-10 ${
-                          active ? "text-white" : "text-[#5C564E] hover:text-[#1C1A17]"
+                          active ? "text-white" : "text-[#4A5578] hover:text-[#0F1A3A]"
                         }`}
                       >
                         {tabOpt.label}
@@ -177,17 +177,17 @@ export function DocumentEvidencePanel({
                   );
                 })}
               </div>
-              <span className="text-xs font-medium text-[#787166] font-mono">
+              <span className="text-xs font-medium text-[#6A7592] font-mono">
                 {structured.reasoning_engine_used}
               </span>
             </div>
 
             {intakeView === "organized" ? (
-              <pre className="whitespace-pre-wrap rounded-xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 font-mono text-xs text-[#1C1A17] leading-relaxed max-h-64 overflow-y-auto">
+              <pre className="whitespace-pre-wrap rounded-xl border border-[#DCE3F1] bg-[#F5F8FE] p-4 font-mono text-xs text-[#0F1A3A] leading-relaxed max-h-64 overflow-y-auto">
                 {structured.structured_report_text}
               </pre>
             ) : (
-              <div className="rounded-xl border border-[#EADBC0] bg-[#FDF8EE] p-4 text-xs sm:text-sm text-[#1C1A17] whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
+              <div className="rounded-xl border border-[#EADBC0] bg-[#FDF8EE] p-4 text-xs sm:text-sm text-[#0F1A3A] whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
                 {structured.raw_text}
               </div>
             )}
@@ -208,14 +208,14 @@ export function DocumentEvidencePanel({
                   className="rounded-xl border border-[#EADBC0] bg-white p-3.5 space-y-1"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="h-5 w-5 rounded-full bg-[#0B0F12] text-[#FBBF24] text-xs font-bold flex items-center justify-center shrink-0">
+                    <span className="h-5 w-5 rounded-full bg-[#13245F] text-[#BAE6FD] text-xs font-bold flex items-center justify-center shrink-0">
                       {rs.step}
                     </span>
-                    <p className="text-xs sm:text-sm font-bold text-[#1C1A17]">
+                    <p className="text-xs sm:text-sm font-bold text-[#0F1A3A]">
                       {lang === "bn" ? rs.title_bn : rs.title_en}
                     </p>
                   </div>
-                  <p className="text-xs text-[#5C564E] leading-relaxed pl-7">
+                  <p className="text-xs text-[#4A5578] leading-relaxed pl-7">
                     {lang === "bn" ? rs.detail_bn : rs.detail_en}
                   </p>
                 </motion.div>
@@ -228,16 +228,16 @@ export function DocumentEvidencePanel({
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 sm:p-5 space-y-4 min-w-0"
+        className="rounded-2xl border border-[#DCE3F1] bg-[#F5F8FE] p-4 sm:p-5 space-y-4 min-w-0"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <AnimatedIcon variant="pulse" ambient="pulse">
-              <div className="h-8 w-8 rounded-lg bg-[#0B0F12] text-[#10B981] flex items-center justify-center shrink-0">
+              <div className="h-8 w-8 rounded-lg bg-[#13245F] text-[#10B981] flex items-center justify-center shrink-0">
                 <Cpu className="h-4.5 w-4.5" />
               </div>
             </AnimatedIcon>
-            <h4 className="text-base font-bold text-[#1C1A17]">
+            <h4 className="text-base font-bold text-[#0F1A3A]">
               {t.docTelemetryTitle}
             </h4>
           </div>
@@ -250,14 +250,14 @@ export function DocumentEvidencePanel({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs sm:text-sm">
-          <div className="rounded-xl border border-[#E4E0D8] bg-white p-3.5">
-            <p className="text-[#787166] font-semibold text-xs">OCR Engine</p>
-            <p className="font-bold text-[#1C1A17] mt-0.5 wrap-anywhere text-sm font-mono">
+          <div className="rounded-xl border border-[#DCE3F1] bg-white p-3.5">
+            <p className="text-[#6A7592] font-semibold text-xs">OCR Engine</p>
+            <p className="font-bold text-[#0F1A3A] mt-0.5 wrap-anywhere text-sm font-mono">
               {telemetry.ocr_engine_used || "not_needed_digital_text"}
             </p>
-            <p className="text-xs text-[#5C564E] mt-1">
+            <p className="text-xs text-[#4A5578] mt-1">
               {t.docTrueOcr}{" "}
-              <strong className="text-[#1C1A17]">
+              <strong className="text-[#0F1A3A]">
                 {uploadedDoc.avg_ocr_confidence !== null && uploadedDoc.avg_ocr_confidence !== undefined
                   ? `${Math.round(uploadedDoc.avg_ocr_confidence * 100)}%`
                   : t.docNotAvailableDigital}
@@ -265,53 +265,53 @@ export function DocumentEvidencePanel({
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#E4E0D8] bg-white p-3.5">
-            <p className="text-[#787166] font-semibold text-xs">
+          <div className="rounded-xl border border-[#DCE3F1] bg-white p-3.5">
+            <p className="text-[#6A7592] font-semibold text-xs">
               {t.docDigitalLayer}
             </p>
-            <p className="font-bold text-[#1C1A17] mt-0.5 text-sm font-mono">
+            <p className="font-bold text-[#0F1A3A] mt-0.5 text-sm font-mono">
               {uploadedDoc.avg_text_extraction_confidence !== null &&
               uploadedDoc.avg_text_extraction_confidence !== undefined
                 ? `${Math.round(uploadedDoc.avg_text_extraction_confidence * 100)}%`
                 : t.docImageOcrOnly}
             </p>
-            <p className="text-xs text-[#5C564E] mt-1">
+            <p className="text-xs text-[#4A5578] mt-1">
               {t.docPagesProcessed} {uploadedDoc.pages_count}
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#E4E0D8] bg-white p-3.5">
-            <p className="text-[#787166] font-semibold text-xs">NER Model</p>
-            <p className="font-bold text-[#1C1A17] mt-0.5 wrap-anywhere text-sm font-mono">
+          <div className="rounded-xl border border-[#DCE3F1] bg-white p-3.5">
+            <p className="text-[#6A7592] font-semibold text-xs">NER Model</p>
+            <p className="font-bold text-[#0F1A3A] mt-0.5 wrap-anywhere text-sm font-mono">
               {telemetry.ner_model_used || "dslim/bert-base-NER"}
             </p>
-            <p className="text-xs text-[#5C564E] mt-1">
+            <p className="text-xs text-[#4A5578] mt-1">
               Threshold:{" "}
-              <strong className="text-[#1C1A17] font-mono">
+              <strong className="text-[#0F1A3A] font-mono">
                 {telemetry.entity_resolution_threshold ?? 0.72}
               </strong>
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#E4E0D8] bg-white p-3.5">
-            <p className="text-[#787166] font-semibold text-xs">
+          <div className="rounded-xl border border-[#DCE3F1] bg-white p-3.5">
+            <p className="text-[#6A7592] font-semibold text-xs">
               {t.docExtractedVsVerified}
             </p>
-            <p className="font-bold text-[#1C1A17] mt-0.5 text-sm">
+            <p className="font-bold text-[#0F1A3A] mt-0.5 text-sm">
               <span className="text-[#059669]">{summary?.registry_verified ?? 0}</span>{" "}
               {t.docVerifiedWord} /{" "}
               <span className="text-[#9A6B12]">{summary?.extracted_unverified ?? 0}</span>{" "}
               {t.docUnverifiedWord}
             </p>
-            <p className="text-xs text-[#5C564E] mt-1">
+            <p className="text-xs text-[#4A5578] mt-1">
               {t.docRestrictedSkipped} {summary?.restricted_skipped ?? 0}
             </p>
           </div>
         </div>
 
         {(telemetry.bangla_accuracy_note_en || telemetry.bangla_accuracy_note_bn) && (
-          <div className="rounded-xl border border-[#E4E0D8] bg-white px-4 py-3 text-xs sm:text-sm text-[#5C564E]">
-            <strong className="text-[#1C1A17]">
+          <div className="rounded-xl border border-[#DCE3F1] bg-white px-4 py-3 text-xs sm:text-sm text-[#4A5578]">
+            <strong className="text-[#0F1A3A]">
               {t.docLangNoteLabel}
             </strong>{" "}
             {lang === "bn" ? telemetry.bangla_accuracy_note_bn : telemetry.bangla_accuracy_note_en}
@@ -333,9 +333,9 @@ export function DocumentEvidencePanel({
       </motion.div>
 
       {/* 2. Sub-tabs: Entities | Matching Identifiers | Extracted Relationships */}
-      <div className="rounded-2xl border border-[#E4E0D8] bg-white p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEECE6] pb-3">
-          <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#EEECE6] p-1">
+      <div className="rounded-2xl border border-[#DCE3F1] bg-white p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8EDF8] pb-3">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#E8EDF8] p-1">
             {(
               [
                 {
@@ -371,12 +371,12 @@ export function DocumentEvidencePanel({
                     <motion.span
                       layoutId="evidence-subtab-pill"
                       transition={springSnappy}
-                      className="absolute inset-0 rounded-lg bg-[#0B0F12] shadow-xs"
+                      className="absolute inset-0 rounded-lg bg-[#13245F] shadow-xs"
                     />
                   )}
                   <span
                     className={`relative z-10 inline-flex items-center gap-1.5 ${
-                      active ? "text-white" : "text-[#5C564E] hover:text-[#1C1A17]"
+                      active ? "text-white" : "text-[#4A5578] hover:text-[#0F1A3A]"
                     }`}
                   >
                     <AnimatedIcon variant="lift">
@@ -388,15 +388,15 @@ export function DocumentEvidencePanel({
               );
             })}
           </div>
-          <span className="text-xs text-[#5C564E]">
+          <span className="text-xs text-[#4A5578]">
             {t.docUnverifiedRuleNote}
           </span>
         </div>
 
         {subTab !== "relationships" ? (
-          <div className="overflow-x-auto rounded-xl border border-[#E4E0D8]">
+          <div className="overflow-x-auto rounded-xl border border-[#DCE3F1]">
             <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-[#FAF9F6] text-[#1C1A17] border-b border-[#E4E0D8]">
+              <thead className="bg-[#F5F8FE] text-[#0F1A3A] border-b border-[#DCE3F1]">
                 <tr>
                   <th className="px-3.5 py-2.5 font-semibold">
                     {t.docColType}
@@ -412,10 +412,10 @@ export function DocumentEvidencePanel({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEECE6]">
+              <tbody className="divide-y divide-[#E8EDF8]">
                 {(subTab === "entities" ? entityItems : identifierItems).length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-4 text-[#5C564E]">
+                    <td colSpan={4} className="px-4 py-4 text-[#4A5578]">
                       {t.docEmptyCategory}
                     </td>
                   </tr>
@@ -430,10 +430,10 @@ export function DocumentEvidencePanel({
                       : cleanedVal;
                     return (
                       <tr key={`${item.entity_type}-${idx}`} className="bg-white">
-                        <td className="px-3.5 py-2.5 font-mono text-xs font-semibold text-[#5C564E] whitespace-nowrap">
+                        <td className="px-3.5 py-2.5 font-mono text-xs font-semibold text-[#4A5578] whitespace-nowrap">
                           {item.entity_type}
                         </td>
-                        <td className="px-3.5 py-2.5 font-semibold text-[#1C1A17] wrap-anywhere">
+                        <td className="px-3.5 py-2.5 font-semibold text-[#0F1A3A] wrap-anywhere">
                           {valDisplay}
                         </td>
                         <td className="px-3.5 py-2.5 whitespace-nowrap">
@@ -443,7 +443,7 @@ export function DocumentEvidencePanel({
                             lang={lang}
                           />
                         </td>
-                        <td className="px-3.5 py-2.5 text-[#5C564E] wrap-anywhere">
+                        <td className="px-3.5 py-2.5 text-[#4A5578] wrap-anywhere">
                           {item.verified_source_registry ? (
                             <span className="inline-flex items-center gap-1 text-[#059669] font-semibold mr-1.5">
                               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -462,7 +462,7 @@ export function DocumentEvidencePanel({
         ) : (
           <div className="space-y-2.5">
             {relationships.length === 0 ? (
-              <p className="text-sm text-[#5C564E]">
+              <p className="text-sm text-[#4A5578]">
                 {t.docEmptyRelationships}
               </p>
             ) : (
@@ -470,16 +470,16 @@ export function DocumentEvidencePanel({
                 <motion.div
                   key={rel.rel_id}
                   whileHover={{ y: -2 }}
-                  className="rounded-xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm"
+                  className="rounded-xl border border-[#DCE3F1] bg-[#F5F8FE] p-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm"
                 >
                   <div className="space-y-1 min-w-0 flex-1">
-                    <p className="font-bold text-[#1C1A17]">
+                    <p className="font-bold text-[#0F1A3A]">
                       {cleanEntityDisplayName(rel.source_value)} &rarr;{" "}
                       <span className="text-[#9A6B12]">{rel.relation_type}</span> &rarr;{" "}
                       {cleanEntityDisplayName(rel.target_value)}
                       {rel.amount_bdt ? ` (${formatBdt(rel.amount_bdt, lang)})` : ""}
                     </p>
-                    <p className="text-[#5C564E] wrap-anywhere">
+                    <p className="text-[#4A5578] wrap-anywhere">
                       {cleanExcerptForDisplay(rel.excerpt)}
                     </p>
                   </div>

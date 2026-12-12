@@ -152,6 +152,9 @@ class CaseDetailResponse(BaseModel):
     edges: List[GraphEdgeSchema]
     timeline_events: List[TimelineEventSchema]
     database_verification_matrix: List[Dict[str, Any]] = Field(default_factory=list)
+    extended_verification_matrix: List[Dict[str, Any]] = Field(default_factory=list)
+    counter_evidence: Dict[str, Any] = Field(default_factory=dict)
+    clearance_passport: Dict[str, Any] = Field(default_factory=dict)
     analytics_summary: Dict[str, Any] = Field(default_factory=dict)
     decision_banner: Dict[str, Any] = Field(default_factory=dict)
     connector_architecture: Dict[str, Any] = Field(default_factory=dict)
@@ -175,6 +178,16 @@ class CaseSummaryItem(BaseModel):
     triggered_rules: List[str]
     case_summary_en: str
     case_summary_bn: str
+    investigation_status: Literal["pending", "completed"] = "pending"
+    investigation_note: str = ""
+    investigation_updated_at: Optional[str] = None
+    source_kind: Literal["baseline", "uploaded"] = "baseline"
+
+
+class CaseInvestigationUpdateRequest(BaseModel):
+    status: Literal["pending", "completed"]
+    note: str = Field(default="", max_length=500)
+    updated_by: str = Field(default="INVESTIGATOR-01", min_length=2, max_length=64)
 
 
 class ExtractedEntityItem(BaseModel):
@@ -289,6 +302,8 @@ class DashboardSummaryResponse(BaseModel):
     pending_human_reviews: int
     uploaded_documents_count: int
     audit_log_count: int
+    completed_cases_count: int = 0
+    pending_cases_count: int = 0
     ground_truth_accuracy_pct: float
     deterministic_reproducibility_100pct: bool
     ml_metrics: Dict[str, Any]
@@ -357,3 +372,23 @@ class LiveRegistrySyncResponse(BaseModel):
     records_synced: int
     total_records_indexed: int
     total_live_synced: int
+
+
+class FourEyesUnmaskRequest(BaseModel):
+    case_id: str = Field(..., min_length=2, max_length=120)
+    warrant_reference: str = Field(..., min_length=4, max_length=120)
+    investigator_id: str = Field(..., min_length=2, max_length=64)
+    supervisor_id: str = Field(..., min_length=2, max_length=64)
+    justification: str = Field(default="Statutory audit verification", min_length=4, max_length=400)
+    excluded_dbs: Optional[List[str]] = None
+
+
+class FourEyesUnmaskResponse(BaseModel):
+    authorized: bool
+    case_id: str
+    warrant_reference: str
+    investigator_id: str
+    supervisor_id: str
+    audit_log_id: str
+    audit_chain_hash: str
+    unmasked_case_detail: Dict[str, Any]

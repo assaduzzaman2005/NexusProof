@@ -24,7 +24,7 @@ export function StatusBadge({ status, compact = false, lang = "en" }: StatusBadg
   const label = formatPlainStatus(status, lang);
   const raw = (status || "").trim();
 
-  let style = "border-[#D9D4CA] bg-[#EEECE6] text-[#44403C]";
+  let style = "border-[#CBD4E8] bg-[#E8EDF8] text-[#2B3558]";
   let Icon = HelpCircle;
 
   if (
@@ -39,7 +39,7 @@ export function StatusBadge({ status, compact = false, lang = "en" }: StatusBadg
     style = "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]";
     Icon = AlertTriangle;
   } else if (raw === "restricted_db_skipped") {
-    style = "border-[#D9D4CA] bg-[#F5F4F0] text-[#5C564E]";
+    style = "border-[#CBD4E8] bg-[#EEF2FA] text-[#4A5578]";
     Icon = Lock;
   } else if (
     raw === "extracted_unverified" ||

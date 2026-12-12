@@ -20,10 +20,18 @@ from backend.database import (
     append_audit_log,
     get_uploaded_document,
     list_audit_logs,
+    list_case_investigations,
     list_review_queue,
     list_uploaded_documents,
 )
 from backend.pdf_generator import build_visual_pdf_report as _render_visual_pdf
+from backend.global_intelligence_engine import (
+    MISSION_PRESETS,
+    build_clearance_passport,
+    build_counter_evidence_bundle,
+    build_extended_verification_matrix,
+    enrich_core_matrix_tokens,
+)
 
 if str(DATASET_DIR) not in sys.path:
     sys.path.insert(0, str(DATASET_DIR))
@@ -44,6 +52,15 @@ DB_CODES = (
     "BFIU_IBAS_BANK",
     "MOPA_CAG_ACC",
 )
+
+EXTENDED_DB_CODES = (
+    "CUSTOMS_ASYCUDA",
+    "GLOBAL_SANCTIONS_BODS",
+    "CIB_JUDICIAL_LITIGATION",
+    "DIGITAL_FOOTPRINT_OC4IDS",
+)
+
+ALL_SUPPORTED_DB_CODES = DB_CODES + EXTENDED_DB_CODES
 
 DB_ACCESS_TIERS = {
     "BPPA_EGP": "public",
@@ -69,6 +86,10 @@ CSV_FILES = {
     "nbr_dlrms": "04_nbr_etin_bin_land_dlrms_records.csv",
     "bfiu_transactions": "05_bfiu_ibas_bank_nominee_transactions.csv",
     "mopa_oversight": "06_mopa_gems_cag_acc_oversight.csv",
+    "customs_trade": "07_asycuda_customs_trade_manifests.csv",
+    "sanctions_offshore": "08_global_sanctions_offshore_bods.csv",
+    "cib_judicial": "09_cib_credit_judicial_insolvency.csv",
+    "digital_footprint": "10_utility_footprint_egp_telemetry.csv",
 }
 
 
@@ -159,7 +180,11 @@ class NexusProofService:
     def _normalize_excluded_dbs(excluded_dbs: Optional[List[str]]) -> Set[str]:
         if not excluded_dbs:
             return set()
-        return {db.strip().upper() for db in excluded_dbs if db and db.strip() and db.strip().upper() in DB_CODES}
+        return {
+            db.strip().upper()
+            for db in excluded_dbs
+            if db and db.strip() and db.strip().upper() in ALL_SUPPORTED_DB_CODES
+        }
 
     @staticmethod
     def _infer_edge_db_code(edge: Dict[str, Any]) -> str:
@@ -741,13 +766,44 @@ class NexusProofService:
             )
 
         is_cycle = any(a.get("is_true_financial_cycle") for a in cleaned_alerts)
-        db_matrix = self._build_database_verification_matrix(
+        raw_db_matrix = self._build_database_verification_matrix(
             case_id=gt["case_id"],
             contract_id=contract_id,
             involved_nodes=list(node_set),
             edges_out=edges_out,
             alerts=cleaned_alerts,
             excluded_set=excluded_set,
+        )
+        db_matrix = enrich_core_matrix_tokens(raw_db_matrix, gt["case_id"], contract_id)
+        extended_matrix = build_extended_verification_matrix(
+            csv_rows=self.csv_rows,
+            case_id=gt["case_id"],
+            contract_id=contract_id,
+            involved_nodes=list(node_set),
+            alerts=cleaned_alerts,
+            excluded_set=excluded_set,
+        )
+        counter_evidence = build_counter_evidence_bundle(
+            case_id=gt["case_id"],
+            contract_id=contract_id,
+            overall_status=overall_status,
+            is_cycle=is_cycle,
+            alerts=cleaned_alerts,
+            edges_out=edges_out,
+            csv_rows=self.csv_rows,
+            extended_matrix=extended_matrix,
+        )
+        recent_logs = list_audit_logs(limit=1)
+        audit_head_hash = recent_logs[0].get("curr_hash", "GENESIS") if recent_logs else "GENESIS"
+        clearance_passport = build_clearance_passport(
+            case_id=gt["case_id"],
+            contract_id=contract_id,
+            overall_status=overall_status,
+            award_amount_bdt=award_amount_bdt,
+            db_matrix=db_matrix,
+            extended_matrix=extended_matrix,
+            counter_evidence=counter_evidence,
+            audit_head_hash=audit_head_hash,
         )
         analytics_summary = self._build_analytics_summary(
             award_amount_bdt=award_amount_bdt,
@@ -802,6 +858,9 @@ class NexusProofService:
             "edges": edges_out,
             "timeline_events": timeline_events,
             "database_verification_matrix": db_matrix,
+            "extended_verification_matrix": extended_matrix,
+            "counter_evidence": counter_evidence,
+            "clearance_passport": clearance_passport,
             "analytics_summary": analytics_summary,
             "pattern_tags": pattern_tags,
             "excluded_dbs": sorted(excluded_set),
@@ -2151,7 +2210,47 @@ class NexusProofService:
                 card["simple_finding_en"] = f"Checked extracted entities from {filename}; no matching conflict or risk link found."
                 card["simple_finding_bn"] = "নথির তথ্য যাচাই করা হয়েছে; এই ডেটাবেসে কোনো ঝুঁকির সংযোগ পাওয়া যায়নি।"
 
+        db_matrix = enrich_core_matrix_tokens(db_matrix, doc_id, contract_id)
+        raw_intake_text = str((structured_intake or {}).get("raw_text") or "")
+        if not raw_intake_text:
+            raw_intake_text = " ".join(str(e.get("text_excerpt") or "") for e in entities[:30])
+        extended_matrix = build_extended_verification_matrix(
+            csv_rows=self.csv_rows,
+            case_id=doc_id,
+            contract_id=contract_id,
+            involved_nodes=list(nodes_map.keys()),
+            alerts=alerts,
+            excluded_set=excluded_set,
+            raw_text=raw_intake_text,
+        )
+        counter_evidence = build_counter_evidence_bundle(
+            case_id=doc_id,
+            contract_id=contract_id,
+            overall_status=overall_status,
+            is_cycle=is_cycle,
+            alerts=alerts,
+            edges_out=edges_out,
+            csv_rows=self.csv_rows,
+            extended_matrix=extended_matrix,
+            raw_text=raw_intake_text,
+        )
+        recent_logs = list_audit_logs(limit=1)
+        audit_head_hash = recent_logs[0].get("curr_hash", "GENESIS") if recent_logs else "GENESIS"
+        clearance_passport = build_clearance_passport(
+            case_id=doc_id,
+            contract_id=contract_id,
+            overall_status=overall_status,
+            award_amount_bdt=award_amt,
+            db_matrix=db_matrix,
+            extended_matrix=extended_matrix,
+            counter_evidence=counter_evidence,
+            audit_head_hash=audit_head_hash,
+        )
+
         pattern_tags = self._compute_pattern_tags(overall_status, alerts, excluded_set)
+        if counter_evidence.get("benign_override_advisory") and "benign_refund_verified" not in pattern_tags:
+            pattern_tags.append("benign_refund_verified")
+
         decision_banner = self._build_decision_banner(
             case_id=doc_id,
             contract_id=contract_id,
@@ -2163,6 +2262,15 @@ class NexusProofService:
             excluded_set=excluded_set,
             pattern_tags=pattern_tags,
         )
+        if counter_evidence.get("benign_override_advisory"):
+            decision_banner["urgency_level"] = "no_audit_needed"
+            decision_banner["should_check"] = False
+            decision_banner["verdict_badge_en"] = "CLEARED — BENIGN GOODS RETURN REFUND VERIFIED"
+            decision_banner["verdict_badge_bn"] = "বৈধ রিফান্ড প্রমাণিত — জালিয়াতির ঝুঁকি নেই"
+            decision_banner["verdict_title_en"] = "Circular Return Explained by Verified VAT Credit Note & Bank Reversal"
+            decision_banner["verdict_title_bn"] = "নথিভুক্ত ভ্যাট ক্রেডিট নোট ও ব্যাংক রিটার্ন কোডে চক্রাকার লেনদেনটির বৈধতা প্রমাণিত"
+            decision_banner["direct_reason_en"] = counter_evidence["false_positive_shield_note_en"]
+            decision_banner["direct_reason_bn"] = counter_evidence["false_positive_shield_note_bn"]
         analytics_summary = self._build_analytics_summary(
             award_amount_bdt=award_amt,
             edges_out=edges_out,
@@ -2213,6 +2321,9 @@ class NexusProofService:
             ),
             "timeline_events": timeline_events,
             "database_verification_matrix": db_matrix,
+            "extended_verification_matrix": extended_matrix,
+            "counter_evidence": counter_evidence,
+            "clearance_passport": clearance_passport,
             "analytics_summary": analytics_summary,
             "pattern_tags": pattern_tags,
             "excluded_dbs": sorted(excluded_set),
@@ -2228,6 +2339,7 @@ class NexusProofService:
         lang: str = "en",
         excluded_dbs: Optional[List[str]] = None,
         mask_pii: bool = True,
+        template: str = "forensic",
     ) -> bytes:
         detail = self.analyze_case(case_id, excluded_dbs=excluded_dbs)
         if case_id.startswith("DOC-"):
@@ -2239,17 +2351,64 @@ class NexusProofService:
                 detail["structured_intake"] = doc_rec.get("structured_intake")
         if mask_pii:
             detail = apply_pii_masking(detail)
-        return _render_visual_pdf(detail, lang=lang, mask_pii=mask_pii)
+        return _render_visual_pdf(detail, lang=lang, mask_pii=mask_pii, template=template)
+
+    @staticmethod
+    def get_mission_presets() -> List[Dict[str, Any]]:
+        return list(MISSION_PRESETS)
 
     def list_cases(self, excluded_dbs: Optional[List[str]] = None) -> List[Dict[str, Any]]:
         excluded_set = self._normalize_excluded_dbs(excluded_dbs)
         eng = self._build_live_engine(excluded_dbs=excluded_set)
+        investigations = list_case_investigations()
         summaries: List[Dict[str, Any]] = []
-        for gt in self.ground_truth.get("test_cases", []):
-            detail = self.analyze_case(gt["case_id"], engine=eng, excluded_dbs=list(excluded_set))
+        seen_case_ids: Set[str] = set()
+
+        def _inv_meta(cid: str) -> Dict[str, Any]:
+            rec = investigations.get(cid) or {}
+            return {
+                "investigation_status": rec.get("investigation_status", "pending"),
+                "investigation_note": rec.get("officer_note", ""),
+                "investigation_updated_at": rec.get("updated_at"),
+            }
+
+        # Include newly uploaded/analyzed standalone DOC-* cases first so live runs appear immediately
+        for doc_rec in list_uploaded_documents():
+            live_detail = doc_rec.get("live_case_detail")
+            if not isinstance(live_detail, dict):
+                continue
+            cid = str(live_detail.get("case_id") or doc_rec.get("doc_id") or "")
+            if not cid or not cid.startswith("DOC-") or cid in seen_case_ids:
+                continue
+            seen_case_ids.add(cid)
             summaries.append(
                 {
-                    "case_id": detail["case_id"],
+                    "case_id": cid,
+                    "title_bn": str(live_detail.get("title_bn") or doc_rec.get("filename") or cid),
+                    "title_en": str(live_detail.get("title_en") or doc_rec.get("filename") or cid),
+                    "contract_id": str(live_detail.get("contract_id") or cid),
+                    "award_amount_bdt": float(live_detail.get("award_amount_bdt") or 0.0),
+                    "overall_status": str(live_detail.get("overall_status") or "Unverified link"),
+                    "expected_status": str(live_detail.get("expected_status") or live_detail.get("overall_status") or "Unverified link"),
+                    "is_financial_cycle": bool(live_detail.get("is_financial_cycle")),
+                    "alerts_count": int(live_detail.get("alerts_count") or 0),
+                    "triggered_rules": [
+                        str(a.get("rule_code", "")) for a in (live_detail.get("alerts") or []) if isinstance(a, dict)
+                    ],
+                    "case_summary_en": str(live_detail.get("case_summary_en") or ""),
+                    "case_summary_bn": str(live_detail.get("case_summary_bn") or ""),
+                    "source_kind": "uploaded",
+                    **_inv_meta(cid),
+                }
+            )
+
+        for gt in self.ground_truth.get("test_cases", []):
+            detail = self.analyze_case(gt["case_id"], engine=eng, excluded_dbs=list(excluded_set))
+            cid = detail["case_id"]
+            seen_case_ids.add(cid)
+            summaries.append(
+                {
+                    "case_id": cid,
                     "title_bn": detail["title_bn"],
                     "title_en": detail["title_en"],
                     "contract_id": detail["contract_id"],
@@ -2261,6 +2420,8 @@ class NexusProofService:
                     "triggered_rules": [a["rule_code"] for a in detail["alerts"]],
                     "case_summary_en": detail["case_summary_en"],
                     "case_summary_bn": detail["case_summary_bn"],
+                    "source_kind": "baseline",
+                    **_inv_meta(cid),
                 }
             )
         return summaries
@@ -2429,8 +2590,32 @@ class NexusProofService:
             if st in status_counts:
                 status_counts[st] += 1
 
-        matches = sum(1 for c in cases if c["overall_status"] == c["expected_status"])
-        gt_acc = round((matches / len(cases)) * 100.0, 2) if cases else 100.0
+        extra_nodes = 0
+        extra_edges = 0
+        seen_doc_cases: Set[str] = set()
+        for doc_rec in docs:
+            live_detail = doc_rec.get("live_case_detail")
+            if not isinstance(live_detail, dict):
+                continue
+            cid = str(live_detail.get("case_id") or "")
+            if not cid.startswith("DOC-") or cid in seen_doc_cases:
+                continue
+            seen_doc_cases.add(cid)
+            d_nodes = live_detail.get("node_details") or []
+            d_edges = live_detail.get("edges") or []
+            extra_nodes += len(d_nodes)
+            extra_edges += len(d_edges)
+            for ed in d_edges:
+                st = str(ed.get("verification_status") or "Unverified link")
+                if st in status_counts:
+                    status_counts[st] += 1
+
+        completed_cnt = sum(1 for c in cases if c.get("investigation_status") == "completed")
+        pending_cnt = len(cases) - completed_cnt
+
+        baseline_cases = [c for c in cases if c.get("source_kind", "baseline") == "baseline"]
+        matches = sum(1 for c in baseline_cases if c["overall_status"] == c["expected_status"])
+        gt_acc = round((matches / len(baseline_cases)) * 100.0, 2) if baseline_cases else 100.0
 
         metrics_path = MODELS_DIR / "training_validation_metrics.json"
         ml_metrics: Dict[str, Any] = {}
@@ -2458,8 +2643,8 @@ class NexusProofService:
             "domains": ["CivicSphere AI", "FinSphere AI", "JusticeSphere AI"],
             "engine_version": "NexusProof Deterministic Graph Engine v1.1.0",
             "graph_driver": "networkx" if HAS_NETWORKX else "builtin_networkx_compat_engine",
-            "total_nodes": eng.G.number_of_nodes(),
-            "total_edges": eng.G.number_of_edges(),
+            "total_nodes": eng.G.number_of_nodes() + extra_nodes,
+            "total_edges": eng.G.number_of_edges() + extra_edges,
             "verified_payment_edges": eng.payment_G.number_of_edges(),
             "csv_records_total": sum(self.csv_counts.values()),
             "csv_table_counts": self.csv_counts,
@@ -2467,6 +2652,8 @@ class NexusProofService:
             "pending_human_reviews": sum(1 for r in reviews if r["status"] == "pending"),
             "uploaded_documents_count": len(docs),
             "audit_log_count": len(logs),
+            "completed_cases_count": completed_cnt,
+            "pending_cases_count": pending_cnt,
             "ground_truth_accuracy_pct": gt_acc,
             "deterministic_reproducibility_100pct": deterministic_100,
             "ml_metrics": ml_metrics,

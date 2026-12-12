@@ -1,11 +1,17 @@
 import type { Language } from "./i18n";
 import type {
+  AuditLogEntry,
   CaseDetail,
+  CaseSummary,
   ConnectorArchitectureStatus,
+  DashboardSummary,
   DocumentUploadResult,
+  FourEyesUnmaskResponse,
   GraphResponse,
   ManualReportPreviewResponse,
+  MissionPresetItem,
   ReviewQueueItem,
+  SystemStatusResponse,
 } from "./types";
 
 const SAME_ORIGIN_PROXY_BASE = "/api/proxy";
@@ -167,7 +173,21 @@ async function requestJsonWithBase<T>(
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  return requestJsonWithBase<T>(getApiBase(), path, init);
+  const base = getApiBase();
+  try {
+    return await requestJsonWithBase<T>(base, path, init);
+  } catch (err) {
+    // Always-connected resilience: if local/custom backend is unreachable, seamlessly use same-origin mesh proxy
+    if (typeof window !== "undefined" && base !== SAME_ORIGIN_PROXY_BASE) {
+      const errStatus = typeof (err as { status?: unknown })?.status === "number"
+        ? (err as { status: number }).status
+        : null;
+      if (errStatus === null || RETRYABLE_HTTP_STATUSES.has(errStatus)) {
+        return requestJsonWithBase<T>(SAME_ORIGIN_PROXY_BASE, path, init);
+      }
+    }
+    throw err;
+  }
 }
 
 export function fetchCaseDetail(caseId: string, excludedDbs?: string[]): Promise<CaseDetail> {
@@ -320,6 +340,86 @@ export function fetchConnectorStatus(): Promise<ConnectorArchitectureStatus> {
   return requestJson<ConnectorArchitectureStatus>("/api/connectors/status");
 }
 
+export function fetchDashboardSummary(): Promise<DashboardSummary> {
+  return requestJson<DashboardSummary>("/api/dashboard/summary");
+}
+
+export function fetchSystemStatus(): Promise<SystemStatusResponse> {
+  return requestJson<SystemStatusResponse>("/api/system/status");
+}
+
+export function fetchCaseList(): Promise<CaseSummary[]> {
+  return requestJson<CaseSummary[]>("/api/cases");
+}
+
+export function updateCaseInvestigationStatus(
+  caseId: string,
+  payload: {
+    status: "pending" | "completed";
+    note?: string;
+    updated_by?: string;
+  }
+): Promise<{
+  case_id: string;
+  investigation_status: "pending" | "completed";
+  officer_note: string;
+  updated_by: string;
+  updated_at: string;
+}> {
+  return requestJson(`/api/cases/${encodeURIComponent(caseId)}/investigation-status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      status: payload.status,
+      note: payload.note || "",
+      updated_by: payload.updated_by || "INVESTIGATOR-01",
+    }),
+  });
+}
+
+export function fetchAuditLogs(): Promise<AuditLogEntry[]> {
+  return requestJson<AuditLogEntry[]>("/api/audit-logs");
+}
+
+export function fetchMissionPresets(): Promise<MissionPresetItem[]> {
+  return requestJson<MissionPresetItem[]>("/api/missions/presets");
+}
+
+export function verifySealQuery(params: {
+  caseId: string;
+  verify: string;
+  sig: string;
+}): Promise<{
+  valid: boolean;
+  case_id: string;
+  clearance_code: string;
+  traffic_light?: string;
+  message_en: string;
+  message_bn: string;
+}> {
+  const qs = new URLSearchParams({
+    case_id: params.caseId,
+    verify: params.verify,
+    sig: params.sig,
+  });
+  return requestJson(`/api/security/verify-seal?${qs.toString()}`);
+}
+
+export function authorizeFourEyesUnmask(payload: {
+  case_id: string;
+  warrant_reference: string;
+  investigator_id: string;
+  supervisor_id: string;
+  justification: string;
+  excluded_dbs?: string[];
+}): Promise<FourEyesUnmaskResponse> {
+  return requestJson<FourEyesUnmaskResponse>("/api/security/four-eyes-unmask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
 export function verifyReviewItem(payload: {
   review_id: string;
   decision: "approve" | "reject" | "hold" | "pending";
@@ -367,6 +467,7 @@ export function getExportUrl(
     lang?: Language;
     excludedDbs?: string[];
     maskPii?: boolean;
+    template?: "forensic" | "clearance";
   }
 ): string {
   const qs = new URLSearchParams({ format });
@@ -376,6 +477,9 @@ export function getExportUrl(
   }
   if (options?.maskPii !== undefined) {
     qs.set("mask_pii", String(options.maskPii));
+  }
+  if (options?.template) {
+    qs.set("template", options.template);
   }
   return `${getApiBase()}/api/reports/${encodeURIComponent(caseId)}/export?${qs.toString()}`;
 }

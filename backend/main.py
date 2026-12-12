@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 import importlib.util
 import logging
+from pathlib import Path
 import time
 from typing import List, Optional
 
@@ -21,6 +22,7 @@ from backend.database import (
     list_review_queue,
     list_uploaded_documents,
     reset_reviews_to_baseline,
+    set_case_investigation_status,
     update_review_decision,
     verify_audit_chain,
 )
@@ -36,10 +38,13 @@ from backend.schemas import (
     AuditEventRequest,
     AuditLogEntry,
     CaseDetailResponse,
+    CaseInvestigationUpdateRequest,
     CaseSummaryItem,
     DashboardSummaryResponse,
     DemoScenarioItem,
     DocumentUploadResponse,
+    FourEyesUnmaskRequest,
+    FourEyesUnmaskResponse,
     GraphResponse,
     LiveRegistrySyncRequest,
     LiveRegistrySyncResponse,
@@ -151,6 +156,13 @@ async def add_process_time_header(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    if request.url.path.startswith(
+        ("/api/cases", "/api/reports", "/api/security", "/api/documents", "/api/audit-logs")
+    ):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
     return response
 
 
@@ -206,6 +218,11 @@ def get_system_status():
 @app.get("/api/demo/scenarios", response_model=list[DemoScenarioItem])
 def get_demo_scenarios():
     return DEMO_SCENARIOS
+
+
+@app.get("/api/missions/presets")
+def get_mission_presets():
+    return nexus_service.get_mission_presets()
 
 
 @app.get("/api/connectors/status")
@@ -303,13 +320,48 @@ def get_case_detail(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@app.post("/api/cases/{case_id}/investigation-status")
+def update_case_investigation_status(
+    case_id: str,
+    payload: CaseInvestigationUpdateRequest,
+):
+    try:
+        nexus_service.analyze_case(case_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return set_case_investigation_status(
+        case_id=case_id,
+        status=payload.status,
+        officer_note=payload.note,
+        updated_by=payload.updated_by,
+    )
+
+
+_ALLOWED_UPLOAD_EXTS = {
+    ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".csv", ".xlsx", ".xls", ".json", ".txt",
+}
+_MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+
 @app.post("/api/documents/upload", response_model=DocumentUploadResponse)
 async def upload_document(
+    request: Request,
     file: UploadFile = File(...),
     linked_case_id: Optional[str] = Form(default=None),
     uploaded_by: str = Form(default="ANALYST-CONSOLE"),
     excluded_dbs: Optional[str] = Form(default=None),
 ):
+    safe_name = Path(file.filename or "document.pdf").name
+    ext = Path(safe_name).suffix.lower()
+    if ext not in _ALLOWED_UPLOAD_EXTS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file extension '{ext or 'none'}'.",
+        )
+    content_len = request.headers.get("content-length")
+    if content_len and content_len.isdigit() and int(content_len) > _MAX_UPLOAD_BYTES + 65536:
+        raise HTTPException(status_code=413, detail="Uploaded file exceeds 25 MB limit.")
+    file.filename = safe_name
     return await process_uploaded_document(
         file=file,
         linked_case_id=linked_case_id,
@@ -391,6 +443,7 @@ def export_report(
     lang: str = Query(default="en", pattern="^(en|bn|ar|es|fr|de|hi|zh|ja)$"),
     excluded_dbs: Optional[str] = Query(default=None),
     mask_pii: bool = Query(default=True),
+    template: str = Query(default="forensic", pattern="^(forensic|clearance)$"),
 ):
     parsed_excluded = _parse_excluded_dbs(excluded_dbs)
     try:
@@ -400,11 +453,15 @@ def export_report(
                 lang=lang,
                 excluded_dbs=parsed_excluded,
                 mask_pii=mask_pii,
+                template=template,
             )
+            suffix = "Clearance_NOC" if template == "clearance" else "Brief"
             return Response(
                 content=pdf_bytes,
                 media_type="application/pdf",
-                headers={"Content-Disposition": f'attachment; filename="NexusProof_{case_id}_{lang.upper()}_Brief.pdf"'},
+                headers={
+                    "Content-Disposition": f'attachment; filename="NexusProof_{case_id}_{lang.upper()}_{suffix}.pdf"'
+                },
             )
         detail = nexus_service.analyze_case(case_id, excluded_dbs=parsed_excluded)
         return JSONResponse(
@@ -413,6 +470,96 @@ def export_report(
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/security/four-eyes-unmask", response_model=FourEyesUnmaskResponse)
+def authorize_four_eyes_pii_unmask(payload: FourEyesUnmaskRequest):
+    inv = payload.investigator_id.strip()
+    sup = payload.supervisor_id.strip()
+    if inv.lower() == sup.lower():
+        raise HTTPException(
+            status_code=400,
+            detail="Four-Eyes Governance Violation: Investigator ID and Supervisor ID must be two distinct officers.",
+        )
+    parsed_excluded = payload.excluded_dbs or None
+    try:
+        unmasked_detail = nexus_service.analyze_case(
+            payload.case_id,
+            excluded_dbs=parsed_excluded,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    audit_entry = append_audit_log(
+        actor=f"{inv}+SUP:{sup}",
+        action_type="FOUR_EYES_PII_UNMASK_AUTHORIZED",
+        target_id=payload.case_id,
+        summary=(
+            f"Four-Eyes PII unmasking authorized under warrant {payload.warrant_reference} "
+            f"(Investigator: {inv}, Supervisor: {sup})."
+        ),
+        details={
+            "warrant_reference": payload.warrant_reference,
+            "investigator_id": inv,
+            "supervisor_id": sup,
+            "justification": payload.justification,
+        },
+    )
+    return {
+        "authorized": True,
+        "case_id": payload.case_id,
+        "warrant_reference": payload.warrant_reference,
+        "investigator_id": inv,
+        "supervisor_id": sup,
+        "audit_log_id": audit_entry["log_id"],
+        "audit_chain_hash": audit_entry["curr_hash"],
+        "unmasked_case_detail": unmasked_detail,
+    }
+
+
+@app.get("/api/security/verify-seal")
+def verify_cryptographic_seal(
+    case_id: str = Query(..., min_length=2),
+    verify: str = Query(..., min_length=4),
+    sig: str = Query(..., min_length=8),
+):
+    """Verify a scanned QR Clearance / Dossier cryptographic HMAC-SHA256 seal."""
+    try:
+        detail = nexus_service.analyze_case(case_id)
+    except KeyError:
+        return {
+            "valid": False,
+            "case_id": case_id,
+            "clearance_code": verify,
+            "message_en": "Certificate reference not found in active sovereign audit ledger.",
+            "message_bn": "সক্রিয় অডিট লেজারে এই সনদের কোনো রেকর্ড পাওয়া যায়নি।",
+        }
+    passport = detail.get("clearance_passport") or {}
+    expected_code = str(passport.get("clearance_code") or "")
+    expected_sig = str(passport.get("verification_hash") or "")
+    is_valid = bool(
+        expected_code
+        and expected_code.upper() == verify.strip().upper()
+        and expected_sig.lower().startswith(sig.strip().lower()[:16])
+    )
+    return {
+        "valid": is_valid,
+        "case_id": case_id,
+        "contract_id": detail.get("contract_id"),
+        "clearance_code": expected_code or verify,
+        "traffic_light": passport.get("traffic_light"),
+        "overall_status": detail.get("overall_status"),
+        "message_en": (
+            f"Authentic Tamper-Evident NexusProof Certificate Verified ({expected_code} • {passport.get('traffic_light')})."
+            if is_valid
+            else "Signature mismatch or certificate was modified after issuance."
+        ),
+        "message_bn": (
+            f"খাঁটি ও অক্ষত NexusProof ডিজিটাল সনদ যাচাইকৃত ({expected_code} • {passport.get('traffic_light')})।"
+            if is_valid
+            else "সিগনেচার মেলেনি অথবা ইস্যু হওয়ার পর সনদে পরিবর্তন করা হয়েছে।"
+        ),
+    }
 
 
 @app.get("/api/audit-logs", response_model=list[AuditLogEntry])

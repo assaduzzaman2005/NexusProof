@@ -1,0 +1,113 @@
+{
+  "project": "NexusProof",
+  "decision_boundary_rule": "System outputs deterministic, evidence-backed investigative leads with source citations. It never declares 100% guilt or criminal conviction.",
+  "test_cases": [
+    {
+      "case_id": "CASE_1_CLEAN_PROCUREMENT",
+      "title_bn": "কেস ১: স্বাভাবিক সরকারি ক্রয় (কোনো অ্যালার্ট নেই)",
+      "title_en": "Case 1: Clean Standard Procurement (No Alert Triggered)",
+      "contract_id": "CNT-2025-0001",
+      "involved_nodes": [
+        "AG-003",
+        "PER-0001",
+        "CNT-2025-0001",
+        "COMP-0001",
+        "PER-0002"
+      ],
+      "triggered_rules": [],
+      "expected_status": "No matching evidence found",
+      "system_summary_bn": "চুক্তি CNT-2025-0001 এবং সংশ্লিষ্ট পেমেন্ট রেকর্ডে সিদ্ধান্ত গ্রহণকারী কর্মকর্তার সাথে ঠিকাদারি প্রতিষ্ঠানের কোনো পারিবারিক, মালিকানা বা চক্রাকার লেনদেনের সংযোগ পাওয়া যায়নি। (এর অর্থ এই নয় যে কোনো অনিয়ম ঘটেনি; কেবল প্রদত্ত নথিতে কোনো ঝুঁকির সূত্র মেলেনি।)"
+    },
+    {
+      "case_id": "CASE_2_VERIFIED_CONFLICT_AND_PAYMENT_PATH",
+      "title_bn": "কেস ২: যাচাইকৃত স্বার্থের দ্বন্দ্ব ও সংশ্লিষ্ট পক্ষের প্রতিষ্ঠানে অর্থ প্রবাহ (ব্লুপ্রিন্ট সেকশন ৯)",
+      "title_en": "Case 2: Verified Conflict of Interest & Downstream Payment Path to Connected Party",
+      "contract_id": "CNT-2025-0002",
+      "involved_nodes": [
+        "AG-001",
+        "PER-0003",
+        "CNT-2025-0002",
+        "COMP-0002",
+        "PER-0004",
+        "COMP-0003",
+        "COMP-0004",
+        "PER-0005",
+        "ADDR-001"
+      ],
+      "triggered_rules": [
+        "RULE_A_POTENTIAL_CONFLICT_OF_INTEREST",
+        "RULE_B_PAYMENT_PATH_TO_CONNECTED_PARTY",
+        "RULE_D_SHARED_ADDRESS_INVESTIGATIVE_CLUE"
+      ],
+      "is_financial_cycle": false,
+      "why_not_a_cycle_bn": "এখানে অর্থ ডিএনসিসি -> এ.বি.সি কনস্ট্রাকশন -> মেঘনা সাব-কন্ট্রাক্টিং (Subcontractor B) -> হাসান লজিস্টিকস-এ গেছে। যেহেতু directed PAID_TO এজ ধরে টাকা পুনরায় আগের কোনো প্রতিষ্ঠানে ফিরে আসেনি, তাই এটি Downstream Payment Path, কিন্তু প্রকৃত Financial Cycle নয়।",
+      "expected_status": "Potential concern",
+      "system_summary_bn": "সম্ভাব্য conflict of interest এবং connected party-তে payment path পাওয়া গেছে—তদন্তের জন্য পর্যালোচনা করুন। কর্মকর্তা O (প্রকৌশলী মোঃ কামরুল হাসান) CNT-2025-0002 অনুমোদনে যুক্ত ছিলেন; বিজয়ী প্রতিষ্ঠান এ.বি.সি কনস্ট্রাকশনের ৬০% মালিক তাঁর স্ত্রী ফারহানা হাসান (R-1) এবং সাবকন্ট্রাক্টর বি হয়ে ১,৪৮,০০,০০০ টাকা তাঁর ভাই রাশেদুল হাসানের (R-2) প্রতিষ্ঠানে গেছে।"
+    },
+    {
+      "case_id": "CASE_3_AMBIGUOUS_IDENTITY_HUMAN_REVIEW",
+      "title_bn": "কেস ৩: অস্পষ্ট নামের মিল ও OCR অনিশ্চয়তা (মানব পর্যালোচকের যাচাই প্রয়োজন)",
+      "title_en": "Case 3: Ambiguous Fuzzy Identity Match Queued for Human Reviewer",
+      "contract_id": "CNT-2025-0003",
+      "involved_nodes": [
+        "AG-008",
+        "PER-0006",
+        "CNT-2025-0003",
+        "COMP-0005",
+        "PER-0007"
+      ],
+      "triggered_rules": [
+        "RULE_ENTITY_RESOLUTION_CANDIDATE_HOLD"
+      ],
+      "expected_status": "Unverified link",
+      "system_summary_bn": "টিইসি সভাপতি ড. শফিকুল ইসলাম খন্দকারের নাম ও ঠিকানার সাথে স্ক্যানকৃত ট্রেড লাইসেন্সের মালিক 'Shafikul Eslam Khondoker'-এর ৮৭% নামের মিল পাওয়া গেছে। তবে NID নম্বর অনুপস্থিত থাকায় সিস্টেম এটিকে নিশ্চিত সম্পর্ক হিসেবে গণ্য না করে Human Reviewer-এর অনুমোদনের জন্য 'যাচাই বাকি (Unverified link)' হিসেবে চিহ্নিত করেছে।"
+    },
+    {
+      "case_id": "CASE_4_TRUE_FINANCIAL_CYCLE",
+      "title_bn": "কেস ৪: প্রকৃত চক্রাকার অর্থ প্রবাহ (True Directed Financial Cycle)",
+      "title_en": "Case 4: True Directed Financial Transaction Cycle (DFS / SCC Detected)",
+      "contract_id": "CNT-2025-0004",
+      "involved_nodes": [
+        "AG-005",
+        "CNT-2025-0004",
+        "COMP-0006",
+        "COMP-0007",
+        "COMP-0008",
+        "PER-0008",
+        "PER-0009"
+      ],
+      "triggered_rules": [
+        "RULE_C_TRUE_DIRECTED_TRANSACTION_CYCLE"
+      ],
+      "is_financial_cycle": true,
+      "directed_cycle_path": [
+        "COMP-0006",
+        "COMP-0007",
+        "COMP-0008",
+        "COMP-0006"
+      ],
+      "cycle_transactions": [
+        "TX-2025-00007",
+        "TX-2025-00008",
+        "TX-2025-00009"
+      ],
+      "expected_status": "Potential concern",
+      "system_summary_bn": "প্রকৃত directed PAID_TO লেনদেন এজ ধরে একটি চক্রাকার অর্থ প্রবাহ (Financial Cycle) শনাক্ত হয়েছে: ডেল্টা ইনফ্রাস্ট্রাকচার (Node A) -> ভ্যানগার্ড ইঞ্জিনিয়ারিং (Node B: ৩.৮০ কোটি টাকা) -> অরবিট কনসালট্যান্সি (Node C: ৩.৪৫ কোটি টাকা) -> ডেল্টা ইনফ্রাস্ট্রাকচার (Node A: ৩.৩২ কোটি টাকা)। এটি অর্থের প্রকৃত ব্যবহার যাচাইয়ের জন্য একটি অনুসন্ধানী সূত্র।"
+    },
+    {
+      "case_id": "CASE_5_DECEASED_OWNER_ANOMALY",
+      "title_bn": "কেস ৫: মৃত ব্যক্তির নামে পরবর্তী সময়ের মালিকানা বা স্বাক্ষর রেকর্ড (ব্লুপ্রিন্ট সেকশন ৬)",
+      "title_en": "Case 5: Verified Deceased Person Listed in Post-Death Corporate Filing",
+      "contract_id": "N/A (Corporate Registry Integrity Check)",
+      "involved_nodes": [
+        "PER-0010",
+        "COMP-0009"
+      ],
+      "triggered_rules": [
+        "RULE_VITAL_STATUS_TEMPORAL_MISMATCH"
+      ],
+      "expected_status": "Potential concern",
+      "system_summary_bn": "BDRIS মৃত্যু নিবন্ধন সনদ অনুযায়ী এনায়েত উল্লাহ মজুমদার ২০২৩-১১-১৪ তারিখে মৃত্যুবরণ করেছেন (Verified), কিন্তু ২০২৫ সালের আরজেএসসি ফাইলে তাঁকে সক্রিয় স্বাক্ষরকারী হিসেবে দেখানো হয়েছে—তদন্তকারীর যাচাই প্রয়োজন।"
+    }
+  ]
+}

@@ -32,9 +32,9 @@ const PARTICLE_COLORS = [
   "#D99B26", // Gauntlet gold
   "#F5C451", // Bright gold ember
   "#10B981", // Nexus emerald spark
-  "#5C564E", // Warm ash stone
-  "#1C1A17", // Obsidian flake
-  "#D9D4CA", // Parchment dust
+  "#4A5578", // Warm ash stone
+  "#0F1A3A", // Obsidian flake
+  "#CBD4E8", // Parchment dust
 ];
 
 /**

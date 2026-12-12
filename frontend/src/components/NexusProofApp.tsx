@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   Activity,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Award,
   Banknote,
   Building2,
   Check,
@@ -17,11 +18,12 @@ import {
   Download,
   ExternalLink,
   Eye,
+  FileCheck2,
   FileSearch,
   FileText,
-  Globe,
   History,
   Landmark,
+  LayoutDashboard,
   Lock,
   PenLine,
   Plus,
@@ -37,6 +39,7 @@ import {
   UserCheck,
   Users,
   Server,
+  Zap,
 } from "lucide-react";
 
 import {
@@ -58,6 +61,7 @@ import {
   setCustomApiUrl,
   uploadDocument,
   verifyReviewItem,
+  verifySealQuery,
 } from "@/lib/api";
 import {
   ALL_DATABASE_OPTIONS,
@@ -69,29 +73,38 @@ import {
   PATTERN_LABELS,
   SUPPORTED_LANGUAGES,
 } from "@/lib/i18n";
+import { getDashboardText } from "@/lib/dashboardI18n";
 import { UI_TRANSLATIONS } from "@/lib/translations";
 import {
   cleanEntityDisplayName,
   cleanExcerptForDisplay,
   formatSourceCitation,
   getLocalizedVerdict,
-  getPlainCaseTitle,
   getShortCaseRef,
 } from "@/lib/plainLanguage";
 import type {
   CaseDetail,
   ConnectorArchitectureStatus,
   ConnectorItemStatus,
-  DatabaseVerificationCard,
   DocumentUploadResult,
   GraphResponse,
   ReviewQueueItem,
   StructuredIntakePayload,
 } from "@/lib/types";
+import {
+  DEFAULT_POLICY_CONFIG,
+  type EnginePolicyConfig,
+  getUpgradeText,
+  POLICY_STORAGE_KEY,
+  type WorkflowMission,
+} from "@/lib/upgradeI18n";
+import { CounterEvidencePanel } from "./CounterEvidencePanel";
 import { DatabaseScannerMatrix } from "./DatabaseScannerMatrix";
 import { DocumentEvidencePanel } from "./DocumentEvidencePanel";
 import { FinancialChartsAndTimeline } from "./FinancialChartsAndTimeline";
+import { FourEyesUnmaskModal } from "./FourEyesUnmaskModal";
 import { KnowledgeGraphCanvas } from "./KnowledgeGraphCanvas";
+import { LiveReasoningTrace } from "./LiveReasoningTrace";
 import {
   AnimatedIcon,
   CloseIconButton,
@@ -102,6 +115,9 @@ import {
 } from "./MotionPrimitives";
 import { NexusLogo } from "./NexusLogo";
 import { CountryFlag } from "./CountryFlag";
+import { AmbientBackground, Reveal, ScrollProgress, SpotlightTracker, Tilt3D } from "./Fx";
+import { Dashboard } from "./Dashboard";
+import { HeroStage } from "./HeroStage";
 import { OfficialDossierModal } from "./OfficialDossierModal";
 import { ThanosSnapOverlay, type SnapPhase } from "./ThanosSnapOverlay";
 
@@ -218,11 +234,29 @@ function DbOptionIcon({ dbId }: { dbId: string }) {
 export function NexusProofApp() {
   const [lang, setLang] = useState<Language>("en");
   const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
+  const u = getUpgradeText(lang);
+  const [policy, setPolicy] = useState<EnginePolicyConfig>(DEFAULT_POLICY_CONFIG);
+  const [fourEyesModalOpen, setFourEyesModalOpen] = useState(false);
+  const [piiUnmasked, setPiiUnmasked] = useState(false);
+  const [unmaskAuditReceipt, setUnmaskAuditReceipt] = useState<{
+    logId: string;
+    hash: string;
+  } | null>(null);
+  const [sealVerificationBanner, setSealVerificationBanner] = useState<{
+    valid: boolean;
+    clearance_code: string;
+    traffic_light?: string;
+    message_en: string;
+    message_bn: string;
+  } | null>(null);
   const [snapState, setSnapState] = useState<{ phase: SnapPhase; seq: number } | null>(null);
   const snapVanishTimerRef = useRef<number | null>(null);
   const snapClearTimerRef = useRef<number | null>(null);
   const snapSeqRef = useRef(0);
   const [step, setStep] = useState<WorkflowStep>("intake");
+  const [view, setView] = useState<"verify" | "dashboard">("verify");
+  const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
+  const [openingCaseId, setOpeningCaseId] = useState<string | null>(null);
   const [intakeMode, setIntakeMode] = useState<IntakeMode>("file");
 
   // Run history & telemetry state
@@ -251,6 +285,7 @@ export function NexusProofApp() {
 
   // Custom 1-6 Database selection (empty excludedDbs = all 6 active)
   const [excludedDbs, setExcludedDbs] = useState<string[]>([]);
+  const [showDbScope, setShowDbScope] = useState(false);
   const [guardMessage, setGuardMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -261,10 +296,13 @@ export function NexusProofApp() {
 
   // Execution & result state
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [scanIndex, setScanIndex] = useState(0);
+  const [, setScanIndex] = useState(0);
   const [caseDetail, setCaseDetail] = useState<CaseDetail | null>(null);
   const [graphData, setGraphData] = useState<GraphResponse | null>(null);
   const [uploadedDoc, setUploadedDoc] = useState<DocumentUploadResult | null>(null);
+  const [pendingResult, setPendingResult] = useState<CaseDetail | null>(null);
+  const [pendingGraph, setPendingGraph] = useState<GraphResponse | null>(null);
+  const [pendingUpload, setPendingUpload] = useState<DocumentUploadResult | null>(null);
   const [activeTab, setActiveTab] = useState<ResultTab>("financial");
 
   // Track last input source so live 1-6 DB toggles re-run seamlessly
@@ -302,6 +340,18 @@ export function NexusProofApp() {
         if (savedLang && SUPPORTED_LANGUAGES.some((item) => item.code === savedLang)) {
           setLang(savedLang);
         }
+        const rawPolicy = window.localStorage.getItem(POLICY_STORAGE_KEY);
+        if (rawPolicy) {
+          const parsedPolicy = JSON.parse(rawPolicy) as Partial<EnginePolicyConfig>;
+          setPolicy((prev) => ({
+            ...prev,
+            ...parsedPolicy,
+            activeRules: {
+              ...prev.activeRules,
+              ...(parsedPolicy.activeRules || {}),
+            },
+          }));
+        }
         const rawHist = window.localStorage.getItem(HISTORY_STORAGE_KEY);
         const parsedHist = rawHist ? (JSON.parse(rawHist) as RunHistoryEntry[]) : [];
         const rawCount = window.localStorage.getItem(TOTAL_RUNS_STORAGE_KEY);
@@ -327,55 +377,32 @@ export function NexusProofApp() {
     window.addEventListener("storage", onStorage);
 
     clearStaleTunnelOverride();
-    setApiEndpoint(getApiBase());
+    Promise.resolve().then(() => {
+      if (active) setApiEndpoint(getApiBase());
+    });
 
-    let pollId: number | null = null;
+    if (typeof window !== "undefined") {
+      const qs = new URLSearchParams(window.location.search);
+      const qVerify = qs.get("verify");
+      const qCase = qs.get("case");
+      const qSig = qs.get("sig");
+      if (qVerify && qCase && qSig) {
+        verifySealQuery({ caseId: qCase, verify: qVerify, sig: qSig })
+          .then((res) => {
+            if (active) setSealVerificationBanner(res);
+          })
+          .catch(() => {});
+      }
+    }
+
     fetchConnectorStatus()
       .then((res) => {
         if (active) setConnectorStatus(res);
       })
-      .catch(async () => {
-        const probe = await discoverKaggleEndpoint();
-        if (!active) return;
-        const applyDiscoveredEndpoint = (discoveredUrl: string) => {
-          const effectiveBase = isDeployedOrigin() ? getApiBase() : discoveredUrl;
-          if (!isDeployedOrigin()) {
-            setCustomApiUrl(discoveredUrl);
-          }
-          setApiEndpoint(effectiveBase);
-          fetchConnectorStatus()
-            .then((res) => {
-              if (active) setConnectorStatus(res);
-            })
-            .catch(() => {});
-        };
-        if (probe.ok && probe.live && probe.api_url) {
-          applyDiscoveredEndpoint(probe.api_url);
-          return;
-        }
-        if (probe.configured) {
-          // Remotely boot the private Kaggle GPU server with zero user action
-          await launchKaggleBackend();
-          if (!active) return;
-          let attempts = 0;
-          pollId = window.setInterval(async () => {
-            attempts += 1;
-            if (!active || attempts > 30) {
-              if (pollId !== null) window.clearInterval(pollId);
-              return;
-            }
-            const nextProbe = await discoverKaggleEndpoint();
-            if (active && nextProbe.ok && nextProbe.live && nextProbe.api_url) {
-              if (pollId !== null) window.clearInterval(pollId);
-              applyDiscoveredEndpoint(nextProbe.api_url);
-            }
-          }, 6000);
-        }
-      });
+      .catch(() => {});
 
     return () => {
       active = false;
-      if (pollId !== null) window.clearInterval(pollId);
       window.removeEventListener("storage", onStorage);
     };
   }, []);
@@ -594,6 +621,15 @@ export function NexusProofApp() {
     }
   }
 
+  const handleProceedFromReasoning = useCallback(() => {
+    if (!pendingResult) return;
+    setCaseDetail(pendingResult);
+    setGraphData(pendingGraph);
+    setUploadedDoc(pendingUpload);
+    setActiveTab("financial");
+    setStep("result");
+  }, [pendingResult, pendingGraph, pendingUpload, setCaseDetail, setGraphData, setUploadedDoc, setActiveTab, setStep]);
+
   async function handleRunVerification() {
     setErrorMessage(null);
     setGuardMessage(null);
@@ -609,10 +645,13 @@ export function NexusProofApp() {
 
     setIsSubmitting(true);
     setScanIndex(0);
+    setPendingResult(null);
+    setPendingGraph(null);
+    setPendingUpload(null);
     setStep("scanning");
 
     try {
-      const minWait = new Promise((resolve) => setTimeout(resolve, 1650));
+      const minWait = new Promise((resolve) => setTimeout(resolve, 1100));
 
       if (intakeMode === "file" && selectedFile) {
         setLastSourceKind("file");
@@ -620,7 +659,7 @@ export function NexusProofApp() {
           uploadDocument(selectedFile, undefined, excludedDbs),
           minWait,
         ]);
-        setUploadedDoc(uploadRes);
+        setPendingUpload(uploadRes);
         const resolvedCaseId =
           uploadRes.linked_case_id || uploadRes.live_case_detail?.case_id || "";
         let detail = uploadRes.live_case_detail || null;
@@ -633,14 +672,12 @@ export function NexusProofApp() {
         if (!detail) {
           throw new Error("Could not produce verification result for the uploaded document.");
         }
-        setCaseDetail(detail);
         let resolvedGraph: GraphResponse | null = null;
         try {
           resolvedGraph = await fetchGraph({
             caseId: detail.case_id,
             excludedDbs,
           });
-          setGraphData(resolvedGraph);
         } catch {
           resolvedGraph = {
             total_nodes_in_graph: detail.node_details.length,
@@ -651,8 +688,9 @@ export function NexusProofApp() {
             nodes: detail.node_details,
             edges: detail.edges,
           };
-          setGraphData(resolvedGraph);
         }
+        setPendingGraph(resolvedGraph);
+        setPendingResult(detail);
         recordVerificationRun({
           sourceKind: "file",
           sourceLabel: selectedFile.name,
@@ -664,6 +702,7 @@ export function NexusProofApp() {
         fetchConnectorStatus()
           .then((res) => setConnectorStatus(res))
           .catch(() => {});
+        setDashboardRefreshKey((k) => k + 1);
         logAuditEvent({
           action_type: "DOCUMENT_VERIFIED",
           target_id: detail.case_id,
@@ -682,7 +721,7 @@ export function NexusProofApp() {
           }),
           minWait,
         ]);
-        setUploadedDoc(manualRes);
+        setPendingUpload(manualRes);
         if (manualRes.structured_intake) {
           setStructuredPreview(manualRes.structured_intake);
         }
@@ -696,14 +735,12 @@ export function NexusProofApp() {
         if (!detail) {
           throw new Error("AI Reasoning completed, but no structured verification dossier returned.");
         }
-        setCaseDetail(detail);
         let resolvedGraph: GraphResponse | null = null;
         try {
           resolvedGraph = await fetchGraph({
             caseId: detail.case_id,
             excludedDbs,
           });
-          setGraphData(resolvedGraph);
         } catch {
           resolvedGraph = {
             total_nodes_in_graph: detail.node_details.length,
@@ -714,8 +751,9 @@ export function NexusProofApp() {
             nodes: detail.node_details,
             edges: detail.edges,
           };
-          setGraphData(resolvedGraph);
         }
+        setPendingGraph(resolvedGraph);
+        setPendingResult(detail);
         recordVerificationRun({
           sourceKind: "manual",
           sourceLabel:
@@ -729,6 +767,7 @@ export function NexusProofApp() {
         fetchConnectorStatus()
           .then((res) => setConnectorStatus(res))
           .catch(() => {});
+        setDashboardRefreshKey((k) => k + 1);
         logAuditEvent({
           action_type: "MANUAL_REPORT_VERIFIED",
           target_id: detail.case_id,
@@ -736,9 +775,6 @@ export function NexusProofApp() {
           details: { active_dbs: activeDbCount },
         }).catch(() => {});
       }
-
-      setActiveTab("financial");
-      setStep("result");
     } catch (err) {
       setStep("intake");
       setErrorMessage(
@@ -863,6 +899,7 @@ export function NexusProofApp() {
         target_id: reviewId,
         summary: `Investigator set ${reviewId} to ${decision} (${historyMode}) in ${caseDetail.case_id}`,
       }).catch(() => {});
+      setDashboardRefreshKey((k) => k + 1);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Failed to update identity review.");
     } finally {
@@ -882,39 +919,62 @@ export function NexusProofApp() {
     await handleInlineReview(nextAction.reviewId, nextAction.nextDecision, "redo", nextAction);
   }
 
+  function updatePolicyConfig(nextPolicy: EnginePolicyConfig) {
+    setPolicy(nextPolicy);
+    try {
+      window.localStorage.setItem(POLICY_STORAGE_KEY, JSON.stringify(nextPolicy));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  async function handleOpenCaseFromDashboard(caseId: string) {
+    setErrorMessage(null);
+    setGuardMessage(null);
+    setOpeningCaseId(caseId);
+    try {
+      const [detail, graph] = await Promise.all([
+        fetchCaseDetail(caseId, excludedDbs),
+        fetchGraph({ caseId, excludedDbs }),
+      ]);
+      setLastSourceKind("file");
+      setCaseDetail(detail);
+      setGraphData(graph);
+      setUploadedDoc(null);
+      setActiveTab("financial");
+      setCaseReviews([]);
+      setReviewUndoStack([]);
+      setReviewRedoStack([]);
+      setPiiUnmasked(false);
+      setUnmaskAuditReceipt(null);
+      setStep("result");
+      setView("verify");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      setView("verify");
+      setErrorMessage(err instanceof Error ? err.message : "Unable to open this case.");
+    } finally {
+      setOpeningCaseId(null);
+    }
+  }
+
   function handleResetToIntake() {
+    setView("verify");
     setStep("intake");
     setErrorMessage(null);
     setGuardMessage(null);
     setCaseReviews([]);
     setReviewUndoStack([]);
     setReviewRedoStack([]);
+    setPiiUnmasked(false);
+    setUnmaskAuditReceipt(null);
   }
 
-  // Build preview cards during Step 2 scan animation
-  const scanningCards: DatabaseVerificationCard[] = ALL_DATABASE_OPTIONS.map((opt) => {
-    const dbMeta = getDatabaseDisplayMeta(opt.dbCode, lang);
-    return {
-      db_id: opt.dbCode,
-      db_code: opt.dbCode,
-      db_title: dbMeta.label,
-      clean_title: dbMeta.label,
-      clean_title_bn: opt.labelBn,
-      portal_name: dbMeta.shortCode,
-      access_tier: opt.tier,
-      csv_file: `${opt.dbCode.toLowerCase()}.csv`,
-      domain_color: opt.accentHex,
-      scan_ticker: dbMeta.desc,
-      status: excludedDbs.includes(opt.dbCode) ? "restricted_avoided" : "verified_clean",
-      badge_text: excludedDbs.includes(opt.dbCode) ? t.dbExcludedStatus : t.scanningNow,
-      matched_record_ids: [],
-      matched_attributes_count: 0,
-      match_confidence_pct: 100,
-      simple_finding_en: opt.descEn,
-      simple_finding_bn: opt.descBn,
-      finding_summary: dbMeta.desc,
-    };
-  });
+  const dashText = getDashboardText(lang);
+  const navItems: Array<{ id: "verify" | "dashboard"; label: string; icon: typeof ShieldCheck }> = [
+    { id: "verify", label: dashText.navVerify, icon: ShieldCheck },
+    { id: "dashboard", label: dashText.navDashboard, icon: LayoutDashboard },
+  ];
 
   const banner = caseDetail?.decision_banner;
   const urgency = banner?.urgency_level || "audit_recommended";
@@ -941,10 +1001,12 @@ export function NexusProofApp() {
     <MotionConfig reducedMotion="user">
       <div
         dir={lang === "ar" ? "rtl" : "ltr"}
-        className="min-h-screen flex flex-col text-[#1C1A17] bg-gradient-to-b from-[#FAFBFD] via-[#F3F5F9] to-[#E9EDF4]"
+        className="relative min-h-screen flex flex-col text-[#0F1A3A]"
       >
+        <AmbientBackground />
+        <SpotlightTracker />
         {/* Fixed-Position Full-Width Header — Never Moves on Scroll */}
-        <header className="fixed top-0 left-0 right-0 z-40 w-full border-b border-slate-200/90 bg-white/95 backdrop-blur-md shadow-xs">
+        <header className="app-header fixed top-0 left-0 right-0 z-40 w-full">
           <div className="w-full px-3 sm:px-8 lg:px-12 h-[64px] sm:h-[78px] flex items-center justify-between flex-nowrap gap-2 sm:gap-6">
             <motion.button
               type="button"
@@ -956,6 +1018,46 @@ export function NexusProofApp() {
             >
               <NexusLogo lang={lang} snapPhase={snapState?.phase ?? null} />
             </motion.button>
+
+            <nav
+              aria-label="Primary"
+              className="hidden md:flex flex-1 justify-center"
+            >
+              <div className="inline-flex items-center gap-1 rounded-2xl border border-white/15 bg-white/[0.07] p-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = view === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setView(item.id);
+                        if (item.id === "dashboard") {
+                          setDashboardRefreshKey((k) => k + 1);
+                        }
+                      }}
+                      aria-current={active ? "page" : undefined}
+                      className={`relative inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer transition-colors ${
+                        active ? "text-white" : "text-sky-100/80 hover:text-white"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="nav-pill-desktop"
+                          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                          className="absolute inset-0 rounded-xl bg-gradient-to-b from-[#3C6BFF] to-[#2346C8] shadow-[0_8px_18px_-8px_rgba(60,107,255,0.9),inset_0_1px_0_rgba(255,255,255,0.3)]"
+                        />
+                      )}
+                      <span className="relative z-10 inline-flex items-center gap-2">
+                        <Icon className="h-3.5 w-3.5" />
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
 
             <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               {/* API Backend Switcher Button */}
@@ -970,11 +1072,11 @@ export function NexusProofApp() {
                   setApiPingMsg("");
                   setApiModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-slate-700 hover:border-emerald-500 shadow-xs cursor-pointer select-none"
-                title="API Server Settings (Kaggle GPU / Render / Local)"
+                className="header-btn inline-flex items-center gap-1.5 rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold cursor-pointer select-none"
+                title="Server Connection Settings"
               >
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                <Server className="h-3.5 w-3.5 text-emerald-600" />
+                <span className="h-2 w-2 rounded-full bg-emerald-400 ring-pulse" />
+                <Server className="h-3.5 w-3.5 text-emerald-300" />
                 <span className="hidden md:inline font-mono text-[11px]">API</span>
               </motion.button>
 
@@ -984,14 +1086,14 @@ export function NexusProofApp() {
                 whileTap={{ scale: 0.96 }}
                 transition={springSnappy}
                 onClick={() => setHistoryOpen(true)}
-                className="inline-flex items-center gap-1 sm:gap-1.5 rounded-xl border border-slate-200 bg-white px-2 sm:px-3.5 py-1.5 sm:py-2 text-xs font-bold text-[#1C1A17] hover:border-[#D99B26] shadow-xs cursor-pointer"
+                className="header-btn inline-flex items-center gap-1 sm:gap-1.5 rounded-xl px-2 sm:px-3.5 py-1.5 sm:py-2 text-xs font-bold cursor-pointer"
                 title={`${runHistory.length} verification runs`}
               >
-                <History className="h-3.5 w-3.5 text-[#C68B1C]" />
+                <History className="h-3.5 w-3.5 text-amber-300" />
                 <span className="hidden sm:inline">
                   {t.runHistory}
                 </span>
-                <span className="rounded-md bg-[#0B0F12] px-1.5 py-0.5 text-[11px] font-mono tabular-nums text-[#F5C451] leading-none">
+                <span className="rounded-md bg-sky-400/90 px-1.5 py-0.5 text-[11px] font-mono tabular-nums text-[#0B1638] font-bold leading-none">
                   {runHistory.length}
                 </span>
               </motion.button>
@@ -1009,13 +1111,13 @@ export function NexusProofApp() {
                         whileTap={{ scale: 0.96 }}
                         transition={springSnappy}
                         onClick={() => setLangMenuOpen(!langMenuOpen)}
-                        className="inline-flex h-[34px] sm:h-[38px] items-center gap-1.5 sm:gap-2 rounded-xl border border-[#E4E0D8] bg-white px-2 sm:px-3 py-1.5 text-xs font-bold text-[#1C1A17] hover:border-[#D99B26] shadow-xs cursor-pointer select-none"
+                        className="header-btn inline-flex h-[34px] sm:h-[38px] items-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-3 py-1.5 text-xs font-bold cursor-pointer select-none"
                       >
                         <CountryFlag code={currentLangObj.code} className="h-3.5 w-5 rounded-xs shadow-xs shrink-0" />
                         <span className="sm:hidden font-semibold">{currentLangObj.code.toUpperCase()}</span>
                         <span className="hidden sm:inline font-semibold">{currentLangObj.nativeName}</span>
                         <ChevronDown
-                          className={`h-3.5 w-3.5 text-[#5C564E] transition-transform duration-200 ${
+                          className={`h-3.5 w-3.5 text-sky-200 transition-transform duration-200 ${
                             langMenuOpen ? "rotate-180" : ""
                           }`}
                         />
@@ -1033,7 +1135,7 @@ export function NexusProofApp() {
                               animate={{ opacity: 1, y: 0, scale: 1 }}
                               exit={{ opacity: 0, y: 4, scale: 0.96 }}
                               transition={springSnappy}
-                              className="absolute ltr:right-0 rtl:left-0 top-[42px] sm:top-[44px] z-50 w-52 max-w-[calc(100vw-1.5rem)] max-h-[75vh] overflow-y-auto rounded-2xl border border-[#E4E0D8] bg-white p-1.5 shadow-xl space-y-0.5"
+                              className="absolute ltr:right-0 rtl:left-0 top-[42px] sm:top-[44px] z-50 w-52 max-w-[calc(100vw-1.5rem)] max-h-[75vh] overflow-y-auto rounded-2xl border border-[#DCE3F1] bg-white p-1.5 shadow-xl space-y-0.5"
                             >
                               {SUPPORTED_LANGUAGES.map((opt) => {
                                 const active = lang === opt.code;
@@ -1047,8 +1149,8 @@ export function NexusProofApp() {
                                     }}
                                     className={`w-full flex items-center justify-between px-3 py-2 text-xs font-bold rounded-xl cursor-pointer transition-colors ${
                                       active
-                                        ? "bg-[#0B0F12] text-white"
-                                        : "text-[#1C1A17] hover:bg-[#F5F4F0]"
+                                        ? "bg-[#13245F] text-white"
+                                        : "text-[#0F1A3A] hover:bg-[#EEF2FA]"
                                     }`}
                                   >
                                     <span className="flex items-center gap-2.5">
@@ -1057,7 +1159,7 @@ export function NexusProofApp() {
                                     </span>
                                     <span
                                       className={`text-[10px] font-mono ${
-                                        active ? "text-[#F5C451]" : "text-[#787166]"
+                                        active ? "text-white" : "text-[#6A7592]"
                                       }`}
                                     >
                                       {opt.name}
@@ -1075,10 +1177,42 @@ export function NexusProofApp() {
               </div>
             </div>
           </div>
+          <nav aria-label="Primary" className="md:hidden px-3 pb-2.5">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/15 bg-white/[0.07] p-1">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = view === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setView(item.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={`relative inline-flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold cursor-pointer transition-colors ${
+                      active ? "text-white" : "text-sky-100/80"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="nav-pill-mobile"
+                        transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                        className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#3C6BFF] to-[#2346C8]"
+                      />
+                    )}
+                    <span className="relative z-10 inline-flex items-center gap-2">
+                      <Icon className="h-3.5 w-3.5" />
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+          <ScrollProgress />
         </header>
 
         {/* Spacer to offset fixed header height */}
-        <div className="h-[64px] sm:h-[78px] shrink-0" />
+        <div className="h-[110px] md:h-[78px] shrink-0" />
 
         <ThanosSnapOverlay phase={snapState?.phase ?? null} seq={snapState?.seq ?? 0} />
 
@@ -1091,24 +1225,24 @@ export function NexusProofApp() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setHistoryOpen(false)}
-                className="fixed inset-0 z-50 bg-[#0B0F12]/40 backdrop-blur-xs"
+                className="fixed inset-0 z-50 bg-[#13245F]/35 backdrop-blur-xs"
               />
               <motion.aside
                 initial={{ x: "100%" }}
                 animate={{ x: 0 }}
                 exit={{ x: "100%" }}
                 transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-[min(100vw,28rem)] border-l border-[#E4E0D8] bg-[#FAF9F6] shadow-2xl flex flex-col"
+                className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-[min(100vw,28rem)] border-l border-[#DCE3F1] bg-[#F5F8FE] shadow-2xl flex flex-col"
               >
-                <div className="flex items-center justify-between border-b border-[#E4E0D8] bg-white px-4 sm:px-5 py-3.5 sm:py-4">
+                <div className="flex items-center justify-between border-b border-[#DCE3F1] bg-white px-4 sm:px-5 py-3.5 sm:py-4">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
                       <History className="h-4 w-4 text-[#C68B1C]" />
-                      <h3 className="text-base font-bold text-[#1C1A17]">
+                      <h3 className="text-base font-bold text-[#0F1A3A]">
                         {t.historyHeading}
                       </h3>
                     </div>
-                    <p className="text-xs text-[#5C564E] font-mono tabular-nums">
+                    <p className="text-xs text-[#4A5578] font-mono tabular-nums">
                       {`${t.totalRunsLabel}: ${totalRuns} • ${t.savedLabel}: ${runHistory.length}`}
                     </p>
                   </div>
@@ -1134,12 +1268,12 @@ export function NexusProofApp() {
 
                 <div className="flex-1 overflow-y-auto p-4 space-y-3">
                   {runHistory.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-[#D9D4CA] bg-white p-6 text-center space-y-2">
-                      <Clock className="mx-auto h-7 w-7 text-[#8C857B]" />
-                      <p className="text-sm font-semibold text-[#1C1A17]">
+                    <div className="rounded-2xl border border-dashed border-[#CBD4E8] bg-white p-6 text-center space-y-2">
+                      <Clock className="mx-auto h-7 w-7 text-[#8691AC]" />
+                      <p className="text-sm font-semibold text-[#0F1A3A]">
                         {t.noHistory}
                       </p>
-                      <p className="text-xs text-[#5C564E]">
+                      <p className="text-xs text-[#4A5578]">
                         {t.noHistorySub}
                       </p>
                     </div>
@@ -1153,22 +1287,22 @@ export function NexusProofApp() {
                           initial={{ opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
                           className={`rounded-2xl border p-4 bg-white space-y-2.5 shadow-xs ${
-                            isCurrent ? "border-[#059669] ring-2 ring-[#A7F3D0]/50" : "border-[#E4E0D8]"
+                            isCurrent ? "border-[#059669] ring-2 ring-[#A7F3D0]/50" : "border-[#DCE3F1]"
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <span className="rounded-md bg-[#0B0F12] px-2 py-0.5 text-[11px] font-bold font-mono text-[#F5C451]">
+                              <span className="rounded-md bg-[#13245F] px-2 py-0.5 text-[11px] font-bold font-mono text-white">
                                 Run #{entry.runNumber}
                               </span>
-                              <span className="rounded-full border border-[#E4E0D8] bg-[#FAF9F6] px-2 py-0.5 text-[11px] font-semibold text-[#5C564E]">
+                              <span className="rounded-full border border-[#DCE3F1] bg-[#F5F8FE] px-2 py-0.5 text-[11px] font-semibold text-[#4A5578]">
                                 {entry.sourceKind === "file" ? t.fileOcrBadge : t.aiTextBadge}
                               </span>
-                              <span className="text-[11px] font-mono text-[#787166]">
+                              <span className="text-[11px] font-mono text-[#6A7592]">
                                 {entry.activeDbCount}/6 DBs
                               </span>
                             </div>
-                            <span className="text-[11px] text-[#787166]">
+                            <span className="text-[11px] text-[#6A7592]">
                               {formatRunTimestamp(entry.timestampIso, lang)}
                             </span>
                           </div>
@@ -1177,7 +1311,7 @@ export function NexusProofApp() {
                             <p className="text-xs font-mono text-[#047857] truncate">
                               {entry.sourceLabel}
                             </p>
-                            <p className="text-sm font-bold text-[#1C1A17] line-clamp-2">
+                            <p className="text-sm font-bold text-[#0F1A3A] line-clamp-2">
                               {lang === "bn" ? entry.titleBn || entry.titleEn : entry.titleEn}
                             </p>
                           </div>
@@ -1205,7 +1339,7 @@ export function NexusProofApp() {
                                 whileTap={{ scale: 0.9 }}
                                 transition={springSnappy}
                                 onClick={() => handleDeleteHistoryItem(entry.runId)}
-                                className="rounded-lg border border-[#E4E0D8] p-1.5 text-[#787166] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#B91C1C] cursor-pointer"
+                                className="rounded-lg border border-[#DCE3F1] p-1.5 text-[#6A7592] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#B91C1C] cursor-pointer"
                                 aria-label="Delete history item"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -1224,47 +1358,168 @@ export function NexusProofApp() {
 
         {/* Main Workspace */}
         <main
-          className={`mx-auto w-full max-w-[1440px] flex-1 min-w-0 px-3 sm:px-8 lg:px-12 py-5 sm:py-10 ${
+          className={`relative z-10 mx-auto w-full max-w-[1440px] flex-1 min-w-0 px-3 sm:px-8 lg:px-12 py-5 sm:py-10 ${
             snapState?.phase ? `thanos-${snapState.phase}` : ""
           }`}
         >
+          {sealVerificationBanner && (
+            <div
+              className={`mb-5 rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 shadow-xs ${
+                sealVerificationBanner.valid
+                  ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                  : "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]"
+              }`}
+            >
+              <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold min-w-0">
+                <ShieldCheck className="h-5 w-5 shrink-0" />
+                <span className="wrap-anywhere">
+                  {lang === "bn"
+                    ? sealVerificationBanner.message_bn
+                    : sealVerificationBanner.message_en}
+                </span>
+              </div>
+              <CloseIconButton
+                ariaLabel="Dismiss QR verification result"
+                onClick={() => setSealVerificationBanner(null)}
+              />
+            </div>
+          )}
+
+          {view === "dashboard" && (
+            <motion.div
+              key="dashboard-view"
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <Dashboard
+                lang={lang}
+                openingCaseId={openingCaseId}
+                refreshKey={dashboardRefreshKey}
+                onDataChanged={() => setDashboardRefreshKey((k) => k + 1)}
+                onOpenCase={handleOpenCaseFromDashboard}
+              />
+            </motion.div>
+          )}
+
+          <div hidden={view === "dashboard"}>
           <AnimatePresence mode="wait">
             {step === "intake" && (
               <motion.section
                 key="step-intake"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.2 }}
+                initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -14, scale: 0.99 }}
+                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                 className="space-y-5 sm:space-y-6"
               >
-                {/* Concise Hero Title */}
-                <div className="max-w-3xl space-y-1.5 sm:min-h-[96px]">
-                  <h2 className="text-xl sm:text-3xl font-bold tracking-tight text-[#1C1A17] leading-snug">
-                    {t.heroTitle}
-                  </h2>
-                  <p className="text-xs sm:text-base text-[#5C564E] leading-relaxed">
-                    {t.heroDesc}
-                  </p>
-                </div>
+                {/* 3D hero stage: the six registries orbit the verification core */}
+                <HeroStage
+                  lang={lang}
+                  title={t.heroTitle}
+                  description={t.heroDesc}
+                  excludedDbs={excludedDbs}
+                  paused={view === "dashboard" || step !== "intake"}
+                  badges={[
+                    { icon: Lock, label: u.zeroCopyActive },
+                    { icon: ShieldCheck, label: t.piiAutoMasked },
+                    {
+                      icon: Database,
+                      label:
+                        lang === "bn"
+                          ? `${activeDbCount}/৬ মূল + ৪ গ্লোবাল রেজিস্ট্রি সক্রিয়`
+                          : `${activeDbCount}/6 Core + 4 Global Registries Active`,
+                    },
+                  ]}
+                />
 
                 {/* Main Intake Card */}
+                <Reveal y={44} tilt={9} delay={0.15} className="relative z-10">
                 <div className="rounded-2xl sm:rounded-3xl card-executive p-4 sm:p-8 space-y-5 sm:space-y-6">
+                  {/* Primary Core Workflow (Forensic Audit) + Specialized Sub-Modes */}
+                  {(() => {
+                    const isForensic = policy.mission === "forensic_audit";
+                    const subMissions: Array<{
+                      id: WorkflowMission;
+                      label: string;
+                      icon: React.ComponentType<{ className?: string }>;
+                    }> = [
+                      { id: "pre_award_clearance", label: u.missionPreAward, icon: Zap },
+                      { id: "pension_noc", label: u.missionPension, icon: Award },
+                      { id: "subsidy_shield", label: u.missionSubsidy, icon: FileCheck2 },
+                    ];
+                    return (
+                      <div className="space-y-2.5 pb-3 border-b border-[#E8EDF8]">
+                        <div className="flex flex-wrap items-center justify-between gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => updatePolicyConfig({ ...policy, mission: "forensic_audit" })}
+                            className={`inline-flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all duration-150 cursor-pointer border ${
+                              isForensic
+                                ? "pill-active text-white border-transparent shadow-sm"
+                                : "bg-[#F5F8FE] text-[#0F1A3A] border-[#C6D0E6] hover:border-[#2B59E8]"
+                            }`}
+                          >
+                            <Scale className={`h-4 w-4 shrink-0 ${isForensic ? "text-[#BAE6FD]" : "text-[#2B59E8]"}`} />
+                            <span>{u.missionForensic}</span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider ${
+                                isForensic
+                                  ? "bg-white/20 text-white"
+                                  : "bg-[#E8EDF8] text-[#13245F]"
+                              }`}
+                            >
+                              {lang === "bn" ? "মূল ইঞ্জিন" : "Core"}
+                            </span>
+                          </button>
+
+                          <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#047857]">
+                            <Lock className="h-3 w-3" />
+                            <span>{u.zeroCopyActive}</span>
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-[#6A7592] mr-1">
+                            {lang === "bn" ? "সহায়ক দ্রুত মোড:" : "Specialized sub-modes:"}
+                          </span>
+                          {subMissions.map((m) => {
+                            const Icon = m.icon;
+                            const active = policy.mission === m.id;
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => updatePolicyConfig({ ...policy, mission: m.id })}
+                                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer border ${
+                                  active
+                                    ? "bg-[#13245F] text-white border-[#13245F] shadow-xs"
+                                    : "bg-white text-[#4A5578] border-[#DCE3F1] hover:border-[#9DB0E6] hover:text-[#0F1A3A]"
+                                }`}
+                              >
+                                <Icon className="h-3.5 w-3.5 shrink-0" />
+                                <span>{m.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {/* Intake Mode Switcher */}
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex min-h-[44px] items-stretch sm:items-center rounded-2xl bg-[#EEECE6] p-1 border border-[#E4E0D8]">
+                    <div className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex min-h-[44px] items-stretch sm:items-center rounded-2xl bg-[#E8EDF8] p-1 border border-[#DCE3F1]">
                       {(
                         [
                           {
                             id: "file" as const,
                             icon: UploadCloud,
-                            ambient: undefined,
                             label: t.uploadTab,
                           },
                           {
                             id: "manual" as const,
                             icon: Sparkles,
-                            ambient: "orbit" as const,
                             label: t.manualTab,
                           },
                         ] as const
@@ -1272,45 +1527,31 @@ export function NexusProofApp() {
                         const Icon = tab.icon;
                         const active = intakeMode === tab.id;
                         return (
-                          <motion.button
+                          <button
                             key={tab.id}
                             type="button"
-                            whileHover={{ y: -1 }}
-                            whileTap={{ scale: 0.96 }}
-                            transition={springSnappy}
                             onClick={() => {
                               setIntakeMode(tab.id);
                               setErrorMessage(null);
                             }}
-                            className="relative min-h-[36px] inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold cursor-pointer"
+                            className={`min-h-[36px] inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold transition-all duration-150 cursor-pointer ${
+                              active
+                                ? "pill-active text-white shadow-xs"
+                                : "text-[#4A5578] hover:text-[#0F1A3A]"
+                            }`}
                           >
-                            {active && (
-                              <motion.span
-                                layoutId="intake-mode-pill"
-                                transition={springSnappy}
-                                className="absolute inset-0 rounded-xl bg-[#0B0F12] shadow-xs"
-                              />
-                            )}
-                            <span
-                              className={`relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2 text-center leading-tight whitespace-normal sm:whitespace-nowrap ${
-                                active ? "text-white" : "text-[#5C564E] hover:text-[#1C1A17]"
+                            <Icon
+                              className={`h-4 w-4 ${
+                                active && tab.id === "manual" ? "text-[#BAE6FD]" : ""
                               }`}
-                            >
-                              <AnimatedIcon variant="lift" ambient={tab.ambient}>
-                                <Icon
-                                  className={`h-4 w-4 ${
-                                    active && tab.id === "manual" ? "text-[#FBBF24]" : ""
-                                  }`}
-                                />
-                              </AnimatedIcon>
-                              <span>{tab.label}</span>
-                            </span>
-                          </motion.button>
+                            />
+                            <span>{tab.label}</span>
+                          </button>
                         );
                       })}
                     </div>
 
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C564E]">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5578]">
                       <Lock className="h-3.5 w-3.5 text-[#059669]" />
                       {t.piiAutoMasked}
                     </span>
@@ -1359,7 +1600,7 @@ export function NexusProofApp() {
                               ? "border-[#059669]/50 bg-[#ECFDF5]/40"
                               : isDragging
                               ? "border-[#C68B1C] bg-[#FDF8EE]"
-                              : "border-[#D5D0C5] bg-[#FAF9F6] hover:border-[#0B0F12] hover:bg-[#FDF8EE]/40 cursor-pointer"
+                              : "border-[#C6D0E6] bg-[#F5F8FE] hover:border-[#13245F] hover:bg-[#FDF8EE]/40 cursor-pointer"
                           }`}
                         >
                           {selectedFile ? (
@@ -1369,10 +1610,10 @@ export function NexusProofApp() {
                                   <FileText className="h-6 w-6" />
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="text-sm sm:text-base font-bold text-[#1C1A17] truncate">
+                                  <p className="text-sm sm:text-base font-bold text-[#0F1A3A] truncate">
                                     {selectedFile.name}
                                   </p>
-                                  <p className="text-xs text-[#5C564E] font-mono">
+                                  <p className="text-xs text-[#4A5578] font-mono">
                                     {formatFileSize(selectedFile.size)} &bull; {t.fileReadySub}
                                   </p>
                                 </div>
@@ -1388,7 +1629,7 @@ export function NexusProofApp() {
                                     e.stopPropagation();
                                     fileInputRef.current?.click();
                                   }}
-                                  className="rounded-xl border border-[#E4E0D8] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1A17] hover:bg-[#FAF9F6] cursor-pointer"
+                                  className="rounded-xl border border-[#DCE3F1] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F1A3A] hover:bg-[#F5F8FE] cursor-pointer"
                                 >
                                   {t.changeFile}
                                 </motion.button>
@@ -1404,15 +1645,15 @@ export function NexusProofApp() {
                           ) : (
                             <div className="flex flex-col items-center text-center gap-3">
                               <AnimatedIcon variant="lift" ambient="float">
-                                <div className="h-14 w-14 rounded-2xl bg-[#0B0F12] text-[#FBBF24] flex items-center justify-center shadow-sm">
+                                <div className="h-14 w-14 rounded-2xl bg-[#13245F] text-[#BAE6FD] flex items-center justify-center shadow-sm">
                                   <UploadCloud className="h-7 w-7" />
                                 </div>
                               </AnimatedIcon>
                               <div className="space-y-1">
-                                <p className="text-sm sm:text-base font-bold text-[#1C1A17]">
+                                <p className="text-sm sm:text-base font-bold text-[#0F1A3A]">
                                   {t.dropFile}
                                 </p>
-                                <p className="text-xs sm:text-sm text-[#5C564E]">
+                                <p className="text-xs sm:text-sm text-[#4A5578]">
                                   {t.dropSub}
                                 </p>
                               </div>
@@ -1427,12 +1668,12 @@ export function NexusProofApp() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.16 }}
-                        className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] p-5 space-y-4"
+                        className="rounded-2xl border border-[#DCE3F1] bg-[#F5F8FE] p-5 space-y-4"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <PenLine className="h-4 w-4 text-[#9A6B12]" />
-                            <h3 className="text-sm font-bold text-[#1C1A17]">
+                            <h3 className="text-sm font-bold text-[#0F1A3A]">
                               {t.fieldReportTitle}
                             </h3>
                           </div>
@@ -1455,7 +1696,7 @@ export function NexusProofApp() {
                           value={manualTitle}
                           onChange={(e) => setManualTitle(e.target.value)}
                           placeholder={t.manualTitlePlaceholder}
-                          className="w-full rounded-xl border border-[#E4E0D8] bg-white px-4 py-2.5 text-sm text-[#1C1A17] placeholder:text-[#787166] focus:border-[#0B0F12] focus:outline-none"
+                          className="w-full rounded-xl border border-[#DCE3F1] bg-white px-4 py-2.5 text-sm text-[#0F1A3A] placeholder:text-[#6A7592] focus:border-[#13245F] focus:outline-none"
                         />
 
                         <textarea
@@ -1466,7 +1707,7 @@ export function NexusProofApp() {
                             setStructuredPreview(null);
                           }}
                           placeholder={t.manualPlaceholder}
-                          className="w-full rounded-xl border border-[#E4E0D8] bg-white p-4 text-sm text-[#1C1A17] placeholder:text-[#787166] focus:border-[#0B0F12] focus:outline-none leading-relaxed"
+                          className="w-full rounded-xl border border-[#DCE3F1] bg-white p-4 text-sm text-[#0F1A3A] placeholder:text-[#6A7592] focus:border-[#13245F] focus:outline-none leading-relaxed"
                         />
 
                         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1485,7 +1726,7 @@ export function NexusProofApp() {
                               {previewLoading ? t.previewing : t.previewBtn}
                             </span>
                           </motion.button>
-                          <span className="text-xs text-[#787166]">
+                          <span className="text-xs text-[#6A7592]">
                             {t.previewSub}
                           </span>
                         </div>
@@ -1501,23 +1742,23 @@ export function NexusProofApp() {
                                 {t.aiPreviewTitle}
                               </span>
                               <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                                <span className="rounded-full bg-white border border-[#EADBC0] px-2.5 py-0.5 font-bold text-[#1C1A17]">
+                                <span className="rounded-full bg-white border border-[#EADBC0] px-2.5 py-0.5 font-bold text-[#0F1A3A]">
                                   Score: {structuredPreview.input_quality_score}%
                                 </span>
                                 {previewStats && (
-                                  <span className="rounded-full bg-white border border-[#E4E0D8] px-2.5 py-0.5 text-[#5C564E]">
+                                  <span className="rounded-full bg-white border border-[#DCE3F1] px-2.5 py-0.5 text-[#4A5578]">
                                     {previewStats.entities} entities &bull; {previewStats.relationships}{" "}
                                     links
                                   </span>
                                 )}
                               </div>
                             </div>
-                            <p className="text-xs sm:text-sm text-[#1C1A17]">
+                            <p className="text-xs sm:text-sm text-[#0F1A3A]">
                               {lang === "bn"
                                 ? structuredPreview.normalized_summary_bn
                                 : structuredPreview.normalized_summary_en}
                             </p>
-                            <pre className="whitespace-pre-wrap rounded-xl border border-[#EADBC0] bg-white p-3 font-mono text-xs text-[#1C1A17] max-h-44 overflow-y-auto">
+                            <pre className="whitespace-pre-wrap rounded-xl border border-[#EADBC0] bg-white p-3 font-mono text-xs text-[#0F1A3A] max-h-44 overflow-y-auto">
                               {structuredPreview.structured_report_text}
                             </pre>
                           </motion.div>
@@ -1526,174 +1767,191 @@ export function NexusProofApp() {
                     )}
                   </AnimatePresence>
 
-                  {/* Custom 1–6 Database Selector & Live Registry Telemetry */}
-                  <div className="space-y-3 pt-2 border-t border-[#EEECE6]">
-                    {/* Clear Mode + Output Destination + Registry Status Strip */}
-                    <div className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B0F12] px-2.5 py-1 font-bold text-[#F5C451]">
-                          <Activity className="h-3.5 w-3.5 text-[#10B981]" />
+                  {/* Compact Mesh Telemetry Strip & Collapsible 1–6 DB Selector */}
+                  <div className="space-y-3 pt-2 border-t border-[#E8EDF8]">
+                    <div className="rounded-2xl border border-[#DCE3F1] bg-[#F5F8FE] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#047857]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse" />
+                          {lang === "bn"
+                            ? `${activeDbCount}/৬ মূল + ৪ গ্লোবাল রেজিস্ট্রি সক্রিয়`
+                            : `${activeDbCount}/6 Core + 4 Global Registries Active`}
+                        </span>
+                        <span className="text-[#4A5578] font-medium truncate">
                           {intakeMode === "file" ? t.modeFileBadge : t.modeAiBadge}
                         </span>
-                        <span className="text-[#5C564E] font-medium">
-                          {t.outputSummaryStrip}
-                        </span>
                       </div>
 
-                      <div className="flex items-center gap-2 font-mono text-[11px]">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 font-bold text-[#047857]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse" />
-                          {connectorStatus
-                            ? `${connectorStatus.connected_count}/6 ${t.registriesOnline}`
-                            : t.checkingRegistryLinks}
-                        </span>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowDbScope((v) => !v)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE3F1] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F1A3A] hover:border-[#13245F] cursor-pointer"
+                      >
+                        <Database className="h-3.5 w-3.5 text-[#4A5578]" />
+                        <span>{lang === "bn" ? "রেজিস্ট্রি কাস্টমাইজ" : "Customize"}</span>
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 text-[#4A5578] transition-transform duration-200 ${
+                            showDbScope ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h3 className="text-sm sm:text-base font-bold text-[#1C1A17]">
-                          {t.dbScopeHeading}
-                        </h3>
-                        <p className="text-xs text-[#5C564E] mt-0.5">
-                          {t.dbScopeSub}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <motion.button
-                          type="button"
-                          whileHover={{ y: -1 }}
-                          whileTap={{ scale: 0.95 }}
-                          transition={springSnappy}
-                          onClick={() => applyPreset(ALL_DATABASE_OPTIONS.map((d) => d.dbCode))}
-                          className="rounded-lg border border-[#E4E0D8] bg-[#FAF9F6] px-2.5 py-1 text-xs font-semibold text-[#1C1A17] hover:bg-[#EEECE6] cursor-pointer"
+                    <AnimatePresence initial={false}>
+                      {showDbScope && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="overflow-hidden space-y-3 pt-1"
                         >
-                          {t.all6}
-                        </motion.button>
-                        <motion.button
-                          type="button"
-                          whileHover={{ y: -1 }}
-                          whileTap={{ scale: 0.95 }}
-                          transition={springSnappy}
-                          onClick={() => applyPreset(PUBLIC_AUDIT_THREE_IDS)}
-                          className="rounded-lg border border-[#E4E0D8] bg-[#FAF9F6] px-2.5 py-1 text-xs font-semibold text-[#1C1A17] hover:bg-[#EEECE6] cursor-pointer"
-                        >
-                          {t.publicAudit3}
-                        </motion.button>
-                        <motion.button
-                          type="button"
-                          whileHover={{ y: -1 }}
-                          whileTap={{ scale: 0.95 }}
-                          transition={springSnappy}
-                          onClick={() => applyPreset(FINANCIAL_TWO_IDS)}
-                          className="rounded-lg border border-[#E4E0D8] bg-[#FAF9F6] px-2.5 py-1 text-xs font-semibold text-[#1C1A17] hover:bg-[#EEECE6] cursor-pointer"
-                        >
-                          {t.financial2}
-                        </motion.button>
-                        <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-xs font-bold text-[#059669] font-mono tabular-nums">
-                          {activeDbCount} / 6 {t.selected}
-                        </span>
-                      </div>
-                    </div>
-
-                    {guardMessage && (
-                      <div className="rounded-xl border border-[#EADBC0] bg-[#FDF8EE] px-4 py-2.5 text-xs font-semibold text-[#9A6B12] flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 shrink-0" />
-                        <span>{guardMessage}</span>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {ALL_DATABASE_OPTIONS.map((db: DatabaseOption) => {
-                        const included = !excludedDbs.includes(db.dbCode);
-                        const liveConn = connectorByDbCode[db.dbCode];
-                        const isOnline = liveConn?.live_ready ?? true;
-                        return (
-                          <motion.button
-                            key={db.dbCode}
-                            type="button"
-                            whileHover={{ y: -2 }}
-                            whileTap={{ scale: 0.985 }}
-                            onClick={() => toggleDatabaseSelection(db.dbCode)}
-                            className={`rounded-2xl border p-4 text-left transition-all cursor-pointer flex items-start justify-between gap-3 ${
-                              included
-                                ? "border-[#059669]/45 bg-[#ECFDF5]/45 hover:border-[#059669] shadow-xs"
-                                : "border-[#E4E0D8] bg-[#FAF9F6] opacity-75 hover:opacity-100"
-                            }`}
-                          >
-                            <div className="space-y-1.5 min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <AnimatedIcon variant="lift" ambient={included ? "pulse" : undefined}>
-                                  <span
-                                    style={{
-                                      backgroundColor: included ? `${db.accentHex}18` : "#EEECE6",
-                                      color: included ? db.accentHex : "#787166",
-                                    }}
-                                    className="h-7 w-7 rounded-lg flex items-center justify-center shrink-0"
-                                  >
-                                    <DbOptionIcon dbId={db.dbCode} />
-                                  </span>
-                                </AnimatedIcon>
-                                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-white border border-[#E4E0D8] text-[#5C564E]">
-                                  {db.tier === "public"
-                                    ? t.tierPublic
-                                    : db.tier === "authorized"
-                                    ? t.tierAuthorized
-                                    : t.tierRestricted}
-                                </span>
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                    !included
-                                      ? "bg-[#EEECE6] text-[#787166]"
-                                      : isOnline
-                                      ? "bg-[#ECFDF5] text-[#047857]"
-                                      : "bg-[#FDF8EE] text-[#9A6B12]"
-                                  }`}
-                                >
-                                  <span
-                                    className={`h-1.5 w-1.5 rounded-full ${
-                                      !included
-                                        ? "bg-[#8C857B]"
-                                        : isOnline
-                                        ? "bg-[#10B981]"
-                                        : "bg-[#C68B1C]"
-                                    }`}
-                                  />
-                                  {!included
-                                    ? t.dbExcludedStatus
-                                    : liveConn
-                                    ? isOnline
-                                      ? t.dbOnlineStatus
-                                      : t.dbOfflineStatus
-                                    : t.dbActiveStatus}
-                                </span>
-                              </div>
-                              <p className="text-sm font-bold text-[#1C1A17] leading-snug">
-                                {getDatabaseDisplayMeta(db.dbCode, lang).label}
-                              </p>
-                              <p className="text-xs text-[#5C564E] leading-relaxed">
-                                {getDatabaseDisplayMeta(db.dbCode, lang).desc}
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <h3 className="text-sm sm:text-base font-bold text-[#0F1A3A]">
+                                {t.dbScopeHeading}
+                              </h3>
+                              <p className="text-xs text-[#4A5578] mt-0.5">
+                                {t.dbScopeSub}
                               </p>
                             </div>
 
-                            <motion.span
-                              key={included ? "checked" : "unchecked"}
-                              initial={{ scale: 0.7, rotate: -20 }}
-                              animate={{ scale: 1, rotate: 0 }}
-                              transition={springElastic}
-                              className={`h-7 w-7 rounded-full flex items-center justify-center shrink-0 ${
-                                included
-                                  ? "bg-[#059669] text-white"
-                                  : "bg-[#EEECE6] text-[#5C564E]"
-                              }`}
-                            >
-                              {included ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                            </motion.span>
-                          </motion.button>
-                        );
-                      })}
-                    </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <motion.button
+                                type="button"
+                                whileHover={{ y: -1 }}
+                                whileTap={{ scale: 0.95 }}
+                                transition={springSnappy}
+                                onClick={() => applyPreset(ALL_DATABASE_OPTIONS.map((d) => d.dbCode))}
+                                className="rounded-lg border border-[#DCE3F1] bg-[#F5F8FE] px-2.5 py-1 text-xs font-semibold text-[#0F1A3A] hover:bg-[#E8EDF8] cursor-pointer"
+                              >
+                                {t.all6}
+                              </motion.button>
+                              <motion.button
+                                type="button"
+                                whileHover={{ y: -1 }}
+                                whileTap={{ scale: 0.95 }}
+                                transition={springSnappy}
+                                onClick={() => applyPreset(PUBLIC_AUDIT_THREE_IDS)}
+                                className="rounded-lg border border-[#DCE3F1] bg-[#F5F8FE] px-2.5 py-1 text-xs font-semibold text-[#0F1A3A] hover:bg-[#E8EDF8] cursor-pointer"
+                              >
+                                {t.publicAudit3}
+                              </motion.button>
+                              <motion.button
+                                type="button"
+                                whileHover={{ y: -1 }}
+                                whileTap={{ scale: 0.95 }}
+                                transition={springSnappy}
+                                onClick={() => applyPreset(FINANCIAL_TWO_IDS)}
+                                className="rounded-lg border border-[#DCE3F1] bg-[#F5F8FE] px-2.5 py-1 text-xs font-semibold text-[#0F1A3A] hover:bg-[#E8EDF8] cursor-pointer"
+                              >
+                                {t.financial2}
+                              </motion.button>
+                              <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-xs font-bold text-[#059669] font-mono tabular-nums">
+                                {activeDbCount} / 6 {t.selected}
+                              </span>
+                            </div>
+                          </div>
+
+                          {guardMessage && (
+                            <div className="rounded-xl border border-[#EADBC0] bg-[#FDF8EE] px-4 py-2.5 text-xs font-semibold text-[#9A6B12] flex items-center gap-2">
+                              <AlertTriangle className="h-4 w-4 shrink-0" />
+                              <span>{guardMessage}</span>
+                            </div>
+                          )}
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            {ALL_DATABASE_OPTIONS.map((db: DatabaseOption) => {
+                              const included = !excludedDbs.includes(db.dbCode);
+                              const liveConn = connectorByDbCode[db.dbCode];
+                              const isOnline = liveConn?.live_ready ?? true;
+                              return (
+                                <Tilt3D key={db.dbCode} className="h-full rounded-2xl" max={5}>
+                                <motion.button
+                                  type="button"
+                                  whileTap={{ scale: 0.985 }}
+                                  onClick={() => toggleDatabaseSelection(db.dbCode)}
+                                  className={`w-full h-full rounded-2xl border p-4 text-left transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                                    included
+                                      ? "border-[#059669]/45 bg-[#ECFDF5]/45 hover:border-[#059669] shadow-xs"
+                                      : "border-[#DCE3F1] bg-[#F5F8FE] opacity-75 hover:opacity-100"
+                                  }`}
+                                >
+                                  <div className="space-y-1.5 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <AnimatedIcon variant="lift" ambient={included ? "pulse" : undefined}>
+                                        <span
+                                          style={{
+                                            backgroundColor: included ? `${db.accentHex}18` : "#E8EDF8",
+                                            color: included ? db.accentHex : "#6A7592",
+                                          }}
+                                          className="h-7 w-7 rounded-lg flex items-center justify-center shrink-0"
+                                        >
+                                          <DbOptionIcon dbId={db.dbCode} />
+                                        </span>
+                                      </AnimatedIcon>
+                                      <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-white border border-[#DCE3F1] text-[#4A5578]">
+                                        {db.tier === "public"
+                                          ? t.tierPublic
+                                          : db.tier === "authorized"
+                                          ? t.tierAuthorized
+                                          : t.tierRestricted}
+                                      </span>
+                                      <span
+                                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                          !included
+                                            ? "bg-[#E8EDF8] text-[#6A7592]"
+                                            : isOnline
+                                            ? "bg-[#ECFDF5] text-[#047857]"
+                                            : "bg-[#FDF8EE] text-[#9A6B12]"
+                                        }`}
+                                      >
+                                        <span
+                                          className={`h-1.5 w-1.5 rounded-full ${
+                                            !included
+                                              ? "bg-[#8691AC]"
+                                              : isOnline
+                                              ? "bg-[#10B981]"
+                                              : "bg-[#C68B1C]"
+                                          }`}
+                                        />
+                                        {!included
+                                          ? t.dbExcludedStatus
+                                          : liveConn
+                                          ? isOnline
+                                            ? t.dbOnlineStatus
+                                            : t.dbOfflineStatus
+                                          : t.dbActiveStatus}
+                                      </span>
+                                    </div>
+                                    <p className="text-sm font-bold text-[#0F1A3A] leading-snug">
+                                      {getDatabaseDisplayMeta(db.dbCode, lang).label}
+                                    </p>
+                                    <p className="text-xs text-[#4A5578] leading-relaxed">
+                                      {getDatabaseDisplayMeta(db.dbCode, lang).desc}
+                                    </p>
+                                  </div>
+
+                                  <motion.span
+                                    key={included ? "checked" : "unchecked"}
+                                    initial={{ scale: 0.7, rotate: -20 }}
+                                    animate={{ scale: 1, rotate: 0 }}
+                                    transition={springElastic}
+                                    className={`h-7 w-7 rounded-full flex items-center justify-center shrink-0 ${
+                                      included
+                                        ? "bg-[#059669] text-white"
+                                        : "bg-[#E8EDF8] text-[#4A5578]"
+                                    }`}
+                                  >
+                                    {included ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                                  </motion.span>
+                                </motion.button>
+                                </Tilt3D>
+                              );
+                            })}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
 
                   {errorMessage && (
@@ -1710,58 +1968,51 @@ export function NexusProofApp() {
                     whileTap={{ scale: 0.97 }}
                     disabled={isSubmitting}
                     onClick={handleRunVerification}
-                    className="shimmer-cta group w-full rounded-2xl bg-[#0B0F12] px-6 py-4 text-sm sm:text-base font-bold text-white shadow-md hover:bg-[#1E293B] disabled:opacity-50 flex items-center justify-center gap-2.5 cursor-pointer"
+                    className="shimmer-cta group w-full rounded-2xl bg-[#13245F] px-6 py-4 text-sm sm:text-base font-bold text-white shadow-md hover:bg-[#1B2F82] disabled:opacity-50 flex items-center justify-center gap-2.5 cursor-pointer"
                   >
-                    <ShieldCheck className="h-5 w-5 text-[#FBBF24]" />
+                    <ShieldCheck className="h-5 w-5 text-[#BAE6FD]" />
                     <span>
                       {`${t.verifyAcrossPrefix} ${activeDbCount} ${t.verifyAcrossSuffix}`}
                     </span>
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </motion.button>
                 </div>
+                </Reveal>
               </motion.section>
             )}
 
             {step === "scanning" && (
               <motion.section
                 key="step-scanning"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
+                initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -14, scale: 0.99 }}
+                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                 className="space-y-5"
               >
-                <div className="rounded-3xl border border-[#E4E0D8] bg-white p-6 sm:p-8 shadow-sm space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-wider text-[#9A6B12]">
-                        {t.scanningKicker}
-                      </p>
-                      <h2 className="text-xl font-bold text-[#1C1A17] mt-0.5">
-                        {t.scanningHeading}
-                      </h2>
-                    </div>
-                    <span className="rounded-full bg-[#0B0F12] text-[#FBBF24] px-3.5 py-1.5 text-xs font-bold font-mono tabular-nums">
-                      {activeDbCount} / 6 Active
-                    </span>
-                  </div>
-
-                  <DatabaseScannerMatrix
-                    mode="scanning"
-                    activeIndex={scanIndex}
-                    cards={scanningCards}
-                    lang={lang}
-                    excludedDbs={excludedDbs}
-                  />
-                </div>
+                <LiveReasoningTrace
+                  lang={lang}
+                  sourceLabel={
+                    intakeMode === "file"
+                      ? selectedFile?.name || "Uploaded Document"
+                      : manualTitle || "Manual Field Report"
+                  }
+                  activeDbCount={activeDbCount}
+                  excludedDbs={excludedDbs}
+                  pendingResult={pendingResult}
+                  pendingUpload={pendingUpload}
+                  onProceedToResults={handleProceedFromReasoning}
+                />
               </motion.section>
             )}
 
             {step === "result" && caseDetail && (
               <motion.section
                 key="step-result"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
+                initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -14, scale: 0.99 }}
+                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                 className="space-y-6"
               >
                 {/* Top Action Bar */}
@@ -1771,7 +2022,7 @@ export function NexusProofApp() {
                     whileHover={{ x: -2 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={handleResetToIntake}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-[#E4E0D8] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#1C1A17] hover:bg-[#FAF9F6] cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-[#DCE3F1] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#0F1A3A] hover:bg-[#F5F8FE] cursor-pointer"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     <span>{t.resetIntake}</span>
@@ -1807,12 +2058,12 @@ export function NexusProofApp() {
                       logAuditEvent({
                         action_type: "PDF_EXPORTED",
                         target_id: caseDetail.case_id,
-                        summary: `Exported 3-page bilingual brief for ${caseDetail.case_id}`,
+                        summary: `Exported dynamic bilingual forensic brief for ${caseDetail.case_id}`,
                       }).catch(() => {});
                     }}
-                    className="shimmer-cta w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B0F12] px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#1E293B] shadow-xs"
+                    className="shimmer-cta w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#13245F] px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#1B2F82] shadow-xs"
                   >
-                    <Download className="h-4 w-4 text-[#FBBF24]" />
+                    <Download className="h-4 w-4 text-[#BAE6FD]" />
                     <span>
                       {t.downloadPdf}
                     </span>
@@ -1820,11 +2071,12 @@ export function NexusProofApp() {
                 </div>
 
                 {/* Live Interactive 1–6 DB Toggle & Mode Telemetry Bar */}
+                <Reveal y={20} tilt={3}>
                 <div className="rounded-2xl card-executive p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EEECE6] text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E8EDF8] text-xs">
                     <div className="flex flex-wrap items-center gap-2">
                       {activeRunNumber !== null && (
-                        <span className="rounded-md bg-[#0B0F12] px-2 py-0.5 font-mono font-bold text-[#F5C451]">
+                        <span className="rounded-md bg-[#13245F] px-2 py-0.5 font-mono font-bold text-white">
                           Run #{activeRunNumber}
                         </span>
                       )}
@@ -1832,7 +2084,7 @@ export function NexusProofApp() {
                         <Activity className="h-3 w-3" />
                         {lastSourceKind === "file" ? t.liveModeFile : t.liveModeAi}
                       </span>
-                      <span className="text-[#5C564E]">
+                      <span className="text-[#4A5578]">
                         {t.liveDisplayedIn} ({activeDbCount}/6 {t.liveCheckedWord})
                       </span>
                     </div>
@@ -1844,7 +2096,7 @@ export function NexusProofApp() {
                     )}
                   </div>
 
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#5C564E]">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#4A5578]">
                     {t.liveDbControlsHint}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1864,13 +2116,13 @@ export function NexusProofApp() {
                           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 ${
                             included
                               ? "border-[#059669]/45 bg-[#ECFDF5] text-[#047857]"
-                              : "border-[#E4E0D8] bg-[#FAF9F6] text-[#787166]"
+                              : "border-[#DCE3F1] bg-[#F5F8FE] text-[#6A7592]"
                           }`}
                         >
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${
                               !included
-                                ? "bg-[#8C857B]"
+                                ? "bg-[#8691AC]"
                                 : isOnline
                                 ? "bg-[#10B981]"
                                 : "bg-[#C68B1C]"
@@ -1890,11 +2142,14 @@ export function NexusProofApp() {
                     <p className="text-xs font-semibold text-[#9A6B12]">{guardMessage}</p>
                   )}
                 </div>
+                </Reveal>
 
                 {/* Editorial Verdict Card */}
                 {(() => {
                   const localizedVerdict = getLocalizedVerdict(caseDetail, lang);
                   return (
+                    <Reveal y={36} tilt={7}>
+                    <Tilt3D max={2.2} lift={4} className="rounded-3xl">
                     <div className={`rounded-3xl border p-6 sm:p-7 space-y-4 ${verdictStyle.wrap}`}>
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5">
@@ -1906,7 +2161,7 @@ export function NexusProofApp() {
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#5C564E]">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#4A5578]">
                           <span>Ref: {getShortCaseRef(caseDetail.case_id)}</span>
                           <span>&bull;</span>
                           <span>
@@ -1918,10 +2173,10 @@ export function NexusProofApp() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <h2 className="text-xl sm:text-2xl font-bold text-[#1C1A17]">
+                        <h2 className="text-xl sm:text-2xl font-bold text-[#0F1A3A]">
                           {localizedVerdict.title}
                         </h2>
-                        <p className="text-sm sm:text-base text-[#1C1A17]/90 leading-relaxed">
+                        <p className="text-sm sm:text-base text-[#0F1A3A]/90 leading-relaxed">
                           {localizedVerdict.reason}
                         </p>
                       </div>
@@ -1944,19 +2199,22 @@ export function NexusProofApp() {
                       )}
 
                       {localizedVerdict.guardrail && (
-                        <div className="rounded-xl border border-[#EADBC0] bg-white/80 px-4 py-3 text-xs sm:text-sm text-[#5C564E]">
-                          <strong className="text-[#1C1A17]">
+                        <div className="rounded-xl border border-[#EADBC0] bg-white/80 px-4 py-3 text-xs sm:text-sm text-[#4A5578]">
+                          <strong className="text-[#0F1A3A]">
                             {t.guardrailLabel}
                           </strong>{" "}
                           {localizedVerdict.guardrail}
                         </div>
                       )}
                     </div>
+                    </Tilt3D>
+                    </Reveal>
                   );
                 })()}
 
                 {/* Contextual Inline Human Confirmation + Cancel / Undo / Redo Bar */}
                 {caseReviews.length > 0 && (
+                  <Reveal y={26} tilt={4}>
                   <motion.div
                     variants={staggerContainer}
                     initial="hidden"
@@ -1966,7 +2224,7 @@ export function NexusProofApp() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <UserCheck className="h-5 w-5 text-[#9A6B12]" />
-                        <h3 className="text-sm sm:text-base font-bold text-[#1C1A17]">
+                        <h3 className="text-sm sm:text-base font-bold text-[#0F1A3A]">
                           {t.humanReviewHeading}
                         </h3>
                       </div>
@@ -1979,7 +2237,7 @@ export function NexusProofApp() {
                           transition={springSnappy}
                           disabled={reviewUndoStack.length === 0 || busyReviewId !== null}
                           onClick={handleUndoReview}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EADBC0] bg-white px-3 py-1.5 text-xs font-bold text-[#1C1A17] hover:border-[#D99B26] disabled:opacity-45 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EADBC0] bg-white px-3 py-1.5 text-xs font-bold text-[#0F1A3A] hover:border-[#D99B26] disabled:opacity-45 cursor-pointer"
                         >
                           <Undo2 className="h-3.5 w-3.5 text-[#9A6B12]" />
                           <span>{t.undoBtn}</span>
@@ -1997,7 +2255,7 @@ export function NexusProofApp() {
                           transition={springSnappy}
                           disabled={reviewRedoStack.length === 0 || busyReviewId !== null}
                           onClick={handleRedoReview}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EADBC0] bg-white px-3 py-1.5 text-xs font-bold text-[#1C1A17] hover:border-[#D99B26] disabled:opacity-45 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EADBC0] bg-white px-3 py-1.5 text-xs font-bold text-[#0F1A3A] hover:border-[#D99B26] disabled:opacity-45 cursor-pointer"
                         >
                           <Redo2 className="h-3.5 w-3.5 text-[#9A6B12]" />
                           <span>{t.redoBtn}</span>
@@ -2036,7 +2294,7 @@ export function NexusProofApp() {
                           >
                             <div className="space-y-1.5 min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <p className="text-sm sm:text-[15px] font-bold text-[#1C1A17] wrap-anywhere">
+                                <p className="text-sm sm:text-[15px] font-bold text-[#0F1A3A] wrap-anywhere">
                                   {cleanedTitle}{" "}
                                   <span className="font-mono text-xs font-bold text-[#9A6B12]">
                                     ({Math.round(item.match_confidence * 100)}%{" "}
@@ -2060,12 +2318,12 @@ export function NexusProofApp() {
                                 </span>
                               </div>
                               {cleanedExcerpt && (
-                                <p className="text-[13px] font-medium text-[#2E2A25] leading-relaxed wrap-anywhere">
+                                <p className="text-[13px] font-medium text-[#1B2547] leading-relaxed wrap-anywhere">
                                   {cleanedExcerpt}
                                 </p>
                               )}
                               {citation && (
-                                <p className="text-[11px] font-mono text-[#5C564E] wrap-anywhere">
+                                <p className="text-[11px] font-mono text-[#4A5578] wrap-anywhere">
                                   {t.sourcePrefix}{" "}
                                   {citation.documentName} ({citation.pageOrRecord})
                                 </p>
@@ -2116,7 +2374,7 @@ export function NexusProofApp() {
                                   transition={springSnappy}
                                   disabled={busyReviewId === item.review_id}
                                   onClick={() => handleInlineReview(item.review_id, "pending")}
-                                  className="inline-flex items-center gap-1 rounded-xl border border-[#D9D4CA] bg-[#FAF9F6] px-3 py-1.5 text-xs font-bold text-[#1C1A17] hover:border-[#0B0F12] cursor-pointer disabled:opacity-60"
+                                  className="inline-flex items-center gap-1 rounded-xl border border-[#CBD4E8] bg-[#F5F8FE] px-3 py-1.5 text-xs font-bold text-[#0F1A3A] hover:border-[#13245F] cursor-pointer disabled:opacity-60"
                                 >
                                   <RotateCcw className="h-3 w-3" />
                                   <span>{t.cancelBtn}</span>
@@ -2128,32 +2386,59 @@ export function NexusProofApp() {
                       })}
                     </div>
                   </motion.div>
+                  </Reveal>
                 )}
 
-                {/* 6-Database Verification Matrix */}
+                {/* 10-Registry Verification Matrix (Core 6 + Extended Global 4 + Zero-Copy PSI Tokens) */}
+                <Reveal y={34} tilt={5}>
                 <DatabaseScannerMatrix
                   mode="completed"
                   activeIndex={5}
                   cards={caseDetail.database_verification_matrix || []}
+                  extendedCards={caseDetail.extended_verification_matrix || []}
                   lang={lang}
                   excludedDbs={excludedDbs}
+                  schemaProfile={policy.schemaProfile}
+                  zeroCopyTokenized={true}
+                  onToggleSchemaProfile={() =>
+                    updatePolicyConfig({
+                      ...policy,
+                      schemaProfile:
+                        policy.schemaProfile === "global_standards"
+                          ? "bangladesh_national"
+                          : "global_standards",
+                    })
+                  }
                 />
+                </Reveal>
+
+                {/* Dual-Check Shield: Risk Signals vs. Benign Counter-Evidence */}
+                <Reveal y={34} tilt={5}>
+                <CounterEvidencePanel
+                  caseId={caseDetail.case_id}
+                  bundle={caseDetail.counter_evidence}
+                  lang={lang}
+                />
+                </Reveal>
 
                 {/* Knowledge Graph Canvas */}
                 {graphData && (
+                  <Reveal y={38} tilt={6}>
                   <div className="rounded-3xl card-executive p-3 sm:p-5 shadow-sm">
                     <KnowledgeGraphCanvas
                       graph={graphData}
                       selectedCaseId={caseDetail.case_id}
                       lang={lang}
-                      maskPii={true}
+                      maskPii={!piiUnmasked}
                     />
                   </div>
+                  </Reveal>
                 )}
 
                 {/* Tabbed Details: Money Flow & Timeline | AI Reasoning & Evidence | 3-Page PDF Preview */}
+                <Reveal y={34} tilt={5}>
                 <div id="results-tabs-anchor" className="space-y-4">
-                  <div className="grid grid-cols-1 sm:inline-flex w-full sm:w-auto flex-wrap items-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#EEECE6] to-[#E5E1D8] p-1.5 border border-[#E4E0D8] shadow-inner">
+                  <div className="grid grid-cols-1 sm:inline-flex w-full sm:w-auto flex-wrap items-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#E8EDF8] to-[#DCE5F7] p-1.5 border border-[#DCE3F1] shadow-inner">
                     {(
                       [
                         {
@@ -2189,12 +2474,12 @@ export function NexusProofApp() {
                             <motion.span
                               layoutId="detail-tab-pill"
                               transition={springSnappy}
-                              className="absolute inset-0 rounded-xl bg-[#0B0F12] shadow-xs"
+                              className="absolute inset-0 rounded-xl pill-active"
                             />
                           )}
                           <span
                             className={`relative z-10 inline-flex items-center gap-2 ${
-                              active ? "text-white" : "text-[#5C564E] hover:text-[#1C1A17]"
+                              active ? "text-white" : "text-[#4A5578] hover:text-[#0F1A3A]"
                             }`}
                           >
                             <Icon className="h-4 w-4" />
@@ -2205,6 +2490,15 @@ export function NexusProofApp() {
                     })}
                   </div>
 
+                  <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={activeTab}
+                    initial={{ opacity: 0, y: 18, rotateX: 3 }}
+                    animate={{ opacity: 1, y: 0, rotateX: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+                    style={{ transformPerspective: 1200 }}
+                  >
                   {activeTab === "financial" && (
                     <FinancialChartsAndTimeline caseDetail={caseDetail} lang={lang} />
                   )}
@@ -2213,7 +2507,7 @@ export function NexusProofApp() {
                       uploadedDoc={uploadedDoc}
                       structuredIntake={caseDetail.structured_intake || structuredPreview}
                       lang={lang}
-                      maskPii={true}
+                      maskPii={!piiUnmasked}
                     />
                   )}
                   {activeTab === "dossier" && (
@@ -2221,21 +2515,45 @@ export function NexusProofApp() {
                       caseDetail={caseDetail}
                       lang={lang}
                       excludedDbs={excludedDbs}
-                      maskPii={true}
+                      maskPii={!piiUnmasked}
+                      mission={policy.mission}
+                      onRequestUnmask={() => setFourEyesModalOpen(true)}
+                      onReMask={() => setPiiUnmasked(false)}
+                      unmaskAuditReceipt={unmaskAuditReceipt}
                       onDownloadAudit={() => {
                         logAuditEvent({
                           action_type: "PDF_EXPORTED",
                           target_id: caseDetail.case_id,
-                          summary: `Exported 3-page bilingual brief for ${caseDetail.case_id}`,
+                          summary: `Exported bilingual brief/certificate for ${caseDetail.case_id}`,
                         }).catch(() => {});
                       }}
                     />
                   )}
+                  </motion.div>
+                  </AnimatePresence>
                 </div>
+                </Reveal>
               </motion.section>
             )}
           </AnimatePresence>
+          </div>
         </main>
+
+        {/* Four-Eyes Dual-Officer PII Unmasking Modal */}
+        {caseDetail && (
+          <FourEyesUnmaskModal
+            open={fourEyesModalOpen}
+            onClose={() => setFourEyesModalOpen(false)}
+            caseId={caseDetail.case_id}
+            excludedDbs={excludedDbs}
+            lang={lang}
+            onAuthorized={({ auditLogId, auditHash, unmaskedDetail }) => {
+              setPiiUnmasked(true);
+              setUnmaskAuditReceipt({ logId: auditLogId, hash: auditHash });
+              setCaseDetail(unmaskedDetail);
+            }}
+          />
+        )}
 
         {/* Backend API Configuration Modal */}
         <AnimatePresence>
@@ -2246,7 +2564,7 @@ export function NexusProofApp() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setApiModalOpen(false)}
-                className="fixed inset-0 bg-[#0B0F12]/50 backdrop-blur-xs"
+                className="fixed inset-0 bg-[#13245F]/40 backdrop-blur-xs"
               />
               <motion.div
                 initial={{ opacity: 0, scale: 0.95, y: 12 }}
@@ -2325,7 +2643,7 @@ export function NexusProofApp() {
                           setApiPingStatus("ok");
                           setApiPingMsg(
                             isDeployedOrigin()
-                              ? `${t.apiConnectedOk} (/api/proxy -> Kaggle GPU)`
+                              ? `${t.apiConnectedOk} (Secure Cloud Proxy)`
                               : `${t.apiConnectedOk} (${discoveredUrl})`
                           );
                           fetchConnectorStatus()
@@ -2408,7 +2726,7 @@ export function NexusProofApp() {
                         setApiModalOpen(false);
                         window.location.reload();
                       }}
-                      className="rounded-xl bg-[#0B0F12] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 shadow-xs cursor-pointer"
+                      className="rounded-xl bg-[#13245F] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 shadow-xs cursor-pointer"
                     >
                       {t.apiSaveConnect}
                     </button>

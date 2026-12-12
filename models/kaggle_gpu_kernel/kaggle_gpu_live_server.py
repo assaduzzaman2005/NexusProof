@@ -45,6 +45,7 @@ def install_prerequisites():
         "rapidocr_onnxruntime": "rapidocr-onnxruntime",
         "dotenv": "python-dotenv",
         "kaggle": "kaggle",
+        "qrcode": "qrcode",
     }
     missing = []
     for mod, pkg in required_modules.items():

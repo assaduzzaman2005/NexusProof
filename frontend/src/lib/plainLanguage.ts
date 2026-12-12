@@ -15,7 +15,7 @@ export const REGISTRY_PALETTE_MAP: Record<string, RegistryPalette> = {
   BPPA_EGP: {
     code: "BPPA_EGP",
     shortLabel: "Procurement Portal",
-    accentHex: "#1E293B",
+    accentHex: "#2B59E8",
     softFillHex: "#F1F0EC",
     borderHex: "#CBD5E1",
     textHex: "#0B0F12",

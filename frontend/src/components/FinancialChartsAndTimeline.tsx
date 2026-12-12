@@ -49,8 +49,8 @@ export function FinancialChartsAndTimeline({
           : caseDetail.contract_title_en
       ),
       amount: caseDetail.award_amount_bdt,
-      barColor: "#0B0F12",
-      trackBg: "#EEECE6",
+      barColor: "#13245F",
+      trackBg: "#EEF2F6",
     });
   }
 
@@ -81,9 +81,9 @@ export function FinancialChartsAndTimeline({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
-        className="rounded-2xl bg-white border border-[#E4E0D8] p-4 sm:p-6 shadow-xs"
+        className="rounded-2xl bg-white border border-[#DCE3F1] p-4 sm:p-6 shadow-xs"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5 pb-4 border-b border-[#EEECE6]">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5 pb-4 border-b border-[#E8EDF8]">
           <div className="flex items-center gap-3 min-w-0">
             <AnimatedIcon variant="lift" ambient="pulse">
               <div className="w-10 h-10 rounded-xl bg-[#FDF8EE] border border-[#EADBC0] text-[#9A6B12] flex items-center justify-center shrink-0">
@@ -91,10 +91,10 @@ export function FinancialChartsAndTimeline({
               </div>
             </AnimatedIcon>
             <div className="min-w-0">
-              <h4 className="text-base font-bold text-[#1C1A17]">
+              <h4 className="text-base font-bold text-[#0F1A3A]">
                 {t.finAmountsTitle}
               </h4>
-              <p className="text-xs sm:text-sm text-[#5C564E] mt-0.5">
+              <p className="text-xs sm:text-sm text-[#4A5578] mt-0.5">
                 {t.finAmountsSub}
               </p>
             </div>
@@ -107,7 +107,7 @@ export function FinancialChartsAndTimeline({
         </div>
 
         {flowBars.length === 0 ? (
-          <div className="rounded-xl bg-[#FAF9F6] border border-[#E4E0D8] p-5 text-sm text-[#5C564E]">
+          <div className="rounded-xl bg-[#F5F8FE] border border-[#DCE3F1] p-5 text-sm text-[#4A5578]">
             {t.finNoTransfers}
           </div>
         ) : (
@@ -118,15 +118,15 @@ export function FinancialChartsAndTimeline({
                 <div key={bar.id} className="space-y-2">
                   <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
                     <div>
-                      <p className="text-sm font-semibold text-[#1C1A17]">{bar.label}</p>
-                      <p className="text-xs text-[#5C564E]">{bar.sublabel}</p>
+                      <p className="text-sm font-semibold text-[#0F1A3A]">{bar.label}</p>
+                      <p className="text-xs text-[#4A5578]">{bar.sublabel}</p>
                     </div>
-                    <span className="text-sm font-bold text-[#1C1A17] font-mono tabular-nums shrink-0">
+                    <span className="text-sm font-bold text-[#0F1A3A] font-mono tabular-nums shrink-0">
                       {formatBdt(bar.amount, lang)}
                     </span>
                   </div>
                   <div
-                    className="w-full h-3.5 rounded-full overflow-hidden border border-[#E4E0D8]/70"
+                    className="w-full h-3.5 rounded-full overflow-hidden border border-[#DCE3F1]/70"
                     style={{ backgroundColor: bar.trackBg }}
                   >
                     <motion.div
@@ -149,9 +149,9 @@ export function FinancialChartsAndTimeline({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, delay: 0.05 }}
-        className="rounded-2xl bg-white border border-[#E4E0D8] p-4 sm:p-6 shadow-xs"
+        className="rounded-2xl bg-white border border-[#DCE3F1] p-4 sm:p-6 shadow-xs"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-5 pb-4 border-b border-[#EEECE6]">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-5 pb-4 border-b border-[#E8EDF8]">
           <div className="flex items-center gap-3 min-w-0">
             <AnimatedIcon variant="spin" ambient="pulse">
               <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] flex items-center justify-center shrink-0">
@@ -159,21 +159,21 @@ export function FinancialChartsAndTimeline({
               </div>
             </AnimatedIcon>
             <div className="min-w-0">
-              <h4 className="text-base font-bold text-[#1C1A17]">
+              <h4 className="text-base font-bold text-[#0F1A3A]">
                 {t.finTimelineTitle}
               </h4>
-              <p className="text-xs sm:text-sm text-[#5C564E] mt-0.5">
+              <p className="text-xs sm:text-sm text-[#4A5578] mt-0.5">
                 {t.finTimelineSub}
               </p>
             </div>
           </div>
-          <span className="text-xs font-semibold text-[#5C564E] shrink-0">
+          <span className="text-xs font-semibold text-[#4A5578] shrink-0">
             {caseDetail.timeline_events.length} {t.finStepUnit}
           </span>
         </div>
 
         {caseDetail.timeline_events.length === 0 ? (
-          <div className="rounded-xl bg-[#FAF9F6] border border-[#E4E0D8] p-5 text-sm text-[#5C564E]">
+          <div className="rounded-xl bg-[#F5F8FE] border border-[#DCE3F1] p-5 text-sm text-[#4A5578]">
             {t.finNoTimeline}
           </div>
         ) : (
@@ -200,22 +200,22 @@ export function FinancialChartsAndTimeline({
                   key={`${ev.edge_id}-${idx}`}
                   variants={staggerItem}
                   whileHover={{ y: -2 }}
-                  className="rounded-xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-white hover:border-[#D5D0C5] hover:shadow-xs transition-all"
+                  className="rounded-xl border border-[#DCE3F1] bg-[#F5F8FE] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-white hover:border-[#C6D0E6] hover:shadow-xs transition-all"
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div
                       className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 border ${
                         isPayment
                           ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
-                          : "bg-[#EEECE6] text-[#1C1A17] border-[#D5D0C5]"
+                          : "bg-[#E8EDF8] text-[#0F1A3A] border-[#C6D0E6]"
                       }`}
                     >
                       {idx + 1}
                     </div>
                     <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C564E]">
-                        <span className="inline-flex items-center gap-1 font-medium text-[#1C1A17]">
-                          <CalendarDays className="w-3.5 h-3.5 text-[#787166]" />
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#4A5578]">
+                        <span className="inline-flex items-center gap-1 font-medium text-[#0F1A3A]">
+                          <CalendarDays className="w-3.5 h-3.5 text-[#6A7592]" />
                           {ev.event_date || t.finDateNa}
                         </span>
                         <span>&bull;</span>
@@ -232,14 +232,14 @@ export function FinancialChartsAndTimeline({
                         </span>
                       </div>
 
-                      <p className="text-sm font-semibold text-[#1C1A17] flex flex-wrap items-center gap-1.5">
+                      <p className="text-sm font-semibold text-[#0F1A3A] flex flex-wrap items-center gap-1.5">
                         <span>{srcName}</span>
-                        <ArrowRight className="w-4 h-4 text-[#787166] shrink-0" />
+                        <ArrowRight className="w-4 h-4 text-[#6A7592] shrink-0" />
                         <span>{tgtName}</span>
                       </p>
 
                       {ev.excerpt && (
-                        <p className="text-xs sm:text-sm text-[#5C564E] leading-relaxed">
+                        <p className="text-xs sm:text-sm text-[#4A5578] leading-relaxed">
                           {ev.excerpt}
                         </p>
                       )}
@@ -248,11 +248,11 @@ export function FinancialChartsAndTimeline({
 
                   <div className="flex items-center md:flex-col md:items-end justify-between gap-2 shrink-0">
                     {hasAmt ? (
-                      <span className="text-sm font-bold text-[#1C1A17] font-mono tabular-nums">
+                      <span className="text-sm font-bold text-[#0F1A3A] font-mono tabular-nums">
                         {formatBdt(ev.amount_bdt, lang)}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#5C564E]">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#4A5578]">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
                         {t.finRegistryRecord}
                       </span>

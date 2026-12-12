@@ -118,7 +118,7 @@ export function CloseIconButton({
       whileTap={{ scale: 0.92 }}
       transition={springElastic}
       onClick={onClick}
-      className={`group inline-flex items-center gap-1.5 rounded-xl border border-[#E4E0D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#5C564E] hover:border-[#FCA5A5] hover:text-[#B91C1C] transition-colors cursor-pointer ${className}`}
+      className={`group inline-flex items-center gap-1.5 rounded-xl border border-[#DCE3F1] bg-white px-3 py-1.5 text-xs font-semibold text-[#4A5578] hover:border-[#FCA5A5] hover:text-[#B91C1C] transition-colors cursor-pointer ${className}`}
     >
       <motion.span className="inline-flex transition-transform duration-200 group-hover:rotate-90">
         <X className="h-3.5 w-3.5" />

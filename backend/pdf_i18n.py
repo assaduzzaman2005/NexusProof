@@ -1,8 +1,8 @@
-"""9-language localization tables and helpers for NexusProof 3-page Visual Brief PDFs."""
+"""9-language localization tables and helpers for NexusProof dynamic multi-page Visual Brief PDFs."""
 
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Tuple
 
 SUPPORTED_PDF_LANGS = ("bn", "en", "es", "fr", "de", "ar", "hi", "zh", "ja")
 
@@ -305,13 +305,13 @@ DB_LABELS_BY_LANG: Dict[str, Dict[str, str]] = {
 
 PDF_STRINGS_BY_LANG: Dict[str, Dict[str, str]] = {
     "bn": {
-        "brand_sub": "NEXUSPROOF ভিজ্যুয়াল ব্রিফ • পৃষ্ঠা {page_num} / ৩",
+        "brand_sub": "NEXUSPROOF ভিজ্যুয়াল ব্রিফ • পৃষ্ঠা {page_num} / {total_pages}",
         "privacy_masked": "গোপনীয়তা সুরক্ষিত",
         "privacy_unmasked": "পূর্ণ তথ্য",
         "ref_lbl": "রেফারেন্স",
         "subj_lbl": "বিষয় আইডি",
         "footer_left": "NexusProof • সহজবোধ্য প্রমাণ-ভিত্তিক অনুসন্ধানী ব্রিফ (চূড়ান্ত আইনি রায় নয়)",
-        "footer_right": "{generated_at} • পৃষ্ঠা {page_num}/৩",
+        "footer_right": "{generated_at} • পৃষ্ঠা {page_num}/{total_pages}",
         "venn_tenders": "দরপত্র ও অডিট",
         "venn_owners": "মালিক ও পরিচয়",
         "venn_money": "অর্থ ও কর তথ্য",
@@ -410,13 +410,13 @@ PDF_STRINGS_BY_LANG: Dict[str, Dict[str, str]] = {
         "lakh_fmt": "{lk:.1f} লক্ষ টাকা",
     },
     "en": {
-        "brand_sub": "NEXUSPROOF VISUAL BRIEF • PAGE {page_num} OF 3",
+        "brand_sub": "NEXUSPROOF VISUAL BRIEF • PAGE {page_num} OF {total_pages}",
         "privacy_masked": "PII Protected",
         "privacy_unmasked": "Unmasked",
         "ref_lbl": "Ref",
         "subj_lbl": "Subject ID",
         "footer_left": "NexusProof • Visual Evidence Brief (Investigative Lead Only — Final Judgment Rests With Humans)",
-        "footer_right": "{generated_at} • Page {page_num}/3",
+        "footer_right": "{generated_at} • Page {page_num}/{total_pages}",
         "venn_tenders": "Tenders & Audit",
         "venn_owners": "Owners & ID",
         "venn_money": "Money & Tax",
@@ -515,13 +515,13 @@ PDF_STRINGS_BY_LANG: Dict[str, Dict[str, str]] = {
         "lakh_fmt": "BDT {lk:.1f} L",
     },
     "es": {
-        "brand_sub": "INFORME VISUAL NEXUSPROOF • PÁGINA {page_num} DE 3",
+        "brand_sub": "INFORME VISUAL NEXUSPROOF • PÁGINA {page_num} DE {total_pages}",
         "privacy_masked": "PII Protegida",
         "privacy_unmasked": "Sin ocultar",
         "ref_lbl": "Ref",
         "subj_lbl": "ID Sujeto",
         "footer_left": "NexusProof • Informe Visual de Evidencia (Solo pista de investigación — Juicio humano final)",
-        "footer_right": "{generated_at} • Pág. {page_num}/3",
+        "footer_right": "{generated_at} • Pág. {page_num}/{total_pages}",
         "venn_tenders": "Licitaciones y Auditoría",
         "venn_owners": "Dueños e Identidad",
         "venn_money": "Dinero e Impuestos",
@@ -620,13 +620,13 @@ PDF_STRINGS_BY_LANG: Dict[str, Dict[str, str]] = {
         "lakh_fmt": "BDT {lk:.1f} L",
     },
     "fr": {
-        "brand_sub": "DOSSIER VISUEL NEXUSPROOF • PAGE {page_num} SUR 3",
+        "brand_sub": "DOSSIER VISUEL NEXUSPROOF • PAGE {page_num} SUR {total_pages}",
         "privacy_masked": "PII Protégée",
         "privacy_unmasked": "Non masqué",
         "ref_lbl": "Réf",
         "subj_lbl": "ID Sujet",
         "footer_left": "NexusProof • Dossier Visuel de Preuves (Piste d'enquête uniquement — Décision humaine finale)",
-        "footer_right": "{generated_at} • Page {page_num}/3",
+        "footer_right": "{generated_at} • Page {page_num}/{total_pages}",
         "venn_tenders": "Marchés & Audit",
         "venn_owners": "Dirigeants & ID",
         "venn_money": "Fonds & Impôts",
@@ -725,13 +725,13 @@ PDF_STRINGS_BY_LANG: Dict[str, Dict[str, str]] = {
         "lakh_fmt": "BDT {lk:.1f} L",
     },
     "de": {
-        "brand_sub": "NEXUSPROOF VISUELLER BERICHT • SEITE {page_num} VON 3",
+        "brand_sub": "NEXUSPROOF VISUELLER BERICHT • SEITE {page_num} VON {total_pages}",
         "privacy_masked": "PII Geschützt",
         "privacy_unmasked": "Unmaskiert",
         "ref_lbl": "Ref",
         "subj_lbl": "Objekt-ID",
         "footer_left": "NexusProof • Visueller Prüfbericht (Nur Ermittlungshinweis — Endurteil beim Menschen)",
-        "footer_right": "{generated_at} • Seite {page_num}/3",
+        "footer_right": "{generated_at} • Seite {page_num}/{total_pages}",
         "venn_tenders": "Vergabe & Prüfung",
         "venn_owners": "Inhaber & ID",
         "venn_money": "Geld & Steuern",
@@ -830,13 +830,13 @@ PDF_STRINGS_BY_LANG: Dict[str, Dict[str, str]] = {
         "lakh_fmt": "BDT {lk:.1f} L",
     },
     "ar": {
-        "brand_sub": "موجز NEXUSPROOF المرئي • صفحة {page_num} من 3",
+        "brand_sub": "موجز NEXUSPROOF المرئي • صفحة {page_num} من {total_pages}",
         "privacy_masked": "بيانات محمية",
         "privacy_unmasked": "مكشوفة",
         "ref_lbl": "المرجع",
         "subj_lbl": "معرف الموضوع",
         "footer_left": "NexusProof • موجز الأدلة المرئية (مؤشر استقصائي فقط — الحكم النهائي للبشر)",
-        "footer_right": "{generated_at} • صفحة {page_num}/3",
+        "footer_right": "{generated_at} • صفحة {page_num}/{total_pages}",
         "venn_tenders": "المناقصات والتدقيق",
         "venn_owners": "الملاك والهوية",
         "venn_money": "الأموال والضرائب",
@@ -935,13 +935,13 @@ PDF_STRINGS_BY_LANG: Dict[str, Dict[str, str]] = {
         "lakh_fmt": "BDT {lk:.1f} L",
     },
     "hi": {
-        "brand_sub": "NEXUSPROOF विज़ुअल ब्रीफ • पृष्ठ {page_num} / 3",
+        "brand_sub": "NEXUSPROOF विज़ुअल ब्रीफ • पृष्ठ {page_num} / {total_pages}",
         "privacy_masked": "PII सुरक्षित",
         "privacy_unmasked": "पूर्ण विवरण",
         "ref_lbl": "संदर्भ",
         "subj_lbl": "विषय ID",
         "footer_left": "NexusProof • विज़ुअल साक्ष्य ब्रीफ (केवल जांच संकेत — अंतिम निर्णय मानव का)",
-        "footer_right": "{generated_at} • पृष्ठ {page_num}/3",
+        "footer_right": "{generated_at} • पृष्ठ {page_num}/{total_pages}",
         "venn_tenders": "निविदा व ऑडिट",
         "venn_owners": "स्वामी व पहचान",
         "venn_money": "धन व कर",
@@ -1040,13 +1040,13 @@ PDF_STRINGS_BY_LANG: Dict[str, Dict[str, str]] = {
         "lakh_fmt": "BDT {lk:.1f} लाख",
     },
     "zh": {
-        "brand_sub": "NEXUSPROOF 可视化简报 • 第 {page_num} / 3 页",
+        "brand_sub": "NEXUSPROOF 可视化简报 • 第 {page_num} / {total_pages} 页",
         "privacy_masked": "隐私已脱敏",
         "privacy_unmasked": "未脱敏",
         "ref_lbl": "编号",
         "subj_lbl": "标的 ID",
         "footer_left": "NexusProof • 可视化证据简报（仅作调查线索 — 最终裁决由人工审核员作出）",
-        "footer_right": "{generated_at} • 第 {page_num}/3 页",
+        "footer_right": "{generated_at} • 第 {page_num}/{total_pages} 页",
         "venn_tenders": "招投标与审计",
         "venn_owners": "股东与身份",
         "venn_money": "资金与税务",
@@ -1145,13 +1145,13 @@ PDF_STRINGS_BY_LANG: Dict[str, Dict[str, str]] = {
         "lakh_fmt": "BDT {lk:.1f} L",
     },
     "ja": {
-        "brand_sub": "NEXUSPROOF ビジュアル報告書 • {page_num} / 3 ページ",
+        "brand_sub": "NEXUSPROOF ビジュアル報告書 • {page_num} / {total_pages} ページ",
         "privacy_masked": "個人情報保護済",
         "privacy_unmasked": "非マスク",
         "ref_lbl": "参照番号",
         "subj_lbl": "対象 ID",
         "footer_left": "NexusProof • 証拠可視化ブリーフ（調査参考情報 — 最終判断は担当者が行います）",
-        "footer_right": "{generated_at} • {page_num}/3 ページ",
+        "footer_right": "{generated_at} • {page_num}/{total_pages} ページ",
         "venn_tenders": "入札・監査",
         "venn_owners": "所有者・本人確認",
         "venn_money": "資金・税務",

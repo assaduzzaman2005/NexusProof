@@ -57,6 +57,7 @@ import {
   maskIdentifier,
 } from "@/lib/plainLanguage";
 import type { GraphEdge, GraphNode, GraphResponse } from "@/lib/types";
+import { getUpgradeText, type GraphLens } from "@/lib/upgradeI18n";
 import { AnimatedIcon, springSnappy } from "./MotionPrimitives";
 import { StatusBadge } from "./StatusBadge";
 
@@ -89,10 +90,10 @@ const NODE_PALETTE: Record<
   }
 > = {
   GovernmentAgency: {
-    accent: "#0B0F12",
-    border: "border-[#D9D4CA]",
-    headerBg: "bg-[#EEECE6]",
-    iconColor: "text-[#0B0F12]",
+    accent: "#13245F",
+    border: "border-[#CBD4E8]",
+    headerBg: "bg-[#E8EDF8]",
+    iconColor: "text-[#13245F]",
     icon: Landmark,
   },
   Official: {
@@ -105,7 +106,7 @@ const NODE_PALETTE: Record<
   Contract: {
     accent: "#1E293B",
     border: "border-[#CBD5E1]",
-    headerBg: "bg-[#F5F4F0]",
+    headerBg: "bg-[#EEF2FA]",
     iconColor: "text-[#1E293B]",
     icon: FileText,
   },
@@ -151,9 +152,9 @@ function VibrantEntityNode({ data, selected }: NodeProps) {
         highlightState === "dimmed"
           ? "opacity-25"
           : highlightState === "focused"
-          ? "border-[#0B0F12] ring-4 ring-[#D99B26]/70 shadow-lg"
+          ? "border-[#13245F] ring-4 ring-[#D99B26]/70 shadow-lg"
           : selected
-          ? "border-[#0B0F12] ring-4 ring-[#F3D89B]/60 shadow-md"
+          ? "border-[#13245F] ring-4 ring-[#F3D89B]/60 shadow-md"
           : `${palette.border} hover:shadow-md hover:border-slate-800`
       }`}
     >
@@ -175,7 +176,7 @@ function VibrantEntityNode({ data, selected }: NodeProps) {
             {roleLabel}
           </span>
         </div>
-        <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[#8C857B]/70" />
+        <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[#8691AC]/70" />
       </div>
 
       <div className="p-3 space-y-1">
@@ -372,15 +373,15 @@ function ProvenanceFlowEdge({
   }
 
   const strokeColor = selected
-    ? "#0B0F12"
+    ? "#13245F"
     : highlightState === "focused"
     ? isPayment
       ? "#B91C1C"
-      : "#0B0F12"
+      : "#13245F"
     : isUnverified
     ? "#C68B1C"
     : isSoftClue
-    ? "#8C857B"
+    ? "#8691AC"
     : isPayment
     ? "#B91C1C"
     : dbStyle.accentHex;
@@ -454,16 +455,16 @@ function ProvenanceFlowEdge({
           }
           className={`nopan select-none cursor-grab active:cursor-grabbing rounded-xl border bg-white/95 px-2 py-0.5 shadow-sm transition-shadow max-w-[134px] text-center backdrop-blur-xs ${
             highlightState === "focused"
-              ? "border-[#0B0F12] ring-2 ring-[#D99B26]"
+              ? "border-[#13245F] ring-2 ring-[#D99B26]"
               : selected
-              ? "border-[#0B0F12] ring-2 ring-[#F3D89B]"
+              ? "border-[#13245F] ring-2 ring-[#F3D89B]"
               : isUnverified
               ? "border-[#E8C478] bg-[#FDF8EE]/95"
               : isSoftClue
-              ? "border-[#D9D4CA] bg-[#EEECE6]/95"
+              ? "border-[#CBD4E8] bg-[#E8EDF8]/95"
               : isPayment
               ? "border-[#FECACA]"
-              : "border-[#E4E0D8] hover:border-[#D99B26]"
+              : "border-[#DCE3F1] hover:border-[#D99B26]"
           }`}
         >
           <div
@@ -471,16 +472,16 @@ function ProvenanceFlowEdge({
               isUnverified
                 ? "text-[#9A670D]"
                 : isSoftClue
-                ? "text-[#5C564E]"
+                ? "text-[#4A5578]"
                 : isPayment
                 ? "text-[#B91C1C]"
-                : "text-[#1C1A17]"
+                : "text-[#0F1A3A]"
             }`}
           >
             {label}
           </div>
           {gedge?.amount_bdt ? (
-            <div className="mt-0.5 text-[11px] font-bold text-[#1C1A17] tabular-nums">
+            <div className="mt-0.5 text-[11px] font-bold text-[#0F1A3A] tabular-nums">
               {formatBdt(gedge.amount_bdt, lang)}
             </div>
           ) : null}
@@ -756,6 +757,7 @@ export function KnowledgeGraphCanvas({
   const [activeLegendFilter, setActiveLegendFilter] = useState<LegendFilterKey | null>(
     null
   );
+  const [activeLens, setActiveLens] = useState<GraphLens>("all");
   const [fitNonce, setFitNonce] = useState(0);
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<GraphEdge | null>(null);
@@ -921,10 +923,55 @@ export function KnowledgeGraphCanvas({
     return map;
   }, [limitedNodes, limitedEdges]);
 
+  const lensMatches = useMemo(() => {
+    const empty = () => ({ nodeIds: new Set<string>(), edgeIds: new Set<string>() });
+    const map: Record<Exclude<GraphLens, "all">, { nodeIds: Set<string>; edgeIds: Set<string> }> = {
+      money_loops: empty(),
+      ubo_kinship: empty(),
+      footprint_ip: empty(),
+    };
+    for (const n of limitedNodes) {
+      if (n.node_type === "Address") {
+        map.footprint_ip.nodeIds.add(n.node_id);
+      }
+    }
+    for (const e of limitedEdges) {
+      if (e.edge_type === "PAID_TO" || e.edge_type === "TENDER_AWARDED_TO") {
+        map.money_loops.edgeIds.add(e.edge_id);
+        map.money_loops.nodeIds.add(e.source_node);
+        map.money_loops.nodeIds.add(e.target_node);
+      }
+      if (
+        e.edge_type === "OWNS" ||
+        e.edge_type === "CONTROLS" ||
+        e.edge_type === "DIRECTOR_OF" ||
+        e.edge_type === "DECLARED_RELATION" ||
+        e.edge_type === "OFFICIAL_PARTICIPATED_IN_DECISION"
+      ) {
+        map.ubo_kinship.edgeIds.add(e.edge_id);
+        map.ubo_kinship.nodeIds.add(e.source_node);
+        map.ubo_kinship.nodeIds.add(e.target_node);
+      }
+      if (
+        e.is_soft_clue ||
+        e.edge_type === "SHARES_ADDRESS_WITH" ||
+        e.edge_type === "ASSOCIATED_IN_DOCUMENT"
+      ) {
+        map.footprint_ip.edgeIds.add(e.edge_id);
+        map.footprint_ip.nodeIds.add(e.source_node);
+        map.footprint_ip.nodeIds.add(e.target_node);
+      }
+    }
+    return map;
+  }, [limitedNodes, limitedEdges]);
+
   const activeFocusNodeIdsArray = useMemo(() => {
+    if (activeLens !== "all") {
+      return Array.from(lensMatches[activeLens].nodeIds);
+    }
     if (!activeLegendFilter) return [];
     return Array.from(legendMatches[activeLegendFilter].nodeIds);
-  }, [activeLegendFilter, legendMatches]);
+  }, [activeLens, lensMatches, activeLegendFilter, legendMatches]);
 
   const handleEdgeLabelDrag = useCallback((edgeId: string, dx: number, dy: number) => {
     setHasDraggedNodes(true);
@@ -941,7 +988,12 @@ export function KnowledgeGraphCanvas({
 
   const computedGraph = useMemo(() => {
     const { positions, minY, maxY } = layoutReadableMap(limitedNodes, limitedEdges);
-    const activeMatch = activeLegendFilter ? legendMatches[activeLegendFilter] : null;
+    const activeMatch =
+      activeLens !== "all"
+        ? lensMatches[activeLens]
+        : activeLegendFilter
+        ? legendMatches[activeLegendFilter]
+        : null;
 
     const fNodes: Node[] = limitedNodes.map((n) => {
       const highlightState: HighlightState = activeMatch
@@ -998,7 +1050,7 @@ export function KnowledgeGraphCanvas({
           color: isUnverified
             ? "#C68B1C"
             : isSoft
-            ? "#8C857B"
+            ? "#8691AC"
             : e.edge_type === "PAID_TO"
             ? "#B91C1C"
             : "#059669",
@@ -1024,6 +1076,8 @@ export function KnowledgeGraphCanvas({
     limitedEdges,
     lang,
     maskPii,
+    activeLens,
+    lensMatches,
     activeLegendFilter,
     legendMatches,
     edgeLabelOffsets,
@@ -1047,6 +1101,7 @@ export function KnowledgeGraphCanvas({
         setHasDraggedNodes(false);
         setEdgeLabelOffsets({});
         setActiveLegendFilter(null);
+        setActiveLens("all");
         setNodes(computedGraph.flowNodes);
       } else {
         setNodes(
@@ -1083,6 +1138,7 @@ export function KnowledgeGraphCanvas({
     setEdgeLabelOffsets({});
     setHasDraggedNodes(false);
     setActiveLegendFilter(null);
+    setActiveLens("all");
     setNodes(computedGraph.flowNodes);
     setFitNonce((n) => n + 1);
   }, [computedGraph.flowNodes, setNodes]);
@@ -1098,6 +1154,7 @@ export function KnowledgeGraphCanvas({
         return;
       }
       setViewMode("graph");
+      setActiveLens("all");
       setActiveLegendFilter((prev) => (prev === key ? null : key));
     },
     [legendMatches]
@@ -1128,49 +1185,49 @@ export function KnowledgeGraphCanvas({
       label: t.erLegendOfficial,
       count: legendMatches.Official.nodeIds.size,
       idleCls: "border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E] hover:border-[#0F766E]",
-      activeCls: "border-[#0B0F12] bg-[#0F766E] text-white ring-2 ring-[#D99B26]",
+      activeCls: "border-[#13245F] bg-[#0F766E] text-white ring-2 ring-[#D99B26]",
     },
     {
       key: "Company",
       label: t.erLegendCompany,
       count: legendMatches.Company.nodeIds.size,
       idleCls: "border-[#DDD6FE] bg-[#F5F3FF] text-[#6D28D9] hover:border-[#6D28D9]",
-      activeCls: "border-[#0B0F12] bg-[#6D28D9] text-white ring-2 ring-[#D99B26]",
+      activeCls: "border-[#13245F] bg-[#6D28D9] text-white ring-2 ring-[#D99B26]",
     },
     {
       key: "Person",
       label: t.erLegendPerson,
       count: legendMatches.Person.nodeIds.size,
       idleCls: "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:border-[#047857]",
-      activeCls: "border-[#0B0F12] bg-[#047857] text-white ring-2 ring-[#D99B26]",
+      activeCls: "border-[#13245F] bg-[#047857] text-white ring-2 ring-[#D99B26]",
     },
     {
       key: "Contract",
       label: t.erLegendContract,
       count: legendMatches.Contract.nodeIds.size,
-      idleCls: "border-[#CBD5E1] bg-[#F5F4F0] text-[#1E293B] hover:border-[#0B0F12]",
-      activeCls: "border-[#0B0F12] bg-[#1E293B] text-white ring-2 ring-[#D99B26]",
+      idleCls: "border-[#CBD5E1] bg-[#EEF2FA] text-[#1E293B] hover:border-[#13245F]",
+      activeCls: "border-[#13245F] bg-[#1E293B] text-white ring-2 ring-[#D99B26]",
     },
     {
       key: "PaymentFlow",
       label: t.erLegendPayment,
       count: legendMatches.PaymentFlow.edgeIds.size,
       idleCls: "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] hover:border-[#B91C1C]",
-      activeCls: "border-[#0B0F12] bg-[#B91C1C] text-white ring-2 ring-[#D99B26]",
+      activeCls: "border-[#13245F] bg-[#B91C1C] text-white ring-2 ring-[#D99B26]",
     },
     {
       key: "Unverified",
       label: t.erLegendUnverified,
       count: legendMatches.Unverified.edgeIds.size || legendMatches.Unverified.nodeIds.size,
       idleCls: "border-[#F3D89B] bg-[#FDF8EE] text-[#9A670D] hover:border-[#9A670D]",
-      activeCls: "border-[#0B0F12] bg-[#C68B1C] text-white ring-2 ring-[#0B0F12]",
+      activeCls: "border-[#13245F] bg-[#C68B1C] text-white ring-2 ring-[#13245F]",
     },
     {
       key: "SoftClue",
       label: t.erLegendSoftClue,
       count: legendMatches.SoftClue.edgeIds.size,
-      idleCls: "border-[#D9D4CA] bg-[#EEECE6] text-[#5C564E] hover:border-[#1C1A17]",
-      activeCls: "border-[#0B0F12] bg-[#5C564E] text-white ring-2 ring-[#D99B26]",
+      idleCls: "border-[#CBD4E8] bg-[#E8EDF8] text-[#4A5578] hover:border-[#0F1A3A]",
+      activeCls: "border-[#13245F] bg-[#4A5578] text-white ring-2 ring-[#D99B26]",
     },
   ];
 
@@ -1179,22 +1236,22 @@ export function KnowledgeGraphCanvas({
       id="nexusproof-er-diagram-container"
       className={
         isFullscreen
-          ? "fixed inset-0 z-[9999] w-screen h-screen flex flex-col bg-[#FAF9F6] p-3 sm:p-6 gap-2.5 sm:gap-3 overflow-hidden select-none"
-          : "rounded-2xl sm:rounded-3xl border border-[#E4E0D8] bg-white p-4 sm:p-7 shadow-[0_2px_8px_rgba(28,26,23,0.03)] space-y-4 sm:space-y-5 min-w-0"
+          ? "fixed inset-0 z-[9999] w-screen h-screen flex flex-col bg-[#F5F8FE] p-3 sm:p-6 gap-2.5 sm:gap-3 overflow-hidden select-none"
+          : "rounded-2xl sm:rounded-3xl border border-[#DCE3F1] bg-white p-4 sm:p-7 shadow-[0_2px_8px_rgba(28,26,23,0.03)] space-y-4 sm:space-y-5 min-w-0"
       }
     >
       <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4 shrink-0">
         <div className="space-y-1 min-w-0">
-          <h3 className="text-base sm:text-lg font-bold text-[#1C1A17]">
+          <h3 className="text-base sm:text-lg font-bold text-[#0F1A3A]">
             {t.erTitle}
           </h3>
-          <p className="text-xs sm:text-sm text-[#5C564E]">
+          <p className="text-xs sm:text-sm text-[#4A5578]">
             {t.erSubtitle}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex rounded-xl border border-[#E4E0D8] bg-[#EEECE6] p-1">
+          <div className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex rounded-xl border border-[#DCE3F1] bg-[#E8EDF8] p-1">
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
@@ -1206,12 +1263,12 @@ export function KnowledgeGraphCanvas({
                 <motion.span
                   layoutId="graph-view-pill"
                   transition={springSnappy}
-                  className="absolute inset-0 rounded-lg bg-[#0B0F12] shadow-xs"
+                  className="absolute inset-0 rounded-lg bg-[#13245F] shadow-xs"
                 />
               )}
               <span
                 className={`relative z-10 inline-flex items-center gap-1.5 ${
-                  viewMode === "graph" ? "text-white" : "text-[#5C564E] hover:text-[#1C1A17]"
+                  viewMode === "graph" ? "text-white" : "text-[#4A5578] hover:text-[#0F1A3A]"
                 }`}
               >
                 <AnimatedIcon variant="lift" ambient={viewMode === "graph" ? "pulse" : "none"}>
@@ -1232,12 +1289,12 @@ export function KnowledgeGraphCanvas({
                 <motion.span
                   layoutId="graph-view-pill"
                   transition={springSnappy}
-                  className="absolute inset-0 rounded-lg bg-[#0B0F12] shadow-xs"
+                  className="absolute inset-0 rounded-lg bg-[#13245F] shadow-xs"
                 />
               )}
               <span
                 className={`relative z-10 inline-flex items-center gap-1.5 ${
-                  viewMode === "linear" ? "text-white" : "text-[#5C564E] hover:text-[#1C1A17]"
+                  viewMode === "linear" ? "text-white" : "text-[#4A5578] hover:text-[#0F1A3A]"
                 }`}
               >
                 <AnimatedIcon variant="lift" ambient={viewMode === "linear" ? "pulse" : "none"}>
@@ -1257,7 +1314,7 @@ export function KnowledgeGraphCanvas({
               whileTap={{ scale: 0.96 }}
               transition={springSnappy}
               onClick={handleResetLayout}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E0D8] bg-white px-3 py-2 text-xs font-semibold text-[#1C1A17] hover:border-[#D99B26] cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE3F1] bg-white px-3 py-2 text-xs font-semibold text-[#0F1A3A] hover:border-[#D99B26] cursor-pointer shadow-xs"
             >
               <RotateCcw className="h-3.5 w-3.5 text-[#C68B1C]" />
               <span>{t.erResetLayout}</span>
@@ -1272,7 +1329,7 @@ export function KnowledgeGraphCanvas({
             onClick={handleToggleFullscreen}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold cursor-pointer shadow-xs ${
               isFullscreen
-                ? "border-[#0B0F12] bg-[#0B0F12] text-white hover:bg-[#1C1A17]"
+                ? "border-[#13245F] bg-[#13245F] text-white hover:bg-[#0F1A3A]"
                 : "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:border-[#10B981]"
             }`}
           >
@@ -1290,6 +1347,59 @@ export function KnowledgeGraphCanvas({
           </motion.button>
         </div>
       </div>
+
+      {/* Smart Graph Lens Switcher (All | Money Loops | UBO & Kinship | Shared IP & Address) */}
+      {(() => {
+        const u = getUpgradeText(lang);
+        const lensOptions: Array<{ id: GraphLens; label: string; count?: number }> = [
+          { id: "all", label: u.lensAll },
+          { id: "money_loops", label: u.lensMoneyLoops, count: lensMatches.money_loops.edgeIds.size },
+          { id: "ubo_kinship", label: u.lensUboKinship, count: lensMatches.ubo_kinship.edgeIds.size },
+          { id: "footprint_ip", label: u.lensFootprintIp, count: lensMatches.footprint_ip.edgeIds.size },
+        ];
+        return (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#DCE3F1] bg-[#F5F8FE] px-3 py-2 text-xs shrink-0">
+            <span className="font-bold text-[#4A5578] mr-1">{u.lensLabel}</span>
+            {lensOptions.map((lo) => {
+              const active = activeLens === lo.id;
+              const disabled = lo.id !== "all" && (lo.count ?? 0) === 0;
+              return (
+                <motion.button
+                  key={lo.id}
+                  type="button"
+                  disabled={disabled}
+                  whileTap={!disabled ? { scale: 0.96 } : undefined}
+                  transition={springSnappy}
+                  onClick={() => {
+                    setViewMode("graph");
+                    setActiveLegendFilter(null);
+                    setActiveLens(lo.id);
+                  }}
+                  className="relative inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="er-graph-lens-pill"
+                      transition={springSnappy}
+                      className="absolute inset-0 rounded-xl bg-[#13245F] shadow-xs"
+                    />
+                  )}
+                  <span
+                    className={`relative z-10 inline-flex items-center gap-1 ${
+                      active ? "text-white" : "text-[#0F1A3A] hover:text-[#9A670D]"
+                    }`}
+                  >
+                    <span>{lo.label}</span>
+                    {lo.count !== undefined && (
+                      <span className="font-mono text-[10px] opacity-80">({lo.count})</span>
+                    )}
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {/* Click-to-Focus & Zoom Interactive Legend Pills */}
       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold shrink-0">
@@ -1317,7 +1427,7 @@ export function KnowledgeGraphCanvas({
               <span>{item.label}</span>
               <span
                 className={`rounded-full px-1.5 py-0 text-[10px] font-mono tabular-nums ${
-                  isActive ? "bg-white/20 text-white" : "bg-white/80 text-[#1C1A17]"
+                  isActive ? "bg-white/20 text-white" : "bg-white/80 text-[#0F1A3A]"
                 }`}
               >
                 {item.count}
@@ -1335,7 +1445,7 @@ export function KnowledgeGraphCanvas({
             whileTap={{ scale: 0.95 }}
             transition={springSnappy}
             onClick={() => setActiveLegendFilter(null)}
-            className="inline-flex items-center gap-1 rounded-full border border-[#0B0F12] bg-[#0B0F12] px-3 py-1 text-xs font-bold text-[#F5C451] cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-full border border-[#13245F] bg-[#13245F] px-3 py-1 text-xs font-bold text-white cursor-pointer"
           >
             <X className="h-3 w-3" />
             <span>{t.erShowAll}</span>
@@ -1348,8 +1458,8 @@ export function KnowledgeGraphCanvas({
           dir="ltr"
           className={
             isFullscreen
-              ? "flex-1 min-h-0 w-full h-full overflow-hidden rounded-2xl border border-[#D9D4CA] bg-white shadow-sm relative"
-              : "h-[360px] sm:h-[460px] lg:h-[520px] w-full overflow-hidden rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6]"
+              ? "flex-1 min-h-0 w-full h-full overflow-hidden rounded-2xl border border-[#CBD4E8] bg-white shadow-sm relative"
+              : "h-[360px] sm:h-[460px] lg:h-[520px] w-full overflow-hidden rounded-2xl border border-[#DCE3F1] bg-[#F5F8FE]"
           }
         >
           <ReactFlow
@@ -1382,13 +1492,13 @@ export function KnowledgeGraphCanvas({
           >
             <FitViewHelper
               triggerKey={`${topologyKey}-${isFullscreen ? "fs" : "in"}-${fitNonce}`}
-              disabled={activeLegendFilter !== null}
+              disabled={activeLegendFilter !== null || activeLens !== "all"}
             />
             <FocusZoomController
-              activeFilter={activeLegendFilter}
+              activeFilter={activeLens !== "all" ? (activeLens as unknown as LegendFilterKey) : activeLegendFilter}
               focusNodeIds={activeFocusNodeIdsArray}
             />
-            <Background color="#D9D4CA" gap={26} size={1} />
+            <Background color="#CBD4E8" gap={26} size={1} />
             <Panel position="bottom-left" className="!m-2 sm:!m-4">
               <motion.div
                 drag
@@ -1428,9 +1538,9 @@ export function KnowledgeGraphCanvas({
           </ReactFlow>
         </div>
       ) : (
-        <div className="rounded-2xl border border-[#E4E0D8] bg-[#FAF9F6] p-4 sm:p-6 space-y-3">
+        <div className="rounded-2xl border border-[#DCE3F1] bg-[#F5F8FE] p-4 sm:p-6 space-y-3">
           {limitedEdges.length === 0 ? (
-            <p className="text-sm text-[#5C564E]">
+            <p className="text-sm text-[#4A5578]">
               {t.erStepEmpty}
             </p>
           ) : (
@@ -1456,7 +1566,7 @@ export function KnowledgeGraphCanvas({
                     setSelectedNode(null);
                     setSelectedEdge(ed);
                   }}
-                  className="w-full text-left rounded-xl border border-[#E4E0D8] bg-white p-4 hover:border-[#D99B26] hover:shadow-xs transition-all cursor-pointer space-y-2"
+                  className="w-full text-left rounded-xl border border-[#DCE3F1] bg-white p-4 hover:border-[#D99B26] hover:shadow-xs transition-all cursor-pointer space-y-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
@@ -1471,7 +1581,7 @@ export function KnowledgeGraphCanvas({
                     </span>
                     <StatusBadge status={ed.verification_status} compact lang={lang} />
                   </div>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 text-sm font-bold text-[#1C1A17]">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 text-sm font-bold text-[#0F1A3A]">
                     <span>{sName}</span>
                     <span className="inline-flex items-center gap-1 text-[#059669] font-semibold text-xs">
                       <ArrowDown className="h-3.5 w-3.5 sm:-rotate-90" />
@@ -1507,12 +1617,12 @@ export function KnowledgeGraphCanvas({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1.5 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <GripHorizontal className="h-3.5 w-3.5 text-[#8C857B] shrink-0" />
+                  <GripHorizontal className="h-3.5 w-3.5 text-[#8691AC] shrink-0" />
                   <FileCheck2
                     style={{ color: selectedDbStyle.accentHex }}
                     className="h-4 w-4 shrink-0"
                   />
-                  <span className="text-sm font-bold text-[#1C1A17]">
+                  <span className="text-sm font-bold text-[#0F1A3A]">
                     {getPlainEdgeLabel(
                       selectedEdge.edge_type,
                       selectedEdge.verification_status,
@@ -1536,7 +1646,7 @@ export function KnowledgeGraphCanvas({
                     lang={lang}
                   />
                 </div>
-                <p className="text-sm text-[#44403C] wrap-anywhere">
+                <p className="text-sm text-[#2B3558] wrap-anywhere">
                   <strong>{t.erSourceDoc}</strong>{" "}
                   {citation.documentName} ({citation.pageOrRecord})
                   {selectedEdge.effective_date
@@ -1547,7 +1657,7 @@ export function KnowledgeGraphCanvas({
                     : ""}
                 </p>
                 {selectedEdge.source_excerpt && (
-                  <p className="text-sm text-[#5C564E] wrap-anywhere">
+                  <p className="text-sm text-[#4A5578] wrap-anywhere">
                     <strong>{t.erExcerpt}</strong>{" "}
                     {selectedEdge.source_excerpt}
                   </p>
@@ -1559,7 +1669,7 @@ export function KnowledgeGraphCanvas({
                 whileTap={{ scale: 0.9 }}
                 transition={springSnappy}
                 onClick={() => setSelectedEdge(null)}
-                className="rounded-lg p-1.5 text-[#5C564E] hover:bg-white hover:text-[#B91C1C] cursor-pointer"
+                className="rounded-lg p-1.5 text-[#4A5578] hover:bg-white hover:text-[#B91C1C] cursor-pointer"
                 aria-label="Close source details"
               >
                 <X className="h-4 w-4" />
@@ -1580,8 +1690,8 @@ export function KnowledgeGraphCanvas({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <GripHorizontal className="h-3.5 w-3.5 text-[#8C857B] shrink-0" />
-                  <span className="text-sm font-bold text-[#1C1A17] wrap-anywhere">
+                  <GripHorizontal className="h-3.5 w-3.5 text-[#8691AC] shrink-0" />
+                  <span className="text-sm font-bold text-[#0F1A3A] wrap-anywhere">
                     {cleanEntityDisplayName(
                       lang === "bn"
                         ? selectedNode.label_bn || selectedNode.label_en
@@ -1594,7 +1704,7 @@ export function KnowledgeGraphCanvas({
                     lang={lang}
                   />
                 </div>
-                <p className="text-sm text-[#5C564E] wrap-anywhere">
+                <p className="text-sm text-[#4A5578] wrap-anywhere">
                   <strong>{t.erRole}</strong>{" "}
                   {getPlainNodeRole(selectedNode.node_type, lang)}
                   {selectedNode.nid_10_digit &&
@@ -1612,7 +1722,7 @@ export function KnowledgeGraphCanvas({
                 whileTap={{ scale: 0.9 }}
                 transition={springSnappy}
                 onClick={() => setSelectedNode(null)}
-                className="rounded-lg p-1.5 text-[#5C564E] hover:bg-white hover:text-[#B91C1C] cursor-pointer"
+                className="rounded-lg p-1.5 text-[#4A5578] hover:bg-white hover:text-[#B91C1C] cursor-pointer"
                 aria-label="Close entity details"
               >
                 <X className="h-4 w-4" />
@@ -1620,7 +1730,7 @@ export function KnowledgeGraphCanvas({
             </div>
           </motion.div>
         ) : (
-          <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-[#D9D4CA] bg-[#FAF9F6] px-4 py-3 text-sm text-[#5C564E] shrink-0">
+          <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-[#CBD4E8] bg-[#F5F8FE] px-4 py-3 text-sm text-[#4A5578] shrink-0">
             <AnimatedIcon variant="pulse" ambient="pulse">
               <MousePointerClick className="h-4 w-4 text-[#C68B1C]" />
             </AnimatedIcon>
