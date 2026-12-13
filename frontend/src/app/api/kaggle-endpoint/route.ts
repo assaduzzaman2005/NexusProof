@@ -1,3 +1,4 @@
+import {operatorAccess,checkOrigin} from "@/lib/requestGuard";
 import { NextResponse } from "next/server";
 
 import {
@@ -59,7 +60,8 @@ export async function GET() {
   }
 }
 
-export async function POST() {
+export async function POST(request:Request) {
+  const denied=checkOrigin(request)??operatorAccess(request);if(denied)return denied;
   try {
     const result = await triggerKernelLaunch();
     const { status, ...body } = result;

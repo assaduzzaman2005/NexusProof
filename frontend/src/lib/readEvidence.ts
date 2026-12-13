@@ -20,6 +20,25 @@ export async function readEvidence(
   const bytes = manual
     ? new TextEncoder().encode(input).buffer
     : await input.arrayBuffer();
+  if (!bytes.byteLength || filename.length > 255)
+    throw Error("Select a non-empty file or shorten the title.");
+  if (manual && input.length > 1_000_000)
+    throw Error("Split reports longer than 1 million characters.");
+  const signature = Array.from(
+    new Uint8Array(bytes, 0, Math.min(12, bytes.byteLength)),
+  )
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  const signatures: Record<string, RegExp> = {
+    pdf: /^255044462d/,
+    png: /^89504e470d0a1a0a/,
+    jpg: /^ffd8ff/,
+    jpeg: /^ffd8ff/,
+    webp: /^52494646.{8}57454250/,
+    xlsx: /^504b0304/,
+  };
+  if (ext && Object.hasOwn(signatures, ext) && !signatures[ext].test(signature))
+    throw Error("File contents do not match the extension.");
   const hash = Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
     (b) => b.toString(16).padStart(2, "0"),

@@ -1,6 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { createPortal, flushSync } from "react-dom";
+import dynamic from "next/dynamic";
+import { CasePrint } from "./CasePrint";
+import { verdict, guidance } from "@/lib/caseMap";
+const MapView = dynamic(() => import("./CaseMap"), { ssr: false });
 import {
+  CalendarDays,
   ArrowRight,
   ArrowUpRight,
   ArrowLeft,
@@ -19,17 +25,10 @@ import {
   Layers,
   FolderOpen,
 } from "lucide-react";
-import {
-  ReactFlow,
-  Background,
-  Controls,
-  MarkerType,
-  Position,
-} from "@xyflow/react";
 import { labels } from "@/lib/documentAnalysis";
 import type { CaseDetail } from "@/lib/types";
 import type { Phase } from "@/lib/readEvidence";
-import type { Screening } from "@/lib/screen";
+
 import type { RunHistoryEntry } from "./NexusProofApp";
 
 type HistoryProps = {
@@ -283,9 +282,8 @@ export function Portfolio({
           {bn ? "রেজিস্ট্রি ও কেস" : "Registry & cases"}
         </button>
       </div>
-      {advanced ? (
-        children
-      ) : (
+      {advanced && children}
+      {!advanced && (
         <>
           <div className="metric-row">
             {groups.map((k, i) => {
@@ -330,106 +328,8 @@ export function Portfolio({
           </section>
         </>
       )}
+      {!advanced && children}
     </section>
-  );
-}
-
-function MapView({ data, bn }: { data: Screening; bn: boolean }) {
-  const links = data.links.slice(0, 60);
-  const names = Array.from(new Set(links.flatMap((l) => [l.from, l.to])));
-  const r = Math.max(185, names.length * 36);
-  const points = names.map((name, i) => ({
-    id: String(i),
-    position: {
-      x: r * Math.cos(0.36 + (2 * Math.PI * i) / names.length),
-      y: r * 0.72 * Math.sin(0.36 + (2 * Math.PI * i) / names.length),
-    },
-    data: { label: name },
-    style: {
-      fontWeight: 600,
-      borderRadius: 12,
-      color: "#183369",
-      border: "1px solid #8facff",
-      width: 164,
-      overflowWrap: "anywhere" as const,
-    },
-  }));
-  function side(i: number, name?: string) {
-    const other = points[names.indexOf(name || "")];
-    if (!other) return Position.Bottom;
-    const dx = other.position.x - points[i].position.x,
-      dy = other.position.y - points[i].position.y;
-    return Math.abs(dx) > Math.abs(dy) * 1.5
-      ? dx > 0
-        ? Position.Right
-        : Position.Left
-      : dy > 0
-        ? Position.Bottom
-        : Position.Top;
-  }
-  const mutual = (a: string) =>
-    links.some(
-      (l) =>
-        l.from === a && links.some((z) => z.from === l.to && z.to === l.from),
-    );
-  const nodes = points.map((p, i) => ({
-    ...p,
-    sourcePosition: mutual(names[i])
-      ? Position.Bottom
-      : side(i, links.find((l) => l.from === names[i])?.to),
-    targetPosition: mutual(names[i])
-      ? Position.Top
-      : side(i, links.find((l) => l.to === names[i])?.from),
-  }));
-  const [selected, setSelected] = useState(0);
-  const edges = links.map((e, i) => ({
-    id: String(i),
-    source: String(names.indexOf(e.from)),
-    target: String(names.indexOf(e.to)),
-    type: links.some((l) => l.from === e.to && l.to === e.from)
-      ? "default"
-      : "straight",
-    label:
-      e.amount.trim() ||
-      {
-        bid: bn ? "দরপত্র" : "Bid",
-        pledge: bn ? "বন্ধক" : "Pledge",
-        payment: bn ? "লেনদেন" : "Payment",
-      }[e.type],
-    animated: selected === i,
-    style: { stroke: selected === i ? "#244ee4" : "#8299c2", strokeWidth: 2 },
-    markerEnd: { type: MarkerType.ArrowClosed, color: "#254eda" },
-  }));
-  return (
-    <div className="evidence-map">
-      <div>
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          fitView
-          fitViewOptions={{ padding: 0.25, maxZoom: 1.25 }}
-          minZoom={0.05}
-          nodesConnectable={false}
-          nodesDraggable={false}
-          zoomOnScroll={false}
-          zoomOnDoubleClick={false}
-          zoomOnPinch={false}
-          zoomActivationKeyCode={null}
-          preventScrolling={false}
-          panOnScroll={false}
-          onEdgeClick={(_, e) => setSelected(Number(e.id))}
-        >
-          <Background gap={22} />
-          <Controls showInteractive={false} />
-        </ReactFlow>
-      </div>
-      <p>{links[selected]?.quote}</p>
-      {data.links.length > 60 && (
-        <p>
-          {bn ? "প্রথম ৬০টি সংযোগ দেখানো হচ্ছে" : "Showing the first 60 links."}
-        </p>
-      )}
-    </div>
   );
 }
 
@@ -443,15 +343,43 @@ export function DocumentResult({
   reset: () => void;
 }) {
   const data = detail.screening!;
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(data.links.length ? 2 : 0);
+  const [query, search] = useState("");
+  const [type, filter] = useState("all");
   const [print, setPrint] = useState(false);
+  const v = verdict(data, bn);
+  useEffect(() => {
+    function before() {
+      flushSync(() => setPrint(true));
+    }
+    function after() {
+      setPrint(false);
+    }
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
+
   const titles = bn
-    ? ["প্রমাণ", "সংযোগ", "ইআর গ্রাফ"]
-    : ["Evidence", "Links", "ER diagram"];
-  const icons = [ClipboardList, Layers, Network];
+    ? ["প্রমাণ", "সংযোগ", "ইআর গ্রাফ", "সময়ক্রম"]
+    : ["Evidence", "Links", "ER diagram", "Timeline"];
+  const icons = [ClipboardList, Layers, Network, CalendarDays];
   const ordered = data.findings;
   return (
     <section className="desk doc-result">
+      {print &&
+        createPortal(
+          <CasePrint
+            data={data}
+            title={detail.title_en}
+            id={detail.case_id}
+            bn={bn}
+          />,
+          document.body,
+        )}
       <div className="desk-title no-print">
         <button onClick={reset}>
           <ArrowLeft size={17} />
@@ -459,14 +387,10 @@ export function DocumentResult({
         </button>
         <button
           className="desk-primary"
-          onClick={() => {
-            setPrint(true);
-            requestAnimationFrame(() =>
-              requestAnimationFrame(() => {
-                window.print();
-                setPrint(false);
-              }),
-            );
+          onClick={async () => {
+            flushSync(() => setPrint(true));
+            await document.fonts.ready;
+            window.print();
           }}
         >
           <Printer size={16} />
@@ -480,6 +404,40 @@ export function DocumentResult({
           {data.ocr.length ? " · OCR " + data.ocr.length : ""}
         </small>
         <h1>{detail.title_en}</h1>
+        <div className="decision" data-flag={!!v.risks || v.incomplete}>
+          <ShieldQuestion size={25} />
+          <div>
+            <strong>{v.text}</strong>
+            <p>
+              {v.risks} {bn ? "সংকেত" : "flags"} · {data.links.length}{" "}
+              {bn ? "সংযোগ" : "links"} ·{" "}
+              {bn ? "জালিয়াতি প্রমাণিত নয়" : "Fraud is not established"}
+            </p>
+          </div>
+        </div>
+        {ordered.length > 0 && (
+          <div className="signal-chips">
+            {ordered.map((f, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  setTab(0);
+                  requestAnimationFrame(() => {
+                    const el = document.getElementById(
+                      "issue-" + i,
+                    ) as HTMLDetailsElement | null;
+                    if (el) {
+                      el.open = true;
+                      el.scrollIntoView({ block: "center" });
+                    }
+                  });
+                }}
+              >
+                {labels[f.kind][+bn]}
+              </button>
+            ))}
+          </div>
+        )}
         <p>
           {bn
             ? "শুধু নথির তথ্য। এটি রেজিস্ট্রি যাচাই বা ছাড়পত্র নয়।"
@@ -494,7 +452,8 @@ export function DocumentResult({
           </p>
         )}
         <div className="desk-tabs no-print">
-          {titles.map((t, i) => {
+          {[2, 0, 1, 3].map((i) => {
+            const t = titles[i];
             const I = icons[i];
             return (
               <button
@@ -509,7 +468,7 @@ export function DocumentResult({
             );
           })}
         </div>
-        {(tab === 0 || print) && (
+        {tab === 0 && (
           <div className="proof-list">
             {!ordered.length && (
               <p>
@@ -525,12 +484,13 @@ export function DocumentResult({
             {ordered.map((f, i) => {
               const I = kindIcons[f.kind];
               return (
-                <details key={i} open={print || i === 0}>
+                <details key={i} id={"issue-" + i} open={i === 0}>
                   <summary>
                     <I size={20} />
                     {labels[f.kind][bn ? 1 : 0]}
                     <ChevronRight size={16} />
                   </summary>
+                  {f.kind !== "syndicate" && <p>{guidance[f.kind][+bn]}</p>}
                   {f.kind === "syndicate" && (
                     <p>
                       {bn
@@ -564,30 +524,76 @@ export function DocumentResult({
             )}
           </div>
         )}
-        {(tab === 1 || print) && (
-          <div className="links-list">
-            {data.links.map((e, i) => (
-              <div key={i}>
-                <b>{e.from}</b>
-                <ArrowRight size={15} />
-                <b>{e.to}</b>
-                <span>
-                  {e.amount.trim() ||
-                    (bn
-                      ? { bid: "দরপত্র", payment: "লেনদেন", pledge: "বন্ধক" }[
-                          e.type
-                        ]
-                      : e.type)}
-                </span>
-                <small>
-                  {e.date} · {bn ? "পৃষ্ঠা " : "p. "}
-                  {e.page}
-                </small>
-              </div>
-            ))}
-          </div>
+        {(tab === 1 || tab === 3) && (
+          <>
+            <div className="trace-toolbar">
+              <input
+                type="search"
+                placeholder={
+                  bn ? "নাম, তারিখ, অঙ্ক" : "Search party, date or amount"
+                }
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+              <select
+                aria-label={bn ? "ফিল্টার" : "Filter"}
+                value={type}
+                onChange={(e) => filter(e.target.value)}
+              >
+                {["all", "payment", "bid", "pledge"].map((v, i) => (
+                  <option key={v} value={v}>
+                    {
+                      (bn
+                        ? ["সব", "লেনদেন", "দরপত্র", "বন্ধক"]
+                        : ["All links", "Payments", "Bids", "Collateral"])[i]
+                    }
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="links-list">
+              {data.links
+                .filter(
+                  (e) =>
+                    (type === "all" || type === e.type) &&
+                    [e.from, e.to, e.date, e.amount]
+                      .join(" ")
+                      .toLowerCase()
+                      .includes(query.trim().toLowerCase()),
+                )
+                .sort((a, b) =>
+                  tab === 3 ? (a.date || "z").localeCompare(b.date || "z") : 0,
+                )
+                .map((e, i) => (
+                  <div key={i}>
+                    <b>{e.from}</b>
+                    <ArrowRight size={15} />
+                    <b>{e.to}</b>
+                    <span>
+                      {e.released
+                        ? bn
+                          ? "মুক্ত"
+                          : "Released"
+                        : e.amount.trim() ||
+                          (bn
+                            ? {
+                                bid: "দরপত্র",
+                                payment: "লেনদেন",
+                                pledge: "বন্ধক",
+                              }[e.type]
+                            : e.type)}
+                    </span>
+                    <small>
+                      {e.date || (bn ? "তারিখ নেই" : "Undated")} ·{" "}
+                      {bn ? "পৃষ্ঠা " : "p. "}
+                      {e.page}
+                    </small>
+                  </div>
+                ))}
+            </div>
+          </>
         )}
-        {tab === 2 && !print && <MapView data={data} bn={bn} />}
+        {tab === 2 && <MapView data={data} bn={bn} />}
         <small className="hash">SHA-256 · {data.hash}</small>
       </div>
     </section>

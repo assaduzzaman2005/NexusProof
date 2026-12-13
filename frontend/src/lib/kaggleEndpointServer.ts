@@ -56,7 +56,6 @@ export function extractJsonFromBuffer(buf: Buffer): Record<string, unknown> | nu
   return null;
 }
 
-const HARDCODED_KAGGLE_API_TOKEN = "KGAT_461f5e99d13ac2847bbf85253ae97c3f";
 const HARDCODED_KAGGLE_USERNAME = "prantobanik";
 const HARDCODED_KAGGLE_DATASET = "prantobanik/nexusproof-live-endpoint";
 
@@ -64,7 +63,7 @@ export function getKaggleConfig() {
   const token = (
     process.env.KAGGLE_API_TOKEN ||
     process.env.KAGGLE_KEY ||
-    HARDCODED_KAGGLE_API_TOKEN
+    ""
   ).trim();
   const username =
     (process.env.KAGGLE_USERNAME || HARDCODED_KAGGLE_USERNAME).trim() || HARDCODED_KAGGLE_USERNAME;

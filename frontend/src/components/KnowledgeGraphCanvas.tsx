@@ -764,7 +764,7 @@ export function KnowledgeGraphCanvas({
 
   const userPositionsRef = useRef<Record<string, { x: number; y: number }>>({});
 
-  // Prioritize connected nodes so relationship hubs are always included within cap=14
+  // Prioritize connected nodes so relationship hubs are always included in the default layout
   const limitedNodes = useMemo(() => {
     const rawNodes = graph?.nodes || [];
     const rawEdges = graph?.edges || [];
@@ -782,7 +782,7 @@ export function KnowledgeGraphCanvas({
       if (db !== da) return db - da;
       return a.node_id.localeCompare(b.node_id);
     });
-    return prioritized.slice(0, 14);
+    return prioritized;
   }, [graph]);
 
   const allowedNodeSet = useMemo(
@@ -790,79 +790,18 @@ export function KnowledgeGraphCanvas({
     [limitedNodes]
   );
 
-  // Ensure zero disconnected islands on the canvas (even for older cached History runs)
+  // Keep isolated records separate. Co-occurrence does not establish a relationship.
   const limitedEdges = useMemo(() => {
     const baseEdges = (graph?.edges || []).filter(
       (e) => allowedNodeSet.has(e.source_node) && allowedNodeSet.has(e.target_node)
     );
-    if (limitedNodes.length <= 1) return baseEdges;
-
-    const deg = new Map<string, number>();
-    for (const n of limitedNodes) deg.set(n.node_id, 0);
-    for (const e of baseEdges) {
-      deg.set(e.source_node, (deg.get(e.source_node) || 0) + 1);
-      deg.set(e.target_node, (deg.get(e.target_node) || 0) + 1);
-    }
-    const isolated = limitedNodes.filter((n) => (deg.get(n.node_id) || 0) === 0);
-    if (isolated.length === 0) return baseEdges;
-
-    const focalHub =
-      [...limitedNodes].sort((a, b) => {
-        const score = (n: GraphNode) =>
-          n.node_type === "Contract" ? 0 : n.node_type === "GovernmentAgency" ? 1 : 2;
-        const sa = score(a);
-        const sb = score(b);
-        if (sa !== sb) return sa - sb;
-        const dDiff = (deg.get(b.node_id) || 0) - (deg.get(a.node_id) || 0);
-        if (dDiff !== 0) return dDiff;
-        return a.node_id.localeCompare(b.node_id);
-      })[0];
-
-    const synthetic: GraphEdge[] = isolated
-      .filter((n) => n.node_id !== focalHub.node_id)
-      .map((iso, idx) => {
-        const isUpstream =
-          iso.node_type === "GovernmentAgency" || iso.node_type === "Official";
-        const excerpt =
-          "Co-extracted in this document alongside the focal record; independent registry verification required.";
-        return {
-          edge_id: `SYN-CTX-${selectedCaseId}-${idx + 1}`,
-          edge_type: "ASSOCIATED_IN_DOCUMENT",
-          source_node: isUpstream ? iso.node_id : focalHub.node_id,
-          target_node: isUpstream ? focalHub.node_id : iso.node_id,
-          effective_date: "",
-          effective_date_range: "",
-          source_authority: "Document Contextual Link",
-          document_reference: `${selectedCaseId}#page=1`,
-          source_excerpt: excerpt,
-          extraction_method_raw: "document_cooccurrence_link",
-          human_reviewer_verified: false,
-          data_classification: "synthetic",
-          verification_status: "Unverified link" as const,
-          db_code: "BPPA_EGP",
-          database_badge: "Document Context",
-          database_badge_bn: "নথির প্রাসঙ্গিক সংযোগ",
-          is_soft_clue: true,
-          metadata: {
-            source_document: `${selectedCaseId}#page=1`,
-            page_or_record_id: `${selectedCaseId}#page=1`,
-            effective_date_range: "",
-            text_excerpt: excerpt,
-            extraction_method: "model_extracted" as const,
-            verification_status: "unverified" as const,
-            formal_status: "Unverified link" as const,
-            data_classification: "synthetic" as const,
-          },
-        };
-      });
-
-    const sortedBaseEdges = [...baseEdges, ...synthetic].sort((a, b) =>
+    const sortedBaseEdges = baseEdges.sort((a, b) =>
       `${a.edge_type}::${a.source_node}::${a.target_node}::${a.edge_id}`.localeCompare(
         `${b.edge_type}::${b.source_node}::${b.target_node}::${b.edge_id}`
       )
     );
     return sortedBaseEdges;
-  }, [graph, limitedNodes, allowedNodeSet, selectedCaseId]);
+  }, [graph, allowedNodeSet]);
 
   const topologyKey = useMemo(
     () =>

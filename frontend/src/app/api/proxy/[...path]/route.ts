@@ -1,3 +1,4 @@
+import {operatorAccess,checkOrigin,limitedBody} from "@/lib/requestGuard";
 import { NextRequest, NextResponse } from "next/server";
 
 import {
@@ -24,14 +25,14 @@ function buildUpstreamHeaders(req: NextRequest): Headers {
   return headers;
 }
 
-function buildProxyResponse(upstream: Response, targetBase: string): NextResponse {
+function buildProxyResponse(upstream: Response): NextResponse {
   const resHeaders = new Headers();
   for (const name of FORWARDED_RESPONSE_HEADERS) {
     const val = upstream.headers.get(name);
     if (val) resHeaders.set(name, val);
   }
   resHeaders.set("cache-control", "no-store");
-  resHeaders.set("x-nexusproof-upstream", targetBase);
+
   return new NextResponse(upstream.body, {
     status: upstream.status,
     headers: resHeaders,
@@ -43,14 +44,25 @@ async function handleProxy(
   context: { params: Promise<{ path: string[] }> }
 ): Promise<NextResponse> {
   const { path } = await context.params;
-  if (!Array.isArray(path) || path.length === 0 || path[0] !== "api") {
+  if (!Array.isArray(path) || path.length === 0 || path[0] !== "api" || path.some(s=>!s || s==="."||s===".."||/[\\/\t\r\n]/.test(s))) {
     return NextResponse.json({ detail: "Invalid proxy path" }, { status: 400 });
   }
 
   const upstreamPath = `/${path.map((seg) => encodeURIComponent(seg)).join("/")}${req.nextUrl.search}`;
   const method = req.method.toUpperCase();
   const hasBody = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
-  const bodyBuffer = hasBody ? await req.arrayBuffer() : undefined;
+  const endpoint=upstreamPath.split("?")[0];
+  if(hasBody){
+    const denied=checkOrigin(req);if(denied)return denied;
+    const upload=endpoint==="/api/documents/upload";
+    const mime=req.headers.get("content-type")?.split(";")[0].toLowerCase();
+    if(req.body && mime!==(upload?"multipart/form-data":"application/json"))
+      return NextResponse.json({detail:"Unsupported body type"},{status:415});
+    const publicPost=method==="POST"&&[ "/api/documents/upload","/api/reports/analyze-text","/api/reports/structure-preview","/api/analysis/run","/api/audit-logs/event" ].includes(endpoint)
+    if(!publicPost){const blocked=operatorAccess(req);if(blocked)return blocked}
+  }
+  const bodyBuffer=hasBody?await limitedBody(req,endpoint==="/api/documents/upload"?4_500_000:3_100_000):undefined;
+  if(bodyBuffer===null)return NextResponse.json({detail:"Request too large"},{status:413});
   const isHeavyOp =
     upstreamPath.startsWith("/api/documents/upload") ||
     upstreamPath.startsWith("/api/reports/");
@@ -95,6 +107,7 @@ async function handleProxy(
   const forwardOnce = async (base: string) =>
     fetch(`${base}${upstreamPath}`, {
       method,
+      redirect:"error",
       headers: buildUpstreamHeaders(req),
       body: bodyBuffer && bodyBuffer.byteLength > 0 ? bodyBuffer : undefined,
       cache: "no-store",
@@ -104,7 +117,7 @@ async function handleProxy(
   try {
     const firstRes = await forwardOnce(targetBase);
     if (!TRANSIENT_GATEWAY_STATUSES.has(firstRes.status)) {
-      return buildProxyResponse(firstRes, targetBase);
+      return buildProxyResponse(firstRes);
     }
 
     if (!envBackend) {
@@ -113,7 +126,7 @@ async function handleProxy(
       if (freshBase && freshBase !== targetBase) {
         const retryRes = await forwardOnce(freshBase);
         if (!TRANSIENT_GATEWAY_STATUSES.has(retryRes.status)) {
-          return buildProxyResponse(retryRes, freshBase);
+          return buildProxyResponse(retryRes);
         }
       }
     }

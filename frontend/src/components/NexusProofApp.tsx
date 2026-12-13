@@ -51,6 +51,7 @@ import {
   fetchGraph,
   fetchReviewQueue,
   formatBdt,
+  validEndpoint,
   getApiBase,
 
   isDeployedOrigin,
@@ -124,6 +125,7 @@ import { Dashboard } from "./Dashboard";
 
 import { OfficialDossierModal } from "./OfficialDossierModal";
 import type {SnapPhase} from "./ThanosSnapOverlay";
+import {HeroStage} from "./HeroStage";
 import {DocumentResult, FileArt, Portfolio, Progress, Rail} from "./Desk";
 import type {Phase} from "@/lib/readEvidence";
 import {toGraph} from "@/lib/documentAnalysis";
@@ -301,20 +303,12 @@ export function NexusProofApp() {
   const [apiPingStatus, setApiPingStatus] = useState<"idle" | "testing" | "ok" | "error">("idle");
   const bn=lang==="bn";
   const [phase,setPhase]=useState<Phase>({stage:"read"});
-  const missionRef=useRef<HTMLDetailsElement>(null);
+  const [paused,setPaused]=useState(false);
   const missionOptions=[
     ["forensic_audit",u.missionForensic,Scale],["pre_award_clearance",u.missionPreAward,Zap],
     ["pension_noc",u.missionPension,Award],["subsidy_shield",u.missionSubsidy,FileCheck2],
   ] as const;
   const [remote,setRemote]=useState(false);
-  useEffect(()=>{
-    const close=(e:Event)=>{
-      if(missionRef.current&&!missionRef.current.contains(e.target as Node))missionRef.current.open=false;
-    };
-    const escape=(e:KeyboardEvent)=>{if(e.key==="Escape"&&missionRef.current)missionRef.current.open=false;};
-    document.addEventListener("pointerdown",close);document.addEventListener("keydown",escape);
-    return ()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",escape);};
-  },[]);
   const [apiPingMsg, setApiPingMsg] = useState("");
 
   // Execution & result state
@@ -1525,18 +1519,16 @@ export function NexusProofApp() {
                 transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
                 className="desk intake-grid"
               >
-                <div className="desk-title">
-                  <div><h1>{bn?"নথি যাচাই":lang==="en"?"Verify a document":t.heroTitle}</h1>
-                  <p>{bn?"অর্থপ্রবাহ, দরপত্র ও বন্ধকের তথ্য পর্যালোচনা করুন।":"Trace payments, compare bidders and check collateral."}</p></div>
-                  <details className="mission-picker" ref={missionRef}>
-                    <summary>{missionOptions.find(o=>o[0]===policy.mission)?.[1] || u.missionForensic}<ChevronDown size={16}/></summary>
-                    <div>{missionOptions.map(([id,label,Icon])=>
-                      <button key={id} aria-pressed={policy.mission===id} onClick={()=>{
-                        updatePolicyConfig({...policy,mission:id});
-                        if(missionRef.current)missionRef.current.open=false;
-                      }}><Icon size={16}/>{label}{policy.mission===id&&<Check size={16}/>}</button>
-                    )}</div>
-                  </details>
+                <div className="hero-wrap">
+                  <HeroStage lang={lang} title={bn?"নথি থেকে অর্থের পথ খুঁজুন":lang==="en"?"Follow the money. Trace the connections.":t.heroTitle}
+                   description={bn?"টাকা কোথায় ফিরেছে, কারা একই তথ্য ব্যবহার করেছে আর কোন সম্পদে একাধিক দাবি আছে দেখুন।":lang==="en"?"Trace circular payments, compare bidders and check collateral claims against the document.":t.heroDesc}
+                   badges={[{icon:ShieldCheck,label:remote?(bn?"কাস্টম এপিআই":"Custom API"):(bn?"এই ডিভাইসে যাচাই":"On-device analysis")},{icon:FileCheck2,label:"PDF · OCR · XLSX"},{icon:Database,label:bn?activeDbCount+"টি রেজিস্ট্রি নির্বাচিত":activeDbCount+" registries selected"}]}
+                   excludedDbs={excludedDbs} paused={paused||view==="dashboard"||step!=="intake"}/>
+                  <button className="pause-net" aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(bn?"▶ চালু":"▶ Play"):(bn?"Ⅱ বিরতি":"Ⅱ Pause")}</button>
+                </div>
+                <div className="mission-strip" role="group" aria-label={bn?"যাচাইয়ের ধরন":"Verification workflow"}>
+                  {missionOptions.map(([id,label,Icon])=><motion.button key={id} whileHover={{y:-3}} whileTap={{scale:.97}} transition={springSnappy} aria-pressed={policy.mission===id} onClick={()=>updatePolicyConfig({...policy,mission:id})}>
+                  <Icon size={20}/><span>{label}</span>{policy.mission===id&&<Check size={17}/>}</motion.button>)}
                 </div>
                 <Reveal y={8} className="min-w-0">
                 <div className="desk-card intake-form">
@@ -1586,7 +1578,7 @@ export function NexusProofApp() {
 
                     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5578]">
                       <Lock className="h-3.5 w-3.5 text-[#059669]" />
-                      {remote ? t.piiAutoMasked : bn?"এই ব্রাউজারেই বিশ্লেষণ":"On this device"}
+                      {remote ? (bn?"কাস্টম সার্ভারে পাঠানো হবে":"Sent to custom server") : bn?"এই ব্রাউজারেই বিশ্লেষণ":"On this device"}
                     </span>
                   </div>
 
@@ -1799,12 +1791,12 @@ export function NexusProofApp() {
                   </AnimatePresence>
 
                   {/* Compact Mesh Telemetry Strip & Collapsible 1–6 DB Selector */}
-                  {remote && <div className="scope space-y-3">
+                  <div className="scope space-y-3">
                     <div className="rounded-2xl border border-[#DCE3F1] bg-[#F5F8FE] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#047857]">
                           <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse" />
-                          {lang === "bn"
+                          {!remote ? (bn?activeDbCount+"টি নির্বাচিত · কাস্টম এপিআইয়ের জন্য":activeDbCount+" selected · custom API only") : lang === "bn"
                             ? `${activeDbCount}টি মূল ও ৪টি গ্লোবাল রেজিস্ট্রি`
                             : `${activeDbCount} core + 4 global registries`}
                         </span>
@@ -1817,7 +1809,7 @@ export function NexusProofApp() {
                         className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE3F1] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F1A3A] hover:border-[#13245F] cursor-pointer"
                       >
                         <Database className="h-3.5 w-3.5 text-[#4A5578]" />
-                        <span>{lang === "bn" ? "রেজিস্ট্রি কাস্টমাইজ" : "Customize"}</span>
+                        <span>{lang === "bn" ? "রেজিস্ট্রি ফিল্টার" : "Registry filters"}</span>
                         <ChevronDown
                           className={`h-3.5 w-3.5 text-[#4A5578] transition-transform duration-200 ${
                             showDbScope ? "rotate-180" : ""
@@ -1840,7 +1832,7 @@ export function NexusProofApp() {
                                 {t.dbScopeHeading}
                               </h3>
                               <p className="text-xs text-[#4A5578] mt-0.5">
-                                {t.dbScopeSub}
+                                {remote?t.dbScopeSub:bn?"নথির স্থানীয় বিশ্লেষণে রেজিস্ট্রি অনুসন্ধান হয় না।":"Local screening uses document evidence only. These preferences apply to connected registry checks."}
                               </p>
                             </div>
 
@@ -1981,7 +1973,7 @@ export function NexusProofApp() {
                         </motion.div>
                       )}
                     </AnimatePresence>
-                  </div>}
+                  </div>
 
                   {errorMessage && (
                     <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs sm:text-sm font-semibold text-[#B91C1C] flex items-center gap-2">
@@ -2721,6 +2713,7 @@ export function NexusProofApp() {
                       onClick={async () => {
                         setApiPingStatus("testing");
                         try {
+                          if(!validEndpoint(apiEndpoint.trim())){setApiPingStatus("error");setApiPingMsg(bn?"সঠিক HTTPS ঠিকানা দিন।":"Enter a valid HTTPS endpoint.");return}
                           const target = apiEndpoint.trim().replace(/\/+$/, "") || getApiBase();
                           const res = await fetch(`${target}/api/system/status`, { cache: "no-store" });
                           if (res.ok) {
@@ -2745,7 +2738,7 @@ export function NexusProofApp() {
                     <button
                       type="button"
                       onClick={() => {
-                        setCustomApiUrl("");
+                        setCustomApiUrl("");setRemote(false);
                         setApiModalOpen(false);
                         window.location.reload();
                       }}
@@ -2756,7 +2749,8 @@ export function NexusProofApp() {
                     <button
                       type="button"
                       onClick={() => {
-                        setCustomApiUrl(apiEndpoint);
+                        if(!validEndpoint(apiEndpoint.trim())){setApiPingStatus("error");setApiPingMsg(bn?"সঠিক HTTPS ঠিকানা দিন।":"Enter a valid HTTPS endpoint.");return}
+                        setCustomApiUrl(apiEndpoint);setRemote(getApiBase()!=="/api/proxy" && !!apiEndpoint.trim());
                         setApiModalOpen(false);
                         window.location.reload();
                       }}

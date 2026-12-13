@@ -96,8 +96,10 @@ tests.push(
 for (const [text, expected] of tests) {
   const res = await fetch(root + "reports/analyze-text", {
     method: "POST",
+    headers: {"Content-Type":"application/json"},
     body: JSON.stringify({ raw_text: text }),
   });
+  assert.equal(res.status,200);
   const actual = (await res.json()).live_case_detail.screening.findings.map(
     (x) => x.kind,
   );

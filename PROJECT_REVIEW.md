@@ -19,3 +19,15 @@ The engine also reads selected English and Bengali prose and simple space-separa
 From frontend run npm ci and npm run dev -- -p 3147. In another terminal from frontend run node scripts/check-demo.mjs. This checks 23 text cases and eight generated PDFs. Supply a local directory containing the seven numbered reference PDFs as the final argument to include them. The script targets localhost. Run npm run lint and npm run build separately.
 
 The seven reference checks covered a payment loop, a documented refund, shared bidding details, two cases without supported signals, simultaneous pledges with a signatory issue, and ambiguous identity. These fixtures measure regression coverage only.
+
+## Interactive maps and printing
+
+Verification opens on the ER diagram when links exist. Case paths isolate related records. Network and step views page through up to 36 links at a time. The relationship number connects the map, step list and printed source excerpt. Directional arrows indicate a reported relationship, not proof of a transfer of the same funds. Released claims remain visible for context. Registry filters apply to connected checks only.
+
+Print / PDF builds an independent report from the complete screening result, regardless of the filter, zoom or tab. Long names are abbreviated on nodes and printed in the legend. Choose A4 or Letter in the print dialog. The default browser report is separate from the legacy registry dossier.
+
+Run `npx tsx scripts/check-map.tsx` from frontend to check evidence mappings, releases and pagination of 110 links. Pass a directory to also render synthetic English and Bengali HTML print fixtures.
+
+## Deployment notes
+
+Local verification needs no login. On shared machines clear history after use. The browser stores recent results locally. The proxy accepts same-origin JSON and multipart requests with size limits. Protected proxy writes and manual kernel launch require HTTPS Basic authentication as operator with a server-only NEXUS_OPERATOR_PASSWORD of at least 20 characters. They remain disabled when unconfigured. This is one operator role. Institutional SSO and per-user access policies still require integration. Direct custom API connections require their own authorization. Keep registry data behind an authenticated backend. KAGGLE_API_TOKEN is optional and must be supplied server-side for endpoint discovery.

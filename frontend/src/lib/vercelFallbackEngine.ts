@@ -966,12 +966,15 @@ export async function handleVercelFallback(
     try {
       const manual = pathname !== "/api/documents/upload";
       const data = manual ? JSON.parse(bodyText) : null;
+      if(manual && (typeof data?.raw_text!=="string"||data.raw_text.length>1000000||(data.title!=null&&typeof data.title!=="string")))return {status:400,body:{detail:"Invalid report."}};
       const {filename,fileBytes} = manual
         ? {filename:String(data.title || "Report.txt"),fileBytes:Buffer.from(String(data.raw_text||""))}
         : parseMultipartFormData(bodyBuffer,contentType);
+      if(!fileBytes.length||filename.length>255)return {status:400,body:{detail:"Invalid document."}};
       const ext = manual ? "txt" : filename.split(".").pop()?.toLowerCase();
       let pages:string[];
       if(ext==="pdf"){
+        if(fileBytes.subarray(0,5).toString()!=="%PDF-")return {status:415,body:{detail:"Invalid PDF."}};
         const {extractText}=await import("unpdf");
         pages=(await extractText(new Uint8Array(fileBytes),{mergePages:false})).text;
       } else if(ext && ["txt","csv","json","md"].includes(ext)){

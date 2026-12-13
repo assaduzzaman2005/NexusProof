@@ -5,8 +5,9 @@ export type Kind =
   | "refund"
   | "identity"
   | "vital";
-export type Source = { page: number; quote: string };
+export type Source = { linkId?: number; page: number; quote: string };
 export type Link = Source & {
+  released?: boolean;
   from: string;
   to: string;
   type: "payment" | "pledge" | "bid";
@@ -55,7 +56,7 @@ function party(raw: string, sender = false) {
   ).slice(0, 85);
 }
 function evidence(lines: Link[]): Source[] {
-  return lines.map(({ page, quote }) => ({ page, quote }));
+  return lines.map(({ page, quote, linkId }) => ({ page, quote, linkId }));
 }
 const money = (s: string) =>
   Number(s.replace(/,/g, "").match(/\d+(?:\.\d+)?/)?.[0] || 0);
@@ -99,19 +100,21 @@ export function screen(
     if (!names.has(key)) names.set(key, clean(s));
     return names.get(key)!;
   };
+  const findingKeys = new Set<string>();
   function add(kind: Kind, path: string[], sources: Source[]) {
+    // Rotation does not change a payment cycle, reversing the arrows does.
+    const start = path.indexOf([...path].sort()[0]);
+    const key = JSON.stringify([
+      kind,
+      kind === "cycle" ? [...path.slice(start), ...path.slice(0, start)] : path,
+    ]);
+    if (findingKeys.has(key)) return;
+    findingKeys.add(key);
     if (findings.length >= 60) {
       clipped = true;
       return;
     }
-    if (
-      !findings.some(
-        (f) =>
-          f.kind === kind &&
-          [...f.path].sort().join("|") === [...path].sort().join("|"),
-      )
-    )
-      findings.push({ kind, path, sources });
+    findings.push({ kind, path, sources });
   }
   const reversed = new Set<Link>();
   function link(
@@ -140,10 +143,11 @@ export function screen(
           x.to === to &&
           x.date === date &&
           x.amount === amount &&
+          x.page === src.page &&
           x.quote === src.quote,
       )
     )
-      links.push(e);
+      links.push(Object.assign(e, { linkId: links.length }));
     return e;
   }
   const released = new Map<string, string>();
@@ -456,8 +460,10 @@ export function screen(
         type === "pledge" &&
         end !== undefined &&
         (!end || !edge.date || edge.date <= end)
-      )
+      ) {
+        edge.released = true;
         continue;
+      }
       const rows = groups.get(key) || [];
       if (!rows.some((x) => x.from === edge.from && x.to === edge.to))
         rows.push(edge);

@@ -36,11 +36,18 @@ export function clearStaleTunnelOverride(): void {
   }
 }
 
+export function validEndpoint(value:string){
+  if (!value || value===SAME_ORIGIN_PROXY_BASE) return true;
+  try {
+    const u=new URL(value);
+    return !u.username&&!u.password&&!u.search&&!u.hash&&(u.protocol==="https:"||(u.protocol==="http:"&&["localhost","127.0.0.1","[::1]"].includes(u.hostname)&&!isDeployedOrigin()));
+  } catch {return false}
+}
 export function getApiBase(): string {
   if (typeof window !== "undefined") {
     clearStaleTunnelOverride();
     const local = window.localStorage.getItem("nexusproof_api_url")?.trim();
-    if (local) return local.replace(/\/+$/, "");
+    if (local && validEndpoint(local)) return local.replace(/\/+$/, "");
     if (isDeployedOrigin()) {
       return SAME_ORIGIN_PROXY_BASE;
     }
@@ -54,7 +61,7 @@ export function setCustomApiUrl(url: string) {
   if (typeof window !== "undefined") {
     const cleaned = url.trim().replace(/\/+$/, "");
     if (
-      !cleaned ||
+      !cleaned || !validEndpoint(cleaned) ||
       cleaned === SAME_ORIGIN_PROXY_BASE ||
       (isDeployedOrigin() && /\.trycloudflare\.com/i.test(cleaned))
     ) {

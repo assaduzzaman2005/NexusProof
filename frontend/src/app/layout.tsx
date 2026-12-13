@@ -3,6 +3,8 @@ import localFont from "next/font/local";
 import "./globals.css";
 import "./workspace.css";
 import "./studio.css";
+import "./orbit.css";
+import "./review.css";
 
 // Fonts are self-hosted (src/app/fonts) so builds never depend on reaching
 // fonts.googleapis.com — the same IBM Plex / Noto Bengali families as before,
@@ -51,12 +53,11 @@ const newsreader = localFont({
 
 export const metadata: Metadata = {
   title: "NexusProof | Global Procurement & Financial Forensics",
-  description:
-    "Bilingual (EN / বাংলা) global public-procurement and financial-network verification engine with custom 6-registry scope governance, AI unstructured report reasoning, and 3-page visual briefs.",
+  description: "Trace payment paths, shared bid attributes and collateral claims in documents. Explore the bilingual evidence map and print a case report.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f5f7fc",
+  themeColor: "#f6f5ef",
 };
 
 export default function RootLayout({

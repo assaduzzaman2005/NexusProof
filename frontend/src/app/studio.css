@@ -128,7 +128,7 @@
   grid-template-columns: minmax(0, 1.92fr) minmax(290px, 1fr);
   gap: 26px;
 }
-.intake-grid > div:nth-child(2) {
+.intake-grid > div:nth-child(3) {
   display: flex;
 }
 .mission-picker {

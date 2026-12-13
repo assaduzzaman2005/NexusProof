@@ -173,7 +173,13 @@ export function analyzePages(
     involved_nodes: nodes,
     node_details: nodes.map((n) => ({
       node_id: n,
-      node_type: "Company",
+      node_type: links.some((l) => l.type === "pledge" && l.from === n)
+        ? "Collateral"
+        : links.some((l) => l.type === "bid" && l.to === n)
+          ? "BidAttribute"
+          : links.some((l) => l.type === "pledge" && l.to === n)
+            ? "Lender"
+            : "Party",
       label_bn: n,
       label_en: n,
       verification_status: "Unverified link",
