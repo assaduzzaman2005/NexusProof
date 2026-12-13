@@ -13,8 +13,8 @@ export function explanation(f: Finding, bn: boolean) {
       ? "একই সম্পদের ওপর একাধিক ঋণদাতার দাবির ইঙ্গিত মিলেছে। আগের ঋণ পরিশোধ বা যৌথ ঋণ হতে পারে।"
       : "The document indicates multiple lender claims against one asset. Refinancing or a syndicated facility may explain the overlap.",
     refund: bn
-      ? "মিল থাকা অঙ্ক, ফেরত কোড ও ক্রেডিট নোটের উল্লেখ পাওয়া গেছে।"
-      : "A matching amount, reversal reference and credit note were reported.",
+      ? "মিল থাকা অঙ্ক, ফেরত কোড ও ক্রেডিট নোটের উল্লেখ পাওয়া গেছে। মূল লেনদেন থেকে ফেরতদাতার পরিচয় অনুমান করা হয়েছে। প্রেরকের হিসাব মিলিয়ে দেখুন।"
+      : "The amount matches a reported reversal and credit note. The return sender is inferred from the original transfer. Verify the sending account.",
     identity: bn
       ? "প্রাথমিক পরিচয়পত্রের তথ্য অনুপস্থিত বলে নথিতে উল্লেখ আছে।"
       : "The document reports missing primary identification.",
@@ -30,8 +30,8 @@ export function explanation(f: Finding, bn: boolean) {
       ? "দরপত্র আইডি, জমাদানের সময়, মালিকানার রেকর্ড ও অনুমোদিত প্রতিনিধির পরিচয় স্বাধীনভাবে মিলিয়ে দেখুন।"
       : "Verify tender IDs, submission times, ownership and authorized agents independently.",
     pledge: bn
-      ? "মূল দলিল, ঋণচুক্তি, নিবন্ধিত দায়, অবমুক্তির সনদ ও কার্যকর তারিখ দুটি ঋণদাতার কাছ থেকেই সংগ্রহ করুন।"
-      : "Reconcile the deed, loan agreements, registered charges and dated release documents with both lenders.",
+      ? "মূল দলিল, ঋণচুক্তি, নিবন্ধিত দায়, অবমুক্তির সনদ ও কার্যকর তারিখ সংশ্লিষ্ট সব ঋণদাতার কাছ থেকে সংগ্রহ করুন।"
+      : "Reconcile the deed, loan agreements, registered charges and dated release documents with all lenders involved.",
   };
   return [
     why[f.kind],

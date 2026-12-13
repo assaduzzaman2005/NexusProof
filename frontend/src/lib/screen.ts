@@ -576,8 +576,8 @@ export function screen(
             !/released|discharged|previously|not pledged/i.test(s) &&
             (!Number.isFinite(+count[1]) || +count[1] > 1)
           ) {
-            add("pledge", [asset, count[0]], [src]);
-            link("pledge", asset, count[0], src, "", date);
+            const claim = link("pledge", asset, count[0], src, "", date);
+            add("pledge", [asset, count[0]], claim ? evidence([claim]) : [src]);
           }
         }
         const shared =
@@ -649,12 +649,26 @@ export function screen(
             currency(x.amount) === currency(ret[1]),
         );
         if (out.length === 1) {
+          // Only associate a date immediately preceding the returned amount.
+          const prefix = flat.slice(Math.max(0, ret.index! - 24), ret.index);
+          const stamp =
+            prefix.match(/\b\d{4}[-/]\d{2}[-/]\d{2}\s*[:,]?\s*$/)?.[0] ?? "";
+          const returned = dateOf(stamp);
+          if (stamp && !returned) {
+            gap("date", page);
+            continue;
+          }
+          if (returned && out[0].date && returned < out[0].date) {
+            gap("chronology", page);
+            continue;
+          }
           const back = link(
             "payment",
             out[0].to,
             out[0].from,
-            { page, quote: ret[0].slice(0, 250) },
+            { page, quote: (stamp + ret[0]).slice(0, 250) },
             ret[1],
+            returned,
           );
           if (back) {
             reversed.add(back);

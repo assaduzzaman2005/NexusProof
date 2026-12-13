@@ -165,13 +165,16 @@ export async function auditPdf(
     title: "NexusProof | " + id,
     subject: "Document evidence review",
   });
-  para(title, 18, ink, true);
+  para(text("Source document", "উৎস নথি"), 10, teal, true);
+  para(title, 15, ink, true);
   para(
     [
-      d.pages + text(" source pages", " পৃষ্ঠা"),
+      d.pages +
+        text(d.pages === 1 ? " source page" : " source pages", " পৃষ্ঠা"),
       d.ocr.length + " OCR",
-      d.links.length + text(" links", " সংযোগ"),
-      v.risks + text(" flags", " সংকেত"),
+      d.links.length +
+        text(d.links.length === 1 ? " link" : " links", " সংযোগ"),
+      v.risks + text(v.risks === 1 ? " flag" : " flags", " সংকেত"),
     ].join("  /  "),
     10,
     muted,
@@ -246,7 +249,16 @@ export async function auditPdf(
   section(
     text("02   Findings and verification steps", "০২   সংকেত ও যাচাইয়ের ধাপ"),
   );
-  if (!d.findings.length) para(v.text);
+  if (!d.findings.length) {
+    para(
+      d.links.length
+        ? v.text
+        : text(
+            "No supported relationship could be reconstructed. A clearance statement in a document is not independent verification. Check the original records and provide dated transactions, bidder details or asset and lender IDs.",
+            "নথি থেকে যাচাইযোগ্য সংযোগ তৈরি করা যায়নি। নথিতে ছাড়পত্রের উল্লেখ স্বাধীন যাচাইয়ের প্রমাণ নয়। মূল রেকর্ড মিলিয়ে তারিখসহ লেনদেন, দরদাতার তথ্য অথবা সম্পদ ও ঋণদাতার আইডি দিন।",
+          ),
+    );
+  }
   for (const [i, f] of d.findings.entries()) {
     room(150);
     para("F" + (i + 1) + "   " + labels[f.kind][+bn], 12, ink, true);

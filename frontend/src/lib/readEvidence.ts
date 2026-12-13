@@ -1,5 +1,13 @@
 import { analyzePages } from "./documentAnalysis";
 
+export function pdfPageText(
+  items: Array<{ str: string; hasEOL: boolean } | { type: string }>,
+) {
+  return items
+    .map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : ""))
+    .join("");
+}
+
 export type Phase = {
   stage: "read" | "ocr" | "analyze" | "done";
   page?: number;
@@ -84,11 +92,7 @@ export async function readEvidence(
           progress({ stage: "read", page: current, total });
           const page = await doc.getPage(current);
           const content = await page.getTextContent();
-          let text = content.items
-            .map((item) =>
-              "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
-            )
-            .join("");
+          let text = pdfPageText(content.items);
           const glyphs = text.replace(/\s/g, "").length;
           // A scan may have searchable headers or a page number over a raster ledger.
           const sparseScan =

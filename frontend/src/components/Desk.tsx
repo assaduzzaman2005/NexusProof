@@ -493,8 +493,9 @@ export function DocumentResult({
           <div>
             <strong>{v.text}</strong>
             <p>
-              {v.risks} {bn ? "সংকেত" : "flags"} · {data.links.length}{" "}
-              {bn ? "সংযোগ" : "links"} ·{" "}
+              {v.risks} {bn ? "সংকেত" : v.risks === 1 ? "flag" : "flags"} ·{" "}
+              {data.links.length}{" "}
+              {bn ? "সংযোগ" : data.links.length === 1 ? "link" : "links"} ·{" "}
               {bn ? "জালিয়াতি প্রমাণিত নয়" : "Fraud is not established"}
             </p>
           </div>

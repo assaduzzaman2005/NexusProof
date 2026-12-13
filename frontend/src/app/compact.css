@@ -1,12 +1,12 @@
 /* Keep the form, workflow selector and disclosures independently sized. */
 .studio {
   --bar: 62px;
-  --gutter: clamp(12px, 2.5vw, 32px);
+  --gutter: clamp(12px, 2vw, 42px);
 }
 .studio .app-header > div:first-child,
 .studio main {
   padding-inline: var(--gutter);
-  max-width: 1320px;
+  max-width: 2240px;
 }
 .studio .app-header > div:first-child {
   height: var(--bar);
@@ -261,5 +261,32 @@
   }
   .studio .intake-form {
     padding: 12px;
+  }
+}
+
+@media (min-width: 1400px) {
+  .studio .intake-grid {
+    grid-template-columns: clamp(230px, 16vw, 320px) minmax(0, 1fr) clamp(
+        325px,
+        23vw,
+        480px
+      );
+    gap: clamp(16px, 1.25vw, 28px);
+  }
+  .studio .mission-strip button {
+    min-height: 55px;
+  }
+  .studio .dropzone {
+    min-height: clamp(205px, 14vw, 290px);
+  }
+  .studio .hero-stage > div.grid {
+    padding-inline: 2vw;
+  }
+  .studio .hero-stage .orbit-scene {
+    --orbit-r: 188px;
+    height: 148px;
+  }
+  .studio .doc-result p {
+    max-inline-size: 90ch;
   }
 }
