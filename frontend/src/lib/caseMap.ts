@@ -29,9 +29,13 @@ export const guidance: Record<Kind, [string, string]> = {
 export function verdict(d: Screening, bn: boolean) {
   const risks = d.findings.filter((f) => f.kind !== "refund").length;
   const incomplete = !!(
+    !d.checks ||
+    Object.keys(d.checks.issues).length ||
+    d.checks.accepted + d.checks.excluded !== d.checks.rows ||
+    d.ocr.length ||
     d.clipped ||
     d.unread.length ||
-    (!d.links.length && !risks)
+    !d.links.length
   );
   return {
     risks,

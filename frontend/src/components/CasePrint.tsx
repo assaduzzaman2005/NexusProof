@@ -1,3 +1,4 @@
+import { ReviewChecks } from "./ReviewChecks";
 import {
   layout,
   role,
@@ -155,14 +156,7 @@ export function CasePrint({
           ? "নথির তথ্য থেকে পাওয়া ইঙ্গিত। জালিয়াতির প্রমাণ বা ছাড়পত্র নয়।"
           : "Document evidence only. Findings do not establish fraud or clearance."}
       </p>
-      {(d.clipped || !!d.unread.length) && (
-        <p>
-          {bn
-            ? "আংশিক বিশ্লেষণ। অপঠিত পৃষ্ঠা"
-            : "Partial analysis. Unreadable pages"}{" "}
-          {d.unread.join(", ") || "—"}
-        </p>
-      )}
+      <ReviewChecks data={d} bn={bn} />
       {d.findings.map((f, i) => (
         <section key={i}>
           <h3>

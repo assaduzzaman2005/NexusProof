@@ -89,7 +89,21 @@ export async function readEvidence(
               "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
             )
             .join("");
-          if (text.replace(/\s/g, "").length < 10) {
+          const glyphs = text.replace(/\s/g, "").length;
+          // A scan may have searchable headers or a page number over a raster ledger.
+          const sparseScan =
+            glyphs < 180 &&
+            glyphs >= 10 &&
+            (await page.getOperatorList()).fnArray.some(
+              (op) =>
+                op === pdf.OPS.paintImageXObject ||
+                op === pdf.OPS.paintInlineImageXObject,
+            );
+          if (
+            glyphs < 10 ||
+            sparseScan ||
+            (text.match(/\uFFFD/g)?.length ?? 0) > glyphs * 0.05
+          ) {
             const canvas = document.createElement("canvas");
             const dims = page.getViewport({ scale: 1 });
             const viewport = page.getViewport({
@@ -98,7 +112,12 @@ export async function readEvidence(
             canvas.width = viewport.width;
             canvas.height = viewport.height;
             await page.render({ canvas, viewport }).promise;
-            text = (await recognize(canvas)).trim() || text;
+            const recognized = (await recognize(canvas)).trim();
+            if (
+              recognized.replace(/\s/g, "").length >= glyphs ||
+              text.includes("\uFFFD")
+            )
+              text = recognized || text;
           }
           pages.push(text);
           page.cleanup();
@@ -132,11 +151,31 @@ export async function readEvidence(
           : json.transactions || json.records;
         if (!Array.isArray(rows) || !rows.length)
           throw Error("Use an array of records in JSON.");
-        const keys = Object.keys(rows[0]);
+        if (rows.some((r) => !r || Array.isArray(r) || typeof r !== "object"))
+          throw Error("Each JSON row must be an object.");
+        const keys = [...new Set<string>(rows.flatMap((r) => Object.keys(r)))];
+        if (
+          !keys.length ||
+          keys.length > 100 ||
+          rows.length * keys.length > 1_000_000 ||
+          keys.some((k) => /[\t\r\n]/.test(k)) ||
+          rows.some((r) =>
+            Object.values(r).some(
+              (v) =>
+                v != null &&
+                (typeof v === "object" || /[\t\r\n]/.test(String(v))),
+            ),
+          )
+        )
+          throw Error(
+            "Use flat JSON records with simple values and at most 100 columns.",
+          );
         pages.push(
           [
             keys.join("\t"),
-            ...rows.map((r) => keys.map((k) => r[k]).join("\t")),
+            ...rows.map((r) =>
+              keys.map((k) => (Object.hasOwn(r, k) ? r[k] : "")).join("\t"),
+            ),
           ].join("\n"),
         );
       } else pages.push(text);

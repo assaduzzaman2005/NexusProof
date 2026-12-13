@@ -580,3 +580,41 @@ body:has(.case-map[data-full="true"]) {
     }
   }
 }
+
+.review-checks {
+  margin-block: 12px;
+  padding: 12px 16px;
+  color: #184138;
+  background: #edf6f2;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.review-checks[data-hold="true"] {
+  background: #fff7e9;
+  color: #773606;
+}
+.review-checks ul {
+  list-style: disc;
+  padding-inline-start: 18px;
+}
+.review-checks li {
+  margin-block: 4px;
+}
+.review-checks b {
+  font-weight: 600;
+}
+@media print {
+  .case-paper .review-checks {
+    font-size: 10pt;
+    margin: 3mm 0;
+    padding: 2mm 3mm;
+  }
+  .case-paper .review-checks li {
+    break-inside: avoid;
+  }
+  .case-paper .review-checks strong {
+    break-after: avoid;
+  }
+}

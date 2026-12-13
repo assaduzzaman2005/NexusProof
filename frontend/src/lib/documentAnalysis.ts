@@ -1,3 +1,4 @@
+import { verdict } from "./caseMap";
 import { screen, type Kind } from "./screen";
 import type {
   CaseDetail,
@@ -49,9 +50,10 @@ export function analyzePages(
   const serious = risks.some((f) =>
     ["cycle", "pledge", "vital"].includes(f.kind),
   );
+  const incomplete = verdict(result, false).incomplete;
   const status: FormalStatus = serious
     ? "Potential concern"
-    : risks.length
+    : risks.length || incomplete
       ? "Unverified link"
       : "No matching evidence found";
   const id = "DOC-" + crypto.randomUUID().slice(0, 8).toUpperCase();
@@ -97,9 +99,7 @@ export function analyzePages(
   const flows = links.filter((l) => l.type === "payment");
   const summary = (bn: boolean) =>
     findings.map((f) => labels[f.kind][bn ? 1 : 0]).join(" · ") ||
-    (bn
-      ? "পাঠযোগ্য তথ্য থেকে কোনো সংকেত মেলেনি"
-      : "No signal in parsed evidence");
+    verdict(result, bn).text;
   const cycle = risks.some((f) => f.kind === "cycle");
   const structured: StructuredIntakePayload = {
     raw_text: "",

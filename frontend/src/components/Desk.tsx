@@ -1,4 +1,5 @@
 "use client";
+import { ReviewChecks } from "./ReviewChecks";
 import { useState, useEffect } from "react";
 import { createPortal, flushSync } from "react-dom";
 import dynamic from "next/dynamic";
@@ -443,14 +444,7 @@ export function DocumentResult({
             ? "শুধু নথির তথ্য। এটি রেজিস্ট্রি যাচাই বা ছাড়পত্র নয়।"
             : "Document screening only. No registry confirmation or clearance."}
         </p>
-        {(data.clipped || data.unread.length > 0) && (
-          <p role="alert">
-            {bn
-              ? "আংশিক বিশ্লেষণ। নথিটি ভাগ করে আবার যাচাই করুন।"
-              : "Partial analysis. Split the document or check unreadable pages."}{" "}
-            {data.unread.join(", ")}
-          </p>
-        )}
+        <ReviewChecks data={data} bn={bn} />
         <div className="desk-tabs no-print">
           {[2, 0, 1, 3].map((i) => {
             const t = titles[i];
@@ -470,7 +464,7 @@ export function DocumentResult({
         </div>
         {tab === 0 && (
           <div className="proof-list">
-            {!ordered.length && (
+            {!ordered.length && !v.incomplete && (
               <p>
                 {!data.links.length
                   ? bn

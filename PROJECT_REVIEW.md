@@ -31,3 +31,11 @@ Run `npx tsx scripts/check-map.tsx` from frontend to check evidence mappings, re
 ## Deployment notes
 
 Local verification needs no login. On shared machines clear history after use. The browser stores recent results locally. The proxy accepts same-origin JSON and multipart requests with size limits. Protected proxy writes and manual kernel launch require HTTPS Basic authentication as operator with a server-only NEXUS_OPERATOR_PASSWORD of at least 20 characters. They remain disabled when unconfigured. This is one operator role. Institutional SSO and per-user access policies still require integration. Direct custom API connections require their own authorization. Keep registry data behind an authenticated backend. KAGGLE_API_TOKEN is optional and must be supplied server-side for endpoint discovery.
+
+## Reliability checks
+
+Run `npx tsx scripts/check-reliability.tsx` from frontend. The suite builds 40 variations each of three structured cases and three negative controls, and separately checks conflicting transaction IDs, unreadable pages, OCR, malformed data and matching report warnings. They are synthetic regression tests. Real-world accuracy requires independently labelled documents representative of actual use.
+
+A recognized payment table can include transaction_id, from, to, amount, currency, date and status. Conflicting rows for one transaction ID are withheld together. Repeated identical IDs count once. Bid tables check IP, device and owner independently within the tender. Use stable, unique identifiers. The source review panel lists affected pages, table rows processed, exclusions and unresolved rows. Counts only cover recognized table input. Unstructured text and OCR always require comparison with the source. Positive flags remain visible even when the evidence is partial. The app cannot establish that a source is authentic, that all transactions are present, or that a matching pattern proves fraud.
+
+The default browser reader and local screening logic do not use Kaggle. No token is needed for these checks. Custom APIs may apply different rules.
