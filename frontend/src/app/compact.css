@@ -1,0 +1,265 @@
+/* Keep the form, workflow selector and disclosures independently sized. */
+.studio {
+  --bar: 62px;
+  --gutter: clamp(12px, 2.5vw, 32px);
+}
+.studio .app-header > div:first-child,
+.studio main {
+  padding-inline: var(--gutter);
+  max-width: 1320px;
+}
+.studio .app-header > div:first-child {
+  height: var(--bar);
+}
+.studio .header-spacer {
+  height: var(--bar);
+}
+.studio main {
+  padding-top: 16px;
+}
+.studio .desk h1 {
+  font-size: clamp(22px, 2vw, 28px);
+}
+.studio .desk-title p {
+  margin-top: 3px;
+  font-size: 14px;
+}
+.studio .intake-grid {
+  align-items: start;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio .intake-work {
+  align-self: start;
+}
+.studio .desk-rail {
+  display: grid;
+  align-items: start;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.studio .desk-rail :is(section, .latest) {
+  padding: 14px 16px;
+  border-radius: 14px;
+  width: 100%;
+}
+.studio .desk-rail :is(h2, .latest > summary) {
+  font-size: 16px;
+}
+.studio .desk-rail .scope-info summary {
+  min-height: 42px;
+  padding-block: 7px;
+  gap: 9px;
+}
+.studio .desk-rail .scope-info details p {
+  margin-inline-start: 40px;
+}
+.studio .hero-stage {
+  border-radius: 18px;
+}
+.studio .hero-stage > div.grid {
+  padding: 12px 22px;
+  gap: 6px;
+  grid-template-columns: 1.3fr 1fr;
+}
+.studio .hero-stage > div.grid > div:first-child {
+  display: grid;
+  gap: 6px;
+}
+.studio .hero-stage > div.grid > div:first-child > * {
+  margin: 0;
+}
+.studio .hero-stage > div.grid > div:first-child > :is(span, div) {
+  display: none;
+}
+.studio .hero-stage p {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.studio .hero-stage li {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+.studio .hero-stage .orbit-scene {
+  height: 136px;
+  --orbit-r: clamp(110px, 15vw, 176px);
+  --tile-w: 126px;
+  --core: 66px;
+}
+.studio .hero-stage .orbit-tile > div {
+  padding: 6px;
+  gap: 5px;
+}
+.studio .pause-net {
+  bottom: 8px;
+  right: 9px;
+  font-size: 12px;
+  padding: 5px 9px;
+}
+.studio .mission-strip {
+  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.studio .mission-strip button,
+.studio .mission-strip button:first-child {
+  padding: 9px 11px;
+  gap: 8px;
+  text-align: start;
+  justify-content: flex-start;
+  font-size: 14px;
+  line-height: 1.4;
+  min-height: 46px;
+}
+.studio .mission-strip button svg:last-child {
+  margin-inline-start: auto;
+}
+.studio .intake-form {
+  padding: 18px;
+  gap: 14px;
+}
+.studio .input-tabs button {
+  padding: 7px 3px 10px;
+}
+.studio .dropzone {
+  min-height: 184px;
+  padding: 14px 8px;
+}
+.studio .dropzone .file-art {
+  zoom: 0.74;
+  margin-bottom: 3px;
+}
+.studio .intake-form .shimmer-cta {
+  padding: 12px 14px;
+  min-height: 45px;
+}
+@media (min-width: 920px) {
+  .studio .intake-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(278px, 26%);
+  }
+  .studio .desk-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1110px) {
+  .studio .intake-grid {
+    grid-template-columns: 216px minmax(0, 1fr) minmax(278px, 25%);
+  }
+  .studio .mission-strip {
+    grid-column: 1;
+    grid-template-columns: 1fr;
+    padding: 8px;
+    border: 1px solid var(--line);
+    background: white;
+    border-radius: 16px;
+    gap: 4px;
+  }
+  .studio .mission-strip button {
+    min-height: 49px;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .studio .mission-strip button:hover:not([aria-pressed="true"]) {
+    background: #eef6f1;
+  }
+}
+@media (max-width: 919px) {
+  .studio .intake-grid {
+    gap: 12px;
+  }
+  .studio .mission-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+  .studio .mission-strip small {
+    display: none;
+  }
+  .studio .hero-stage ul li:not(:first-child) {
+    display: none;
+  }
+  .studio .hero-stage .orbit-scene {
+    --orbit-r: 12vw;
+    --tile-w: 36px;
+    --core: 46px;
+    height: 112px;
+  }
+  .studio .hero-stage .orbit-tile {
+    margin-top: -18px;
+  }
+  .studio .hero-stage .orbit-tile > div {
+    padding: 1px;
+  }
+  .studio .hero-stage .orbit-tile > div > span:first-child {
+    width: 32px;
+    height: 32px;
+  }
+  .studio .hero-stage .orbit-tile > div > span:last-child {
+    display: none;
+  }
+  .studio .hero-stage > div.grid {
+    padding: 10px 16px;
+  }
+  .studio .intake-form {
+    padding: 14px;
+    gap: 12px;
+  }
+  .studio .dropzone {
+    min-height: 155px;
+    padding: 10px;
+  }
+}
+@media (max-width: 767px) {
+  .studio {
+    --bar: 54px;
+  }
+  .studio .header-spacer {
+    height: calc(var(--bar) + 46px);
+  }
+  .studio .app-header > nav {
+    padding-bottom: 4px;
+  }
+  .studio .app-header > nav > div {
+    padding: 0;
+  }
+  .studio .app-header > nav button {
+    min-height: 38px;
+    padding-block: 6px;
+  }
+  .studio main {
+    padding-top: 10px;
+  }
+}
+@media (max-width: 579px) {
+  .studio .desk-rail {
+    grid-template-columns: 1fr;
+  }
+  .studio .hero-stage > div.grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+  }
+  .studio .hero-stage .orbit-scene {
+    display: none;
+  }
+  .studio .hero-stage h1 {
+    font-size: 21px;
+  }
+  .studio .mission-strip button,
+  .studio .mission-strip button:first-child {
+    padding: 7px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .studio .mission-strip button svg {
+    width: 16px;
+  }
+  .studio .mission-strip button svg:last-child {
+    display: none;
+  }
+  .studio .mission-strip {
+    gap: 6px;
+  }
+  .studio .desk .input-tabs button {
+    font-size: 14px;
+  }
+  .studio .intake-form {
+    padding: 12px;
+  }
+}

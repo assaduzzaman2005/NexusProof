@@ -264,6 +264,7 @@ export function NexusProofApp() {
   const snapClearTimerRef = useRef<number | null>(null);
   const snapSeqRef = useRef(0);
   const [step, setStep] = useState<WorkflowStep>("intake");
+  const [showHistory, setShowHistory] = useState(false);
   const [navigationReady, setNavigationReady] = useState(false);
   const [view, setView] = useState<"verify" | "dashboard">("verify");
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
@@ -310,6 +311,13 @@ export function NexusProofApp() {
     ["forensic_audit",u.missionForensic,Scale],["pre_award_clearance",u.missionPreAward,Zap],
     ["pension_noc",u.missionPension,Award],["subsidy_shield",u.missionSubsidy,FileCheck2],
   ] as const;
+  const focusMission = missionOptions.find(([id]) => id === policy.mission);
+  const missionIntro = {
+    pre_award_clearance: bn ? "দরদাতাদের মালিকানা, ডিভাইস ও আইপির মিল দেখুন।" : "Compare bidders for shared owners, devices and IP addresses.",
+    pension_noc: bn ? "পরিচয়, নাম ও জীবনসংক্রান্ত তথ্যের অসংগতি খুঁজুন।" : "Review names, identity records and vital status for discrepancies.",
+    subsidy_shield: bn ? "একই সম্পদে একাধিক সক্রিয় ঋণদাবি খুঁজুন।" : "Check whether multiple lenders have active claims on one asset.",
+    forensic_audit: bn ? "লেনদেনের পথ, দরদাতার যোগসূত্র ও বন্ধক যাচাই করুন।" : "Trace payments, bidder connections and collateral claims."
+  }[policy.mission];
   const [remote,setRemote]=useState(false);
   const [apiPingMsg, setApiPingMsg] = useState("");
 
@@ -1141,7 +1149,7 @@ export function NexusProofApp() {
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        window.scrollTo({top:0});setView(item.id);
+                        window.scrollTo({top:0});setShowHistory(false);setView(item.id);
                         if (item.id === "dashboard") {
                           setDashboardRefreshKey((k) => k + 1);
                         }
@@ -1295,7 +1303,7 @@ export function NexusProofApp() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => {window.scrollTo({top:0});setView(item.id);}}
+                    onClick={() => {window.scrollTo({top:0});setShowHistory(false);setView(item.id);}}
                     aria-current={active ? "page" : undefined}
                     className={`relative inline-flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold cursor-pointer transition-colors ${
                       active ? "text-white" : "text-sky-100/80"
@@ -1321,7 +1329,7 @@ export function NexusProofApp() {
         </header>
 
         {/* Spacer to offset fixed header height */}
-        <div className="h-[110px] md:h-[78px] shrink-0" />
+        <div className="header-spacer shrink-0" />
 
 
 
@@ -1418,7 +1426,7 @@ export function NexusProofApp() {
 
                           <div className="space-y-0.5">
                             <p className="text-xs font-mono text-[#047857] truncate">
-                              {entry.caseId} · {entry.sourceLabel}
+                              {entry.caseId}{entry.sourceLabel && entry.sourceLabel !== (bn ? entry.titleBn || entry.titleEn : entry.titleEn) && ` · ${entry.sourceLabel}`}
                             </p>
                             <p className="text-sm font-bold text-[#0F1A3A] line-clamp-2">
                               {lang === "bn" ? entry.titleBn || entry.titleEn : entry.titleEn}
@@ -1501,7 +1509,7 @@ export function NexusProofApp() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
             >
-              <Portfolio bn={bn} runs={runHistory} open={entry=>{setView("verify");handleOpenHistoryRun(entry);}} start={handleResetToIntake}>
+              <Portfolio initiallyExpanded={showHistory} bn={bn} runs={runHistory} open={entry=>{setView("verify");handleOpenHistoryRun(entry);}} start={handleResetToIntake}>
               <Dashboard
                 lang={lang}
                 openingCaseId={openingCaseId}
@@ -1523,18 +1531,18 @@ export function NexusProofApp() {
                 transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
                 className="desk intake-grid"
               >
-                <div className="hero-wrap">
-                  <HeroStage lang={lang} title={bn?"ফরেনসিক অডিটে অর্থের পথ খুঁজুন":lang==="en"?"Forensic audit. Follow the money.":t.heroTitle}
-                   description={bn?"টাকা কোথায় ফিরেছে, কারা একই তথ্য ব্যবহার করেছে আর কোন সম্পদে একাধিক দাবি আছে দেখুন।":lang==="en"?"Trace circular payments, compare bidders and check collateral claims against the document.":t.heroDesc}
+                <div className="hero-wrap" aria-live="polite">
+                  <HeroStage lang={lang} title={policy.mission !== "forensic_audit" && focusMission ? focusMission[1] : bn ? "ফরেনসিক অডিট" : lang==="en" ? "Forensic audit" : t.heroTitle}
+                   description={bn || lang==="en" ? missionIntro : t.heroDesc}
                    badges={[{icon:ShieldCheck,label:remote?(bn?"কাস্টম এপিআই":"Custom API"):(bn?"এই ডিভাইসে যাচাই":"On-device analysis")},{icon:FileCheck2,label:"PDF · OCR · XLSX"},{icon:Database,label:bn?activeDbCount+"টি রেজিস্ট্রি নির্বাচিত":activeDbCount+" registries selected"}]}
                    excludedDbs={excludedDbs} paused={paused||view==="dashboard"||step!=="intake"}/>
                   <button className="pause-net" aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(bn?"▶ চালু":"▶ Play"):(bn?"Ⅱ বিরতি":"Ⅱ Pause")}</button>
                 </div>
                 <div className="mission-strip" role="group" aria-label={bn?"যাচাইয়ের ধরন":"Verification workflow"}>
-                  {missionOptions.map(([id,label,Icon])=><motion.button key={id} whileHover={{y:-3}} whileTap={{scale:.97}} transition={springSnappy} aria-pressed={policy.mission===id} onClick={()=>updatePolicyConfig({...policy,mission:id})}>
+                  {missionOptions.map(([id,label,Icon])=><motion.button key={id} whileHover={{y:-3}} whileTap={{scale:.97}} transition={springSnappy} aria-pressed={policy.mission===id} onClick={()=>{setErrorMessage(null);updatePolicyConfig({...policy,mission:id});}}>
                   <Icon size={20}/><span>{id==="forensic_audit"&&<small>{bn?"মূল কার্যক্রম":"PRIMARY"}</small>}{label}</span>{policy.mission===id&&<Check size={17}/>}</motion.button>)}
                 </div>
-                <Reveal y={8} className="min-w-0">
+                <Reveal y={8} className="intake-work min-w-0">
                 <div className="desk-card intake-form">
                   {/* Intake Mode Switcher */}
                   <div className="input-tabs flex flex-wrap items-center justify-between gap-3">
@@ -2004,7 +2012,7 @@ export function NexusProofApp() {
                   </motion.button>
                 </div>
                 </Reveal>
-                <Rail bn={bn} runs={runHistory} open={handleOpenHistoryRun} show={()=>{window.scrollTo({top:0});setView("dashboard");}}/>
+                <Rail mission={policy.mission} bn={bn} runs={runHistory} open={handleOpenHistoryRun} show={()=>{window.scrollTo({top:0});setShowHistory(true);setView("dashboard");}}/>
               </motion.section>
             )}
 

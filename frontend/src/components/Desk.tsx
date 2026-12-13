@@ -123,16 +123,71 @@ const kindIcons = {
   vital: ShieldQuestion,
 };
 export function Rail({
+  mission,
   bn,
   runs,
   open,
   show,
-}: { show: () => void } & HistoryProps) {
+}: { show: () => void; mission: string } & HistoryProps) {
+  const priority =
+    mission === "pension_noc"
+      ? "identity"
+      : mission === "pre_award_clearance"
+        ? "syndicate"
+        : mission === "subsidy_shield"
+          ? "pledge"
+          : "cycle";
+  const checks = [
+    [
+      "cycle",
+      "Money loops",
+      "চক্রাকার লেনদেন",
+      "Trace payments back to their starting party.",
+      "টাকা ঘুরে প্রথম প্রেরকের কাছে ফিরেছে কি না দেখুন।",
+    ],
+    [
+      "syndicate",
+      "Bid coordination",
+      "দরদাতাদের যোগসাজশ",
+      "Check shared IPs, devices or owners across bidders.",
+      "একাধিক দরদাতার আইপি, ডিভাইস বা মালিকানার মিল দেখুন।",
+    ],
+    [
+      "pledge",
+      "Double pledging",
+      "একাধিক বন্ধক",
+      "Compare active claims on the same asset ID.",
+      "একই সম্পদে একাধিক ঋণদাতার সক্রিয় দাবি আছে কি না দেখুন।",
+    ],
+    [
+      "identity",
+      "Identity checks",
+      "পরিচয় যাচাই",
+      "Review uncertain name matches and missing identity evidence.",
+      "নামের আংশিক মিল ও পরিচয়পত্রের তথ্যের ঘাটতি দেখুন।",
+    ],
+    [
+      "vital",
+      "Date conflicts",
+      "তারিখের অসংগতি",
+      "Check whether a filing date follows a recorded death.",
+      "নথি দাখিলের তারিখ মৃত্যুর তারিখের পরে কি না দেখুন।",
+    ],
+  ] as const;
+  const order = [
+    priority,
+    ...(priority === "identity" || priority === "pledge" ? ["vital"] : []),
+  ];
+  const sorted = [...checks].sort(
+    ([a], [b]) =>
+      (order.includes(a) ? order.indexOf(a) : 9) -
+      (order.includes(b) ? order.indexOf(b) : 9),
+  );
   return (
     <aside className="desk-rail">
       <section className="desk-card scope-info">
         <h2>{bn ? "যা খোঁজা হবে" : "What we check"}</h2>
-        {(["cycle", "syndicate", "pledge"] as const).map((k, i) => {
+        {sorted.map(([k, enLabel, bnLabel, enDetail, bnDetail]) => {
           const I = kindIcons[k];
           return (
             <details key={k}>
@@ -140,28 +195,10 @@ export function Rail({
                 <b>
                   <I size={18} />
                 </b>
-                {
-                  (bn
-                    ? ["চক্রাকার লেনদেন", "দরদাতাদের যোগসাজশ", "একাধিক বন্ধক"]
-                    : ["Money loops", "Bid coordination", "Double pledging"])[i]
-                }
-                <ChevronRight size={15} />
+                {bn ? bnLabel : enLabel}
+                <ChevronRight size={16} />
               </summary>
-              <p>
-                {
-                  (bn
-                    ? [
-                        "অর্থ একাধিক পক্ষ ঘুরে প্রেরকের কাছে ফিরেছে কি না।",
-                        "একাধিক দরদাতার আইপি বা মালিকানার মিল।",
-                        "একই সম্পদ একাধিক ঋণদাতার কাছে বন্ধক আছে কি না।",
-                      ]
-                    : [
-                        "Trace a series of transfers back to the starting party.",
-                        "Check shared IPs, devices or owners across bidders.",
-                        "Compare active lender claims against the same asset ID.",
-                      ])[i]
-                }
-              </p>
+              <p>{bn ? bnDetail : enDetail}</p>
             </details>
           );
         })}
@@ -239,15 +276,20 @@ function Rows({ runs, open, bn }: HistoryProps) {
 }
 
 export function Portfolio({
+  initiallyExpanded,
   runs,
   open,
   bn,
   start,
   children,
-}: HistoryProps & { start: () => void; children: React.ReactNode }) {
+}: HistoryProps & {
+  initiallyExpanded: boolean;
+  start: () => void;
+  children: React.ReactNode;
+}) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const [expanded, expand] = useState(false);
+  const [expanded, expand] = useState(initiallyExpanded);
   const [advanced, setAdvanced] = useState(false);
   const groups = ["all", "cycle", "syndicate", "pledge", "other"];
   const titles = bn
