@@ -121,9 +121,12 @@ import { NexusLogo } from "./NexusLogo";
 import { CountryFlag } from "./CountryFlag";
 import { Reveal, Tilt3D } from "./Fx";
 import { Dashboard } from "./Dashboard";
-import { HeroStage } from "./HeroStage";
+
 import { OfficialDossierModal } from "./OfficialDossierModal";
-import { ThanosSnapOverlay, type SnapPhase } from "./ThanosSnapOverlay";
+import type {SnapPhase} from "./ThanosSnapOverlay";
+import {DocumentResult, FileArt, Portfolio, Progress, Rail} from "./Desk";
+import type {Phase} from "@/lib/readEvidence";
+import {toGraph} from "@/lib/documentAnalysis";
 
 type WorkflowStep = "intake" | "scanning" | "result";
 type IntakeMode = "file" | "manual";
@@ -137,7 +140,7 @@ interface ReviewUndoAction {
   nextDecision: ReviewDecision;
 }
 
-interface RunHistoryEntry {
+export interface RunHistoryEntry {
   runId: string;
   runNumber: number;
   timestampIso: string;
@@ -254,7 +257,7 @@ export function NexusProofApp() {
     message_bn: string;
   } | null>(null);
   const [snapState, setSnapState] = useState<{ phase: SnapPhase; seq: number } | null>(null);
-  const snapVanishTimerRef = useRef<number | null>(null);
+
   const snapClearTimerRef = useRef<number | null>(null);
   const snapSeqRef = useRef(0);
   const [step, setStep] = useState<WorkflowStep>("intake");
@@ -296,6 +299,22 @@ export function NexusProofApp() {
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const [apiEndpoint, setApiEndpoint] = useState(() => (typeof window !== "undefined" ? getApiBase() : ""));
   const [apiPingStatus, setApiPingStatus] = useState<"idle" | "testing" | "ok" | "error">("idle");
+  const bn=lang==="bn";
+  const [phase,setPhase]=useState<Phase>({stage:"read"});
+  const missionRef=useRef<HTMLDetailsElement>(null);
+  const missionOptions=[
+    ["forensic_audit",u.missionForensic,Scale],["pre_award_clearance",u.missionPreAward,Zap],
+    ["pension_noc",u.missionPension,Award],["subsidy_shield",u.missionSubsidy,FileCheck2],
+  ] as const;
+  const [remote,setRemote]=useState(false);
+  useEffect(()=>{
+    const close=(e:Event)=>{
+      if(missionRef.current&&!missionRef.current.contains(e.target as Node))missionRef.current.open=false;
+    };
+    const escape=(e:KeyboardEvent)=>{if(e.key==="Escape"&&missionRef.current)missionRef.current.open=false;};
+    document.addEventListener("pointerdown",close);document.addEventListener("keydown",escape);
+    return ()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",escape);};
+  },[]);
   const [apiPingMsg, setApiPingMsg] = useState("");
 
   // Execution & result state
@@ -384,7 +403,10 @@ export function NexusProofApp() {
 
     clearStaleTunnelOverride();
     Promise.resolve().then(() => {
-      if (active) setApiEndpoint(getApiBase());
+      if (active) {
+        setApiEndpoint(getApiBase());
+        setRemote(!!window.localStorage.getItem("nexusproof_api_url") && getApiBase()!=="/api/proxy");
+      }
     });
 
     if (typeof window !== "undefined") {
@@ -504,9 +526,6 @@ export function NexusProofApp() {
 
   useEffect(() => {
     return () => {
-      if (snapVanishTimerRef.current !== null) {
-        window.clearTimeout(snapVanishTimerRef.current);
-      }
       if (snapClearTimerRef.current !== null) {
         window.clearTimeout(snapClearTimerRef.current);
       }
@@ -529,32 +548,10 @@ export function NexusProofApp() {
     } catch {
       // ignore storage errors
     }
-    const dir: "ltr" | "rtl" = nextLang === "ar" ? "rtl" : "ltr";
-
-    if (snapVanishTimerRef.current !== null) {
-      window.clearTimeout(snapVanishTimerRef.current);
-      snapVanishTimerRef.current = null;
-    }
-    if (snapClearTimerRef.current !== null) {
-      window.clearTimeout(snapClearTimerRef.current);
-      snapClearTimerRef.current = null;
-    }
-
-    const seq = ++snapSeqRef.current;
-    // Phase 1: Thanos Snap dust disintegration on current text (0 -> 240ms)
-    setSnapState({ phase: dir === "ltr" ? "vanish-ltr" : "vanish-rtl", seq });
-
-    snapVanishTimerRef.current = window.setTimeout(() => {
-      // Phase 2: Switch language mid-snap and reform new text from settling dust
-      setLang(nextLang);
-      setSnapState({ phase: dir === "ltr" ? "reform-ltr" : "reform-rtl", seq });
-      snapVanishTimerRef.current = null;
-
-      snapClearTimerRef.current = window.setTimeout(() => {
-        setSnapState(null);
-        snapClearTimerRef.current = null;
-      }, 420);
-    }, 240);
+    setLang(nextLang);
+    setSnapState({phase:"reform-ltr",seq:++snapSeqRef.current});
+    if(snapClearTimerRef.current!==null)window.clearTimeout(snapClearTimerRef.current);
+    snapClearTimerRef.current=window.setTimeout(()=>setSnapState(null),320);
   }
 
   function recordVerificationRun(params: {
@@ -612,6 +609,7 @@ export function NexusProofApp() {
     setUploadedDoc(entry.uploadedDoc);
     setActiveRunNumber(entry.runNumber);
     setActiveTab("financial");
+    window.scrollTo({top:0});
     setStep("result");
     setHistoryOpen(false);
   }
@@ -668,15 +666,15 @@ export function NexusProofApp() {
     setErrorMessage(null);
     setPreviewLoading(true);
     try {
-      const res = await previewManualReport({
+      const res = !remote ? await (await import("@/lib/readEvidence")).readEvidence(manualText,manualTitle,()=>{}) : await previewManualReport({
         raw_text: manualText.trim(),
         title: manualTitle.trim() || undefined,
         excluded_dbs: excludedDbs,
       });
-      setStructuredPreview(res.structured_intake);
+      setStructuredPreview(res.structured_intake ?? null);
       setPreviewStats({
         entities: res.evidence_summary?.total_extracted ?? res.extracted_entities.length,
-        relationships: res.extracted_relationships.length,
+        relationships: res.extracted_relationships?.length ?? 0,
       });
     } catch (err) {
       setErrorMessage(
@@ -709,15 +707,34 @@ export function NexusProofApp() {
       return;
     }
 
+    setPhase({stage:"read"});
     setIsSubmitting(true);
     setScanIndex(0);
     setPendingResult(null);
     setPendingGraph(null);
     setPendingUpload(null);
     setStep("scanning");
-
     try {
-      const minWait = new Promise((resolve) => setTimeout(resolve, 1100));
+
+      window.scrollTo({top:0});
+      if(!remote){
+        const startTime=performance.now();
+        const input=intakeMode==="file"&&selectedFile?selectedFile:manualText.trim();
+        const {readEvidence}=await import("@/lib/readEvidence");
+        const result=await readEvidence(input,manualTitle.trim(),setPhase);
+        const detail=result.live_case_detail!;
+        const first=policy.mission==="subsidy_shield"?"pledge":policy.mission==="pre_award_clearance"?"syndicate":policy.mission==="pension_noc"?"identity":"cycle";
+        detail.screening!.findings.sort((a,b)=>Number(b.kind===first)-Number(a.kind===first));
+        const graph=toGraph(detail);
+        setLastSourceKind(intakeMode);
+        recordVerificationRun({sourceKind:intakeMode,sourceLabel:result.filename,detail,graph,uploaded:result,usedExcludedDbs:[]});
+        setCaseDetail(detail);setGraphData(graph);setUploadedDoc(result);
+        await new Promise(resolve=>setTimeout(resolve,Math.max(280,1100-(performance.now()-startTime))));
+        setStep("result");
+        return;
+      }
+      const minWait = Promise.resolve();
+
 
       if (intakeMode === "file" && selectedFile) {
         setLastSourceKind("file");
@@ -999,6 +1016,10 @@ export function NexusProofApp() {
     setGuardMessage(null);
     setOpeningCaseId(caseId);
     try {
+      const stored=findStoredUploadedCase(caseId);
+      if(stored?.detail.screening){
+        setCaseDetail(stored.detail);setGraphData(toGraph(stored.detail));setStep("result");setView("verify");return;
+      }
       let detail: CaseDetail;
       let graph: GraphResponse | null = null;
       try {
@@ -1044,6 +1065,12 @@ export function NexusProofApp() {
   }
 
   function handleResetToIntake() {
+    if(isSubmitting)return;
+    window.scrollTo({top:0});
+    setSelectedFile(null);
+    setManualText("");
+    setManualTitle("");
+    setStructuredPreview(null);
     setView("verify");
     setStep("intake");
     setErrorMessage(null);
@@ -1086,7 +1113,7 @@ export function NexusProofApp() {
     <MotionConfig reducedMotion="user">
       <div
         lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}
-        className="workspace relative min-h-screen flex flex-col text-[#0F1A3A]"
+        className="workspace studio relative min-h-screen flex flex-col text-[#0F1A3A]"
       >
 
         {/* Fixed-Position Full-Width Header — Never Moves on Scroll */}
@@ -1116,7 +1143,7 @@ export function NexusProofApp() {
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        setView(item.id);
+                        window.scrollTo({top:0});setView(item.id);
                         if (item.id === "dashboard") {
                           setDashboardRefreshKey((k) => k + 1);
                         }
@@ -1219,7 +1246,7 @@ export function NexusProofApp() {
                               animate={{ opacity: 1, y: 0, scale: 1 }}
                               exit={{ opacity: 0, y: 4, scale: 0.96 }}
                               transition={springSnappy}
-                              className="absolute ltr:right-0 rtl:left-0 top-[42px] sm:top-[44px] z-50 w-52 max-w-[calc(100vw-1.5rem)] max-h-[75vh] overflow-y-auto rounded-2xl border border-[#DCE3F1] bg-white p-1.5 shadow-xl space-y-0.5"
+                              className="absolute ltr:right-0 rtl:left-0 top-[42px] sm:top-[44px] z-50 w-52 max-w-[calc(100vw-1.5rem)] max-h-[min(55vh,320px)] overflow-y-auto rounded-2xl border border-[#DCE3F1] bg-white p-1.5 shadow-xl space-y-0.5"
                             >
                               {SUPPORTED_LANGUAGES.map((opt) => {
                                 const active = lang === opt.code;
@@ -1270,7 +1297,7 @@ export function NexusProofApp() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setView(item.id)}
+                    onClick={() => {window.scrollTo({top:0});setView(item.id);}}
                     aria-current={active ? "page" : undefined}
                     className={`relative inline-flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold cursor-pointer transition-colors ${
                       active ? "text-white" : "text-sky-100/80"
@@ -1298,7 +1325,7 @@ export function NexusProofApp() {
         {/* Spacer to offset fixed header height */}
         <div className="h-[110px] md:h-[78px] shrink-0" />
 
-        <ThanosSnapOverlay phase={snapState?.phase ?? null} seq={snapState?.seq ?? 0} />
+
 
         {/* Slide-Over Verification Run History Drawer */}
         <AnimatePresence>
@@ -1443,7 +1470,7 @@ export function NexusProofApp() {
         {/* Main Workspace */}
         <main
           className={`relative z-10 mx-auto w-full max-w-[1440px] flex-1 min-w-0 px-3 sm:px-8 lg:px-12 py-5 sm:py-10 ${
-            snapState?.phase ? `thanos-${snapState.phase}` : ""
+            snapState?.phase ? "language-turn" : ""
           }`}
         >
           {sealVerificationBanner && (
@@ -1474,15 +1501,16 @@ export function NexusProofApp() {
               key="dashboard-view"
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
             >
+              <Portfolio bn={bn} runs={runHistory} open={entry=>{setView("verify");handleOpenHistoryRun(entry);}} start={handleResetToIntake}>
               <Dashboard
                 lang={lang}
                 openingCaseId={openingCaseId}
                 refreshKey={dashboardRefreshKey}
                 onDataChanged={() => setDashboardRefreshKey((k) => k + 1)}
                 onOpenCase={handleOpenCaseFromDashboard}
-              />
+              /></Portfolio>
             </motion.div>
           )}
 
@@ -1493,30 +1521,25 @@ export function NexusProofApp() {
                 key="step-intake"
                 initial={{ opacity: 0, y: 24, scale: 0.985 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -14, scale: 0.99 }}
-                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                className="intake"
+                exit={{ opacity: 0, y: -8, transition:{duration:.13} }}
+                transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+                className="desk intake-grid"
               >
-                <HeroStage lang={lang} title={t.heroTitle} description={t.heroDesc} paused={view === "dashboard"} />
-                <Reveal y={12} className="min-w-0">
-                <div className="intake-form">
-                  <h2>{lang === "bn" ? "নতুন যাচাই" : "New verification"}</h2>
-                  <fieldset>
-                    <legend>{lang === "bn" ? "যাচাইয়ের ধরন" : "Verification type"}</legend>
-                    <div className="missions">
-                      {([
-                        ["forensic_audit", u.missionForensic, Scale],
-                        ["pre_award_clearance", u.missionPreAward, Zap],
-                        ["pension_noc", u.missionPension, Award],
-                        ["subsidy_shield", u.missionSubsidy, FileCheck2],
-                      ] as const).map(([id,label,Icon]) => (
-                        <button key={id} type="button" aria-pressed={policy.mission === id}
-                          onClick={() => updatePolicyConfig({...policy,mission:id})}>
-                          <Icon size={17} /><span>{label}</span><i />
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
+                <div className="desk-title">
+                  <div><h1>{bn?"নথি যাচাই":lang==="en"?"Verify a document":t.heroTitle}</h1>
+                  <p>{bn?"অর্থপ্রবাহ, দরপত্র ও বন্ধকের তথ্য পর্যালোচনা করুন।":"Trace payments, compare bidders and check collateral."}</p></div>
+                  <details className="mission-picker" ref={missionRef}>
+                    <summary>{missionOptions.find(o=>o[0]===policy.mission)?.[1] || u.missionForensic}<ChevronDown size={16}/></summary>
+                    <div>{missionOptions.map(([id,label,Icon])=>
+                      <button key={id} aria-pressed={policy.mission===id} onClick={()=>{
+                        updatePolicyConfig({...policy,mission:id});
+                        if(missionRef.current)missionRef.current.open=false;
+                      }}><Icon size={16}/>{label}{policy.mission===id&&<Check size={16}/>}</button>
+                    )}</div>
+                  </details>
+                </div>
+                <Reveal y={8} className="min-w-0">
+                <div className="desk-card intake-form">
                   {/* Intake Mode Switcher */}
                   <div className="input-tabs flex flex-wrap items-center justify-between gap-3">
                     <div className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex min-h-[44px] items-stretch sm:items-center rounded-2xl bg-[#E8EDF8] p-1 border border-[#DCE3F1]">
@@ -1563,7 +1586,7 @@ export function NexusProofApp() {
 
                     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5578]">
                       <Lock className="h-3.5 w-3.5 text-[#059669]" />
-                      {t.piiAutoMasked}
+                      {remote ? t.piiAutoMasked : bn?"এই ব্রাউজারেই বিশ্লেষণ":"On this device"}
                     </span>
                   </div>
 
@@ -1580,7 +1603,7 @@ export function NexusProofApp() {
                         <input
                           ref={fileInputRef}
                           type="file"
-                          accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.xlsx,.xls,.json,.txt"
+                          accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.xlsx,.json,.txt,.tsv,.md"
                           className="hidden"
                           onChange={(e) => {
                             const f = e.target.files?.[0] || null;
@@ -1615,7 +1638,7 @@ export function NexusProofApp() {
                             }
                           }}
                           onClick={() => !selectedFile && fileInputRef.current?.click()}
-                          className={`dropzone rounded-2xl border-2 border-dashed p-6 sm:p-9 transition-all ${
+                          className={`dropzone ${isDragging?"drag":""} rounded-2xl border-2 border-dashed p-6 sm:p-9 transition-all ${
                             selectedFile
                               ? "border-[#059669]/50 bg-[#ECFDF5]/40"
                               : isDragging
@@ -1624,7 +1647,7 @@ export function NexusProofApp() {
                           }`}
                         >
                           {selectedFile ? (
-                            <div className="flex flex-wrap items-center justify-between gap-4">
+                            <div className="chosen flex flex-wrap items-center justify-between gap-4">
                               <div className="flex items-center gap-3.5 min-w-0">
                                 <div className="h-12 w-12 rounded-2xl bg-[#059669] text-white flex items-center justify-center shrink-0">
                                   <FileText className="h-6 w-6" />
@@ -1634,7 +1657,7 @@ export function NexusProofApp() {
                                     {selectedFile.name}
                                   </p>
                                   <p className="text-xs text-[#4A5578] font-mono">
-                                    {formatFileSize(selectedFile.size)} &bull; {t.fileReadySub}
+                                    {formatFileSize(selectedFile.size)} &bull; {bn?"প্রস্তুত":"Ready"}
                                   </p>
                                 </div>
                               </div>
@@ -1664,11 +1687,7 @@ export function NexusProofApp() {
                             </div>
                           ) : (
                             <div className="flex flex-col items-center text-center gap-3">
-                              <AnimatedIcon variant="lift" ambient="float">
-                                <div className="h-14 w-14 rounded-2xl bg-[#13245F] text-[#BAE6FD] flex items-center justify-center shadow-sm">
-                                  <UploadCloud className="h-7 w-7" />
-                                </div>
-                              </AnimatedIcon>
+                              <FileArt/>
                               <div className="space-y-1">
                                 <p className="text-sm sm:text-base font-bold text-[#0F1A3A]">
                                   {t.dropFile}
@@ -1688,13 +1707,13 @@ export function NexusProofApp() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.16 }}
-                        className="rounded-2xl border border-[#DCE3F1] bg-[#F5F8FE] p-5 space-y-4"
+                        className="manual-input space-y-3"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <PenLine className="h-4 w-4 text-[#9A6B12]" />
                             <h3 className="text-sm font-bold text-[#0F1A3A]">
-                              {t.fieldReportTitle}
+                              {bn?"লেনদেন বা প্রতিবেদনের লেখা":"Transactions or report text"}
                             </h3>
                           </div>
                           {manualText.trim().length > 0 && (
@@ -1720,7 +1739,7 @@ export function NexusProofApp() {
                         />
 
                         <textarea
-                          rows={5}
+                          rows={5} disabled={previewLoading} aria-label={t.manualTab}
                           value={manualText}
                           onChange={(e) => {
                             setManualText(e.target.value);
@@ -1743,11 +1762,11 @@ export function NexusProofApp() {
                               <Sparkles className="h-4 w-4" />
                             </AnimatedIcon>
                             <span>
-                              {previewLoading ? t.previewing : t.previewBtn}
+                              {previewLoading ? (bn?"পড়া হচ্ছে…":"Reading…") : bn ? "তথ্য দেখুন" : "Preview evidence"}
                             </span>
                           </motion.button>
                           <span className="text-xs text-[#6A7592]">
-                            {t.previewSub}
+                            {bn ? "ইংরেজি NLP ও নথিভিত্তিক নিয়ম" : "English NLP + document rules"}
                           </span>
                         </div>
 
@@ -1759,18 +1778,10 @@ export function NexusProofApp() {
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="text-xs font-bold uppercase tracking-wide text-[#9A6B12]">
-                                {t.aiPreviewTitle}
+                                {bn?"নথির তথ্য":"Extracted evidence"}
                               </span>
                               <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                                <span className="rounded-full bg-white border border-[#EADBC0] px-2.5 py-0.5 font-bold text-[#0F1A3A]">
-                                  Score: {structuredPreview.input_quality_score}%
-                                </span>
-                                {previewStats && (
-                                  <span className="rounded-full bg-white border border-[#DCE3F1] px-2.5 py-0.5 text-[#4A5578]">
-                                    {previewStats.entities} entities &bull; {previewStats.relationships}{" "}
-                                    links
-                                  </span>
-                                )}
+                                {previewStats && <small>{previewStats.entities} {bn?"পক্ষ":"entities"} · {previewStats.relationships} {bn?"সংযোগ":"links"}</small>}
                               </div>
                             </div>
                             <p className="text-xs sm:text-sm text-[#0F1A3A]">
@@ -1788,7 +1799,7 @@ export function NexusProofApp() {
                   </AnimatePresence>
 
                   {/* Compact Mesh Telemetry Strip & Collapsible 1–6 DB Selector */}
-                  <div className="scope space-y-3">
+                  {remote && <div className="scope space-y-3">
                     <div className="rounded-2xl border border-[#DCE3F1] bg-[#F5F8FE] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#047857]">
@@ -1970,7 +1981,7 @@ export function NexusProofApp() {
                         </motion.div>
                       )}
                     </AnimatePresence>
-                  </div>
+                  </div>}
 
                   {errorMessage && (
                     <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs sm:text-sm font-semibold text-[#B91C1C] flex items-center gap-2">
@@ -1984,7 +1995,7 @@ export function NexusProofApp() {
                     type="button"
                     whileHover={{ y: -1.5 }}
                     whileTap={{ scale: 0.97 }}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || previewLoading}
                     onClick={handleRunVerification}
                     className="shimmer-cta group w-full rounded-2xl bg-[#13245F] px-6 py-4 text-sm sm:text-base font-bold text-white shadow-md hover:bg-[#1B2F82] disabled:opacity-50 flex items-center justify-center gap-2.5 cursor-pointer"
                   >
@@ -1997,6 +2008,7 @@ export function NexusProofApp() {
                   </motion.button>
                 </div>
                 </Reveal>
+                <Rail bn={bn} runs={runHistory} open={handleOpenHistoryRun} show={()=>{window.scrollTo({top:0});setView("dashboard");}}/>
               </motion.section>
             )}
 
@@ -2005,11 +2017,11 @@ export function NexusProofApp() {
                 key="step-scanning"
                 initial={{ opacity: 0, y: 24, scale: 0.985 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -14, scale: 0.99 }}
-                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                exit={{ opacity: 0, y: -8, transition:{duration:.13} }}
+                transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
                 className="space-y-5"
               >
-                <LiveReasoningTrace
+                {!remote ? <Progress phase={phase} bn={bn} name={intakeMode==="file"?selectedFile?.name||"":manualTitle||t.manualTab}/> : <LiveReasoningTrace
                   lang={lang}
                   sourceLabel={
                     intakeMode === "file"
@@ -2021,17 +2033,20 @@ export function NexusProofApp() {
                   pendingResult={pendingResult}
                   pendingUpload={pendingUpload}
                   onProceedToResults={handleProceedFromReasoning}
-                />
+                />}
               </motion.section>
             )}
 
-            {step === "result" && caseDetail && (
+            {step === "result" && caseDetail?.screening && (
+              <DocumentResult key={caseDetail.case_id} detail={caseDetail} bn={bn} reset={handleResetToIntake} />
+            )}
+            {step === "result" && caseDetail && !caseDetail.screening && (
               <motion.section
                 key="step-result"
                 initial={{ opacity: 0, y: 24, scale: 0.985 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -14, scale: 0.99 }}
-                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                exit={{ opacity: 0, y: -8, transition:{duration:.13} }}
+                transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
                 className="findings space-y-5"
               >
                 {caseDetail.demo_reference && (

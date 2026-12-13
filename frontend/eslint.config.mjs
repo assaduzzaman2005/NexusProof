@@ -10,6 +10,7 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    "public/readers/**",
     "build/**",
     "next-env.d.ts",
   ]),

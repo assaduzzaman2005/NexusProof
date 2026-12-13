@@ -1463,6 +1463,12 @@ export function KnowledgeGraphCanvas({
           }
         >
           <ReactFlow
+            zoomOnScroll={false}
+            zoomOnDoubleClick={false}
+            zoomActivationKeyCode={null}
+            preventScrolling={false}
+            panOnScroll={false}
+            zoomOnPinch={false}
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
@@ -1509,7 +1515,7 @@ export function KnowledgeGraphCanvas({
               >
                 <Controls
                   showInteractive={false}
-                  showFitView={false}
+                  showFitView={true}
                   className="!relative !m-0 !static"
                 >
                   <ControlButton

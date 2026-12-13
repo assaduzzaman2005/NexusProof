@@ -1,0 +1,164 @@
+import { analyzePages } from "./documentAnalysis";
+
+export type Phase = {
+  stage: "read" | "ocr" | "analyze" | "done";
+  page?: number;
+  total?: number;
+  percent?: number;
+};
+export async function readEvidence(
+  input: File | string,
+  title: string,
+  progress: (value: Phase) => void,
+) {
+  progress({ stage: "read" });
+  const manual = typeof input === "string";
+  const filename = manual ? title || "Report.txt" : input.name;
+  const ext = manual ? "txt" : filename.split(".").pop()?.toLowerCase();
+  if (!manual && input.size > 32 * 1024 * 1024)
+    throw Error("Please split files larger than 32 MB.");
+  const bytes = manual
+    ? new TextEncoder().encode(input).buffer
+    : await input.arrayBuffer();
+  const hash = Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
+  const pages: string[] = [],
+    ocr: number[] = [];
+  let worker: import("tesseract.js").Worker | undefined;
+  let current = 1,
+    total = 1;
+  const recognize = async (image: File | HTMLCanvasElement) => {
+    progress({ stage: "ocr", page: current, total, percent: 0 });
+    if (!worker) {
+      const { createWorker } = await import("tesseract.js");
+      const base = location.origin + "/readers/";
+      worker = await createWorker(["eng", "ben"], 1, {
+        workerPath: base + "worker.min.js",
+        corePath: base + "tesseract-core-lstm.wasm.js",
+        langPath: base,
+        logger: (m) => {
+          if (m.status === "recognizing text")
+            progress({
+              stage: "ocr",
+              page: current,
+              total,
+              percent: Math.round(m.progress * 100),
+            });
+        },
+      });
+    }
+    ocr.push(current);
+    return (await worker.recognize(image)).data.text;
+  };
+  try {
+    if (!manual && ext === "pdf") {
+      const pdf = await import("pdfjs-dist");
+      pdf.GlobalWorkerOptions.workerSrc = "/readers/pdf.worker.min.mjs";
+      const task = pdf.getDocument({ data: bytes });
+      const doc = await task.promise;
+      try {
+        total = doc.numPages;
+        if (total > 150) throw Error("Split PDFs longer than 150 pages.");
+        for (current = 1; current <= total; current++) {
+          progress({ stage: "read", page: current, total });
+          const page = await doc.getPage(current);
+          const content = await page.getTextContent();
+          let text = content.items
+            .map((item) =>
+              "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
+            )
+            .join("");
+          if (text.replace(/\s/g, "").length < 10) {
+            const canvas = document.createElement("canvas");
+            const dims = page.getViewport({ scale: 1 });
+            const viewport = page.getViewport({
+              scale: Math.min(2.5, 2300 / Math.max(dims.width, dims.height)),
+            });
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            await page.render({ canvas, viewport }).promise;
+            text = (await recognize(canvas)).trim() || text;
+          }
+          pages.push(text);
+          page.cleanup();
+        }
+      } finally {
+        await task.destroy();
+      }
+    } else if (!manual && /^(png|jpe?g|webp)$/i.test(ext || "")) {
+      pages.push(await recognize(input));
+    } else if (!manual && ext === "xlsx") {
+      const { default: read } = await import("read-excel-file/browser");
+      const sheets = await read(input);
+      for (const sheet of sheets)
+        pages.push(
+          sheet.data
+            .map((row) =>
+              row
+                .map((v) =>
+                  v instanceof Date ? v.toISOString().slice(0, 10) : v,
+                )
+                .join("\t"),
+            )
+            .join("\n"),
+        );
+    } else if (["txt", "csv", "md", "json", "tsv"].includes(ext || "")) {
+      const text = new TextDecoder().decode(bytes);
+      if (ext === "json") {
+        const json = JSON.parse(text);
+        const rows = Array.isArray(json)
+          ? json
+          : json.transactions || json.records;
+        if (!Array.isArray(rows) || !rows.length)
+          throw Error("Use an array of records in JSON.");
+        const keys = Object.keys(rows[0]);
+        pages.push(
+          [
+            keys.join("\t"),
+            ...rows.map((r) => keys.map((k) => r[k]).join("\t")),
+          ].join("\n"),
+        );
+      } else pages.push(text);
+    } else throw Error("Use PDF, PNG, JPG, WebP, TXT, CSV, TSV, JSON or XLSX.");
+  } finally {
+    await worker?.terminate();
+  }
+  progress({ stage: "analyze" });
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  const out = analyzePages(
+    pages,
+    filename,
+    hash,
+    manual ? bytes.byteLength : input.size,
+    ocr,
+  );
+  if (manual && /[a-zA-Z]/.test(input) && input.length <= 50000) {
+    const [{ default: wink }, { default: model }] = await Promise.all([
+      import("wink-nlp"),
+      import("wink-eng-lite-web-model"),
+    ]);
+    const nlp = wink(model);
+    const doc = nlp.readDoc(input.replace(/\d{8,}/g, "••••"));
+    const terms = new Set<string>();
+    doc.entities().each((e: import("wink-nlp").ItemEntity) => {
+      if (["MONEY", "DATE", "PERCENT", "TIME"].includes(e.out(nlp.its.type)))
+        terms.add(e.out());
+    });
+    let name = "";
+    doc.tokens().each((t: import("wink-nlp").ItemToken) => {
+      if (t.out(nlp.its.pos) === "PROPN") name = (name + " " + t.out()).trim();
+      else {
+        if (name.length > 2) terms.add(name);
+        name = "";
+      }
+    });
+    const list = Array.from(terms).slice(0, 24);
+    out.live_case_detail!.screening!.terms = list;
+    if (out.structured_intake && list.length)
+      out.structured_intake.structured_report_text += "\n" + list.join(" · ");
+  }
+  progress({ stage: "done" });
+  return out;
+}

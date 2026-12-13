@@ -6,20 +6,11 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-3178C6?logo=typescript)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/License-Proprietary-red)]()
 
-> **NexusProof** is an institutional  forensic verification engine designed to detect tender  manipulation, circular financial transaction cycles, hidden beneficial ownership, and conflict of interest across **6 public and restricted registries**.
+[Open NexusProof](https://nexus-proof.vercel.app/) to screen documents or paste text. Default verification runs in your browser. It traces possible payment cycles, shared bidder attributes and repeated collateral identifiers. Findings need human review.
 
----
+See the [verification review and tests](PROJECT_REVIEW.md) for input requirements, limitations and how to reproduce the checks.
 
-See the [verification review and test results](PROJECT_REVIEW.md) for the difference between backend analysis and demo matches. The demo uses preset cases when the analysis server is unreachable.
-
-## 🌐 Live Interactive Demo (Zero-Setup Auto-Connect via Kaggle GPU)
-
-You can experience the fully functional **NexusProof** platform directly in your browser—no manual setup or API key pasting required:
-
-👉 **[Launch NexusProof Live App](https://nexus-proof.vercel.app/)**
-
-* The live app automatically proxies all requests through `/api/proxy` to the active **Kaggle GPU** backend (and automatically wakes the GPU server if it is sleeping).
-* Every team member, judge, and user can open the link directly from any network without `trycloudflare.com` DNS blocks or manual configuration.
+## Optional backend
 
 <details>
 <summary>Optional: Self-Host Your Own Kaggle GPU Backend</summary>
@@ -42,7 +33,6 @@ To test the software, you'll need a PDF or text document. You can download our v
 
 👉 **[Download the Sample PDF](https://drive.google.com/file/d/10ncuFpnjE0ZJjt_4UHppQsedkWDAbRnr/view?usp=sharing)**
 
-*(You can either upload this PDF into the document intake area or paste raw text from it into the AI reasoning field to test 100% extraction parity, circular transaction ring detection, and automated 3-page infographic PDF dossier generation).*
 
 ---
 
@@ -55,7 +45,6 @@ To test the software, you'll need a PDF or text document. You can download our v
   4. `EC_NID_BDRIS` — National ID, Passport & Vital Death Registry
   5. `NBR_ETIN_DLRMS` — Taxpayer Registry & Land Records
   6. `BFIU_IBAS_BANK` — Bank Settlements & Financial Clearing Flows
-* **AI Unstructured Report Intake & OCR Parity:** Type or paste messy, unstructured field notes in any language or upload PDF/Scans/CSVs. The system normalizes dates, multi-currency amounts (BDT, USD, EUR, etc.), and extracts entities with 100% parity between text paste and file upload.
 * **Human-In-The-Loop (HITL) Decision Governance:** When ambiguous identity matches occur (e.g. 87% fuzzy name similarity without an NID), the system holds judgment until an authorized investigator approves or rejects the candidate. Decisions dynamically update the Knowledge Graph and are permanently stamped in generated briefs.
 * **Multilingual Global Interface:** Seamless support for **9 global languages** with authentic vector SVG country flags:
   * 🇧🇩 **বাংলা (Bengali)**

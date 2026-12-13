@@ -1,3 +1,4 @@
+import { analyzePages } from "./documentAnalysis";
 import crypto from "node:crypto";
 import groundTruthRaw from "@/data/nexusproof_ground_truth_cases.json";
 import knowledgeGraphRaw from "@/data/nexusproof_knowledge_graph.json";
@@ -464,11 +465,11 @@ function buildCaseDetailFallback(caseId: string): Record<string, unknown> | null
   if (uploadedCasesStore.has(caseId)) {
     return uploadedCasesStore.get(caseId)!;
   }
-  const gt = [...gtCases, ...samples].find((c) => c.case_id === caseId);
+  const gt = gtCases.find((c) => c.case_id === caseId);
   if (!gt) return null;
 
   const nodeIds = new Set<string>(gt.involved_nodes || []);
-  const relevantEdges = (samples.includes(gt) ? [] : kgEdges)
+  const relevantEdges = kgEdges
     .filter((e) => nodeIds.has(e.source_node) || nodeIds.has(e.target_node))
     .slice(0, 30);
   for (const e of relevantEdges) {
@@ -732,37 +733,6 @@ function parseMultipartFormData(
   return { filename, fileBytes, fileContentType, fields };
 }
 
-// These extra fixtures are only for marked demo documents.
-const samples: RawGtCase[] = [
-  {
-    case_id: "DEMO_REFUND", contract_id: "CNT-2026-0005",
-    title_en: "Goods return with a documented bank reversal",
-    title_bn: "পণ্য ফেরতের বিপরীতে ব্যাংক রিফান্ড",
-    system_summary_bn: "ব্যাংকের রিভার্সাল কোড ও পণ্য ফেরতের নথি মিলেছে।",
-    expected_status: "No matching evidence found", involved_nodes: ["COMP-0163"],
-  },
-  {
-    case_id: "DEMO_BID", contract_id: "CNT-2026-0009",
-    title_en: "Shared bidder IP and dormant business activity require review",
-    title_bn: "দুই দরদাতার একই আইপি ও নিষ্ক্রিয় প্রতিষ্ঠানের তথ্য যাচাই প্রয়োজন",
-    system_summary_bn: "একই আইপি থেকে দরপত্র জমা ও মালিকানা বদলের তথ্য পর্যালোচনা করুন।",
-    expected_status: "Unverified link", involved_nodes: ["COMP-0197", "COMP-0401"],
-  },
-];
-
-function matchSample(text: string, linked?: string) {
-  const ids = new Set(text.toUpperCase().match(/\bCNT-\d{4}-\d{4}\b/g));
-  if (ids.size > 1) return;
-  const [id] = ids;
-  if (!id) return gtCases.find(c => c.case_id === linked)?.case_id;
-  const sample = gtCases.find(c => c.contract_id === id);
-  if (sample && (!linked || linked === sample.case_id)) return sample.case_id;
-  if (linked || !/NEXUSPROOF DEMO TEST DOCUMENT/i.test(text)) return;
-  if (id === "CNT-2026-0005" && /ISO20022-RTRN-ESCROW-VERIFIED/i.test(text) && /goods return/i.test(text)) return "DEMO_REFUND";
-  if (id === "CNT-2026-0009" && /identical IP address/i.test(text) && /dormant/i.test(text)) return "DEMO_BID";
-  if (id === "CNT-2026-0012" && /COMP-0009/i.test(text) && /deceased/i.test(text)) return "CASE_5_DECEASED_OWNER_ANOMALY";
-}
-
 export async function handleVercelFallback(
   upstreamPath: string,
   method: string,
@@ -992,149 +962,26 @@ export async function handleVercelFallback(
     };
   }
 
-  const manual = pathname === "/api/reports/analyze-text";
-  if ((manual || pathname === "/api/documents/upload") && method === "POST") {
-    let filename: string, fileBytes: Buffer, fields: Record<string, string>;
-    if (manual) {
-      try {
-        const data = JSON.parse(bodyText);
-        filename = data.title || "manual_report.txt";
-        fileBytes = Buffer.from(String(data.raw_text || ""));
-        fields = { excluded_dbs: JSON.stringify(data.excluded_dbs || []) };
-      } catch {
-        return { status: 400, body: { detail: "Invalid report." } };
-      }
-    } else {
-      ({ filename, fileBytes, fields } = parseMultipartFormData(bodyBuffer, contentType));
-    }
-    const ext = manual ? "txt" : (filename.split(".").pop() || "").toLowerCase();
-    let pages: string[];
-    if (ext === "pdf") {
-      try {
-        const { extractText } = await import("unpdf");
-        pages = (await extractText(new Uint8Array(fileBytes), { mergePages: false })).text;
-      } catch {
-        return { status: 422, body: { detail: "Unable to read this PDF. Try a searchable PDF or paste text." } };
-      }
-    } else if (["txt", "csv", "json", "md"].includes(ext)) {
-      pages = [fileBytes.toString("utf8")];
-    } else {
-      return { status: 415, body: { detail: "Demo mode supports searchable PDF, text, CSV and JSON. Connect the analysis server for other formats." } };
-    }
-    const extractedText = pages.join("\n").normalize("NFKC").replace(/\s+/g, " ").trim();
-    const matchedCaseId = matchSample(extractedText, fields.linked_case_id);
-    const base = matchedCaseId && buildCaseDetailFallback(matchedCaseId);
-    if (!base || !matchedCaseId || !extractedText) {
-      return { status: 422, body: { detail: "Demo mode could not match a single reference case. Connect the analysis server for a full review." } };
-    }
-    const docId = `DOC-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-    const sha256Hash = crypto
-      .createHash("sha256")
-      .update(fileBytes.length > 0 ? fileBytes : `${filename}|${docId}`)
-      .digest("hex");
-
-    let excludedSet = new Set<string>();
-    if (fields.excluded_dbs) {
-      try {
-        const arr = JSON.parse(fields.excluded_dbs);
-        if (Array.isArray(arr)) excludedSet = new Set(arr.map((s) => String(s)));
-      } catch {
-        excludedSet = new Set(fields.excluded_dbs.split(",").map((s) => s.trim()).filter(Boolean));
-      }
-    }
-
-    const baseMatrix = Array.isArray(base.database_verification_matrix) ? base.database_verification_matrix : [];
-    const filteredMatrix: Record<string, unknown>[] = baseMatrix.map((row: Record<string, unknown>) =>
-      excludedSet.has(String(row.db_code || ""))
-        ? { ...row, status: "excluded_by_policy", badge_text: "Excluded", direct_status_en: "Excluded by Scope Policy", direct_status_bn: "পলিসি অনুযায়ী বাদ দেওয়া হয়েছে" }
-        : row
-    );
-
-    const cp = (base.clearance_passport || {}) as Record<string, unknown>;
-    const tlVal = String(cp.traffic_light || "AMBER");
-    const sigHex = computeStatelessSealSig(docId, tlVal, matchedCaseId);
-    const clrCode = `NXP-CLR-${sigHex.slice(0, 8).toUpperCase()}`;
-
-    const liveCase: Record<string, unknown> = {
-      ...base,
-      case_id: docId,
-      title_en: `${String(base.title_en || "Forensic Document Verification")} (${filename})`,
-      title_bn: `${String(base.title_bn || "ফরেনসিক ডকুমেন্ট যাচাই")} (${filename})`,
-      database_verification_matrix: filteredMatrix,
-      clearance_passport: {
-        ...cp,
-        registries_checked: filteredMatrix.filter(row => row.status !== "excluded_by_policy").length + (Array.isArray(base.extended_verification_matrix) ? base.extended_verification_matrix.length : 0),
-        registries_clean: filteredMatrix.filter(row => row.status === "verified_clean").length + (Array.isArray(base.extended_verification_matrix) ? base.extended_verification_matrix.filter(row => row.status === "verified_clean").length : 0),
-        clearance_code: clrCode,
-        verification_hash: sigHex,
-        issued_at_utc: new Date().toISOString(),
-        qr_payload: `https://nexus-proof.vercel.app/?verify=${clrCode}&case=${docId}&ref=${matchedCaseId}&tl=${tlVal}&sig=${sigHex.slice(0, 20)}`,
-      },
-    };
-
-    uploadedCasesStore.set(docId, liveCase);
-    appendFallbackAudit(
-      "DOCUMENT-INTAKE",
-      "DOCUMENT_UPLOADED_AND_VERIFIED",
-      docId,
-      `Ingested ${filename} (${fileBytes.length || 0} bytes, SHA-256 ${sha256Hash.slice(0, 12)}…) and correlated against ${matchedCaseId}.`,
-      { filename, matched_case_id: matchedCaseId, sha256_hash: sha256Hash }
-    );
-
-    const nodeDetails = Array.isArray(base.node_details) ? (base.node_details as Array<Record<string, unknown>>) : [];
-    const extractedEntities = nodeDetails.flatMap(n => {
-      const id = String(n.node_id || "");
-      const page = pages.findIndex(t => id && t.includes(id));
-      if (page < 0) return [];
-      return [{
-        entity_id: id, entity_type: String(n.node_type || "ENTITY"), value: id,
-        masked_value: id, page: page + 1, confidence: 1, matched_node_id: id,
-        matched_node_label: String(n.label_en || id), extraction_method: "reference_id",
-      }];
-    });
-
-    return {
-      status: 200,
-      body: {
-        doc_id: docId,
-        filename,
-        file_type: ext,
-        file_size_bytes: fileBytes.length,
-        sha256_hash: sha256Hash,
-        pages_count: pages.length,
-        extracted_entities: extractedEntities,
-        extracted_relationships: [],
-        live_case_detail: liveCase,
-        candidate_reviews_created: 0,
-        raw_pages_preview: pages.slice(0, 5).map((text, index) => ({
-          page: index + 1, extraction_method: ext === "pdf" ? "pdf_text" : "text",
-          line_count: text.split("\n").length, text_preview: text.slice(0, 320),
-        })),
-        linked_case_id: docId,
-        created_at: new Date().toISOString(),
-      },
-    };
-  }
-
-  if (pathname === "/api/reports/structure-preview" && method === "POST") {
-    let parsed: { raw_text?: string } = {};
+  if (method === "POST" && ["/api/documents/upload","/api/reports/analyze-text","/api/reports/structure-preview"].includes(pathname)) {
     try {
-      parsed = JSON.parse(bodyText || "{}");
+      const manual = pathname !== "/api/documents/upload";
+      const data = manual ? JSON.parse(bodyText) : null;
+      const {filename,fileBytes} = manual
+        ? {filename:String(data.title || "Report.txt"),fileBytes:Buffer.from(String(data.raw_text||""))}
+        : parseMultipartFormData(bodyBuffer,contentType);
+      const ext = manual ? "txt" : filename.split(".").pop()?.toLowerCase();
+      let pages:string[];
+      if(ext==="pdf"){
+        const {extractText}=await import("unpdf");
+        pages=(await extractText(new Uint8Array(fileBytes),{mergePages:false})).text;
+      } else if(ext && ["txt","csv","json","md"].includes(ext)){
+        pages=[fileBytes.toString("utf8")];
+      } else return {status:415,body:{detail:"Use browser OCR for images and scans."}};
+      const output=analyzePages(pages,filename,crypto.createHash("sha256").update(fileBytes).digest("hex"),fileBytes.length);
+      return {status:200,body:output};
     } catch {
-      parsed = {};
+      return {status:422,body:{detail:"No readable text. Try browser OCR or paste a shorter report."}};
     }
-    const raw = parsed.raw_text || "";
-    const lines = raw.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    return {
-      status: 200,
-      body: {
-        line_count: lines.length,
-        char_count: raw.length,
-        detected_identifiers: (raw.match(/\b(?:EGP|CNT|NID|TIN|BIN|TX)[-_A-Z0-9]{4,}\b/gi) || []).slice(0, 12),
-        detected_amounts: (raw.match(/(?:BDT|TK|৳|\$)\s?[\d,]+(?:\.\d+)?/gi) || []).slice(0, 10),
-        ready_for_mesh_correlation: raw.trim().length > 0,
-      },
-    };
   }
 
   if (pathname === "/api/analysis/run" && method === "POST") {

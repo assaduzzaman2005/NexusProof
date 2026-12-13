@@ -1,36 +1,21 @@
 # NexusProof verification review
 
-Reviewed against GitHub main at 28636f7. The product is an investigator's workspace for following money, ownership and identity links. It also supports pre-award, pension and collateral review. A flag is a lead for a human reviewer.
+Verify opens first. Drop a file or paste evidence, then run verification. Select a finding to inspect the supporting text. Use the graph controls for zoom and fit. The wheel scrolls the page. Dashboard filters the browser's recent checks.
 
-## How a decision is produced
+## Evidence and limits
 
-- The Next.js workspace accepts evidence or a written account. Its API client uses a configured backend or the same-origin proxy. The proxy can use the TypeScript demo catalog when the upstream service is unavailable.
-- In FastAPI, the document service extracts pages, entities and relationships. An identified reference case goes to `analyze_case`. Other documents go to `build_live_document_case`. Model availability and registry coverage matter to the result.
-- The graph engine checks directed payments, ownership and identity evidence. The service adds counter-evidence and a clearance summary. A documented reversal can explain a return flow even when an identity link is still unresolved.
-- The dashboard, local history, human review, network, timeline and dossier are separate views of the investigation. The four mission choices affect the workflow and output. Selecting a mission alone does not establish that a specialized rule fired.
+The default browser flow uses PDF.js, English and Bengali Tesseract OCR for images and pages containing fewer than ten non-space characters, and a shared TypeScript screening engine. English pasted text up to 50,000 characters also supports local NLP term extraction. The proxy reads text PDFs and uses the same screening rules. The optional custom API and legacy registry views can behave differently.
 
-## Local validation
+Use consistent identifiers throughout a document. For best results use CSV, TSV or spreadsheet rows with these headings.
 
-The standalone graph contained 698 nodes and 405 edges. Its four contract checks returned clean, potential concern, unverified link and potential concern respectively. Only the fourth flagged a true financial cycle. The temporal check found one anomaly.
+- Payment cycles use from, to, amount, date and status. Use ISO dates where available.
+- Bidder overlap uses bidder, tender and ip, device or owner. Shared infrastructure can be legitimate.
+- Pledges use asset, bank, status and date. Include releases and use stable parcel identifiers.
 
-The Python test used the repository extraction pipeline with anonymous filenames and an isolated SQLite database, followed by case analysis or live document construction. BERT weights were unavailable locally. The pipeline used its alternative extraction path. The second test used the Next.js HTTP proxy with the upstream unavailable. All seven PDF uploads used the same filename.
+The engine also reads selected English and Bengali prose and simple space-separated tables. Merged columns, mixed scans, handwriting, aliases, ambiguous dates and missing records can cause errors. The browser limits files to 32 MB and PDFs to 150 pages. Screening caps include 600 links and 60 findings. Review the original documents before any decision. A cycle alone cannot establish fraud. An empty result provides no clearance.
 
-| Input | Python clearance | Demo | Interpretation |
-| --- | --- | --- | --- |
-| 01 | Red | Red | Directed financial cycle |
-| 02 | Green | Green | Return explained by counter-evidence. Python still reports unresolved links |
-| 03 | Amber | Amber | Review needed. No independent syndicate finding established |
-| 04 | Green | Green | Clean reference case |
-| 05 | Green | Green | Same reference as 04. No separate pension entitlement determination |
-| 06 | Red | Red | Temporal vital-status mismatch. Independent double-pledge detection remains unconfirmed |
-| 07 | Amber | Amber | Identity review |
+## Reproduction
 
-## Boundaries and follow-up
+From frontend run npm ci and npm run dev -- -p 3147. In another terminal from frontend run node scripts/check-demo.mjs. This checks 23 text cases and eight generated PDFs. Supply a local directory containing the seven numbered reference PDFs as the final argument to include them. The script targets localhost. Run npm run lint and npm run build separately.
 
-The fallback reads searchable PDFs and matches contract IDs to reference scenarios. Two marked demonstration documents also require supporting phrases. This path uses preset evidence and status values. Matching the table does not measure generalization. Registry exclusions in this path change the displayed scope and counts, without recomputing the underlying scenario. Uploaded demo cases are stored in process memory and can disappear on a server restart. Historical uploads may have older labels.
-
-For production evaluation, prioritize independent, labeled examples of collusion, duplicate pledges and genuine reversals. Check evidence provenance and identity holds separately from the clearance color. Confirm live data connections and persistence before relying on exported decisions.
-
-## Reproducing the fallback check
-
-In the frontend directory run `npm ci`. Set `BACKEND_API_URL=http://127.0.0.1:1` for the local dev process only, then run `npm run dev -- --hostname 127.0.0.1 --port 3147`. In another terminal run `node scripts/check-demo.mjs <directory-with-seven-pdfs>` from frontend. The test checks document hashes, cycle flags, clearance colors and three manual inputs.
+The seven reference checks covered a payment loop, a documented refund, shared bidding details, two cases without supported signals, simultaneous pledges with a signatory issue, and ambiguous identity. These fixtures measure regression coverage only.

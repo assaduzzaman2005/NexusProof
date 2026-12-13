@@ -3,12 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/assets.mjs && next dev",
+    "build": "node scripts/assets.mjs && next build",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
+    "@tesseract.js-data/ben": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
     "@types/qrcode": "^1.5.6",
     "@xyflow/react": "^13.0.2",
     "framer-motion": "^14.14.0",
@@ -16,10 +18,15 @@
     "jspdf": "^4.2.1",
     "lucide-react": "^1.75.0",
     "next": "16.4.6",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "unpdf": "^3.1.0"
+    "read-excel-file": "^9.3.26",
+    "tesseract.js": "^7.0.0",
+    "unpdf": "^3.1.0",
+    "wink-eng-lite-web-model": "^1.8.1",
+    "wink-nlp": "^2.4.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

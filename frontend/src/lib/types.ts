@@ -328,6 +328,7 @@ export interface FourEyesUnmaskResponse {
 }
 
 export interface CaseDetail {
+  screening?: import("./screen").Screening;
   demo_reference?: string;
   case_id: string;
   title_bn: string;

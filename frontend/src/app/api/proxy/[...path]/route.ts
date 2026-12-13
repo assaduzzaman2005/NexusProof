@@ -57,7 +57,7 @@ async function handleProxy(
   const timeoutMs = isHeavyOp ? 25_000 : 3_500;
 
   const envBackend = (process.env.BACKEND_API_URL || "").trim().replace(/\/+$/, "");
-  const targetBase = envBackend || (await getCachedOrFreshApiUrl(false));
+
 
   const runFallback = async () => {
     const ctype = req.headers.get("content-type") || "";
@@ -85,6 +85,9 @@ async function handleProxy(
     });
   };
 
+  // Always use document evidence for the default upload and preview routes.
+  if (method === "POST" && ["/api/documents/upload","/api/reports/analyze-text","/api/reports/structure-preview"].includes(upstreamPath.split("?")[0])) return runFallback();
+  const targetBase = envBackend || (await getCachedOrFreshApiUrl(false));
   if (!targetBase) {
     return runFallback();
   }

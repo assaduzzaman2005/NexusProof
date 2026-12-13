@@ -2,12 +2,12 @@ import type { Language } from "@/lib/i18n";
 import type { SnapPhase } from "./ThanosSnapOverlay";
 
 export function NexusLogo({ snapPhase }: { lang: Language; snapPhase?: SnapPhase }) {
-  return <span dir="ltr" className={`wordmark ${snapPhase ? "thanos-" + snapPhase : ""}`}>
-    <svg aria-hidden width="35" height="35" viewBox="0 0 40 40" fill="none">
-      <path d="M5 33V10L18 3V26L5 33Z" fill="#129478"/>
-      <path d="M22 37V14L35 7V30L22 37Z" fill="#095448"/>
-      <path d="M5 10L18 3L35 30L22 37Z" fill="#08382f"/>
-      <path d="M5 10L18 3L22 9L9 16Z" fill="#72d5ac"/>
+  return <span dir="ltr" className="wordmark" data-phase={snapPhase}>
+    <svg aria-hidden width="39" height="39" viewBox="0 0 44 44" fill="none">
+      <path d="M5 34V13L14 7L30 30L39 24V32L30 38L14 15V29Z" fill="#214bfa"/>
+      <path d="M5 34L14 29V15L5 13Z" fill="#102363"/>
+      <path d="M23 10L31 5V22L26 25L21 18L23 17Z" fill="#689bff"/>
+      <circle cx="37" cy="12" r="4.5" fill="#ff7045"/>
     </svg>
     NexusProof
   </span>;
