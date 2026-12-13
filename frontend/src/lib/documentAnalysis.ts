@@ -56,7 +56,7 @@ export function analyzePages(
     : risks.length || incomplete
       ? "Unverified link"
       : "No matching evidence found";
-  const id = "DOC-" + crypto.randomUUID().slice(0, 8).toUpperCase();
+  const id = "DOC-" + crypto.randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase();
   const contract = pages.join("\n").match(/\bCNT-[\w-]+\b/i)?.[0] || id;
   const nodes = Array.from(new Set(links.flatMap((e) => [e.from, e.to])));
   const disclaimer =

@@ -1,10 +1,14 @@
 "use client";
+import { explanation } from "@/lib/auditText";
+import { CaseLedger } from "./CaseLedger";
+import { CaseWork } from "./CaseWork";
+import { ReportTools } from "./ReportTools";
 import { ReviewChecks } from "./ReviewChecks";
 import { useState, useEffect } from "react";
 import { createPortal, flushSync } from "react-dom";
 import dynamic from "next/dynamic";
 import { CasePrint } from "./CasePrint";
-import { verdict, guidance } from "@/lib/caseMap";
+import { verdict } from "@/lib/caseMap";
 const MapView = dynamic(() => import("./CaseMap"), { ssr: false });
 import {
   CalendarDays,
@@ -162,9 +166,12 @@ export function Rail({
           );
         })}
       </section>
-      <section className="desk-card latest">
+      <details className="desk-card latest queue-fold">
+        <summary>
+          {bn ? "সাম্প্রতিক যাচাই" : "Recent checks"} · {runs.length}{" "}
+          <ChevronRight size={17} />
+        </summary>
         <div>
-          <h2>{bn ? "সাম্প্রতিক যাচাই" : "Recent checks"}</h2>
           <button onClick={show}>
             {bn ? "সব দেখুন" : "View all"} <ArrowRight size={14} />
           </button>
@@ -179,7 +186,7 @@ export function Rail({
               : "Your first check will appear here."}
           </p>
         )}
-      </section>
+      </details>
     </aside>
   );
 }
@@ -188,33 +195,44 @@ function Rows({ runs, open, bn }: HistoryProps) {
   return (
     <div className="run-list">
       {runs.map((r) => (
-        <button key={r.runId} onClick={() => open(r)}>
-          <FileText size={18} />
-          <span>
-            <strong>{r.sourceLabel}</strong>
-            <small>
-              {new Date(r.timestampIso).toLocaleString(bn ? "bn-BD" : "en-GB", {
-                month: "short",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </small>
-          </span>
-          <em data-risk={r.alertsCount > 0}>
-            {r.caseDetail.demo_reference
-              ? bn
-                ? "ডেমো"
-                : "Demo"
-              : r.alertsCount
-                ? r.alertsCount +
-                  (bn ? " সংকেত" : r.alertsCount === 1 ? " signal" : " signals")
-                : bn
-                  ? "দেখুন"
-                  : "Review"}
-          </em>
-          <ChevronRight size={15} />
-        </button>
+        <div className="history-row" key={r.runId}>
+          <button onClick={() => open(r)}>
+            <FileText size={18} />
+            <span>
+              <strong>{r.sourceLabel}</strong>
+              <small>{r.caseId}</small>
+              <small>
+                {new Date(r.timestampIso).toLocaleString(
+                  bn ? "bn-BD" : "en-GB",
+                  {
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  },
+                )}
+              </small>
+            </span>
+            <em data-risk={r.alertsCount > 0}>
+              {r.caseDetail.demo_reference
+                ? bn
+                  ? "ডেমো"
+                  : "Demo"
+                : r.alertsCount
+                  ? r.alertsCount +
+                    (bn
+                      ? " সংকেত"
+                      : r.alertsCount === 1
+                        ? " signal"
+                        : " signals")
+                  : bn
+                    ? "দেখুন"
+                    : "Review"}
+            </em>
+            <ChevronRight size={15} />
+          </button>
+          <CaseWork bn={bn} id={r.caseId} compact />
+        </div>
       ))}
     </div>
   );
@@ -229,6 +247,7 @@ export function Portfolio({
 }: HistoryProps & { start: () => void; children: React.ReactNode }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [expanded, expand] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const groups = ["all", "cycle", "syndicate", "pledge", "other"];
   const titles = bn
@@ -252,13 +271,16 @@ export function Portfolio({
       [
         r.sourceLabel,
         r.caseId,
+        r.titleEn,
+        r.titleBn,
+        ...(r.caseDetail.involved_nodes || []),
         r.caseDetail.contract_id,
         r.caseDetail.case_summary_en,
         r.caseDetail.case_summary_bn,
       ]
         .join(" ")
         .toLowerCase()
-        .includes(query.toLowerCase()),
+        .includes(query.trim().toLowerCase()),
   );
   return (
     <section className="desk portfolio">
@@ -293,7 +315,10 @@ export function Portfolio({
                 <button
                   key={k}
                   aria-pressed={filter === k}
-                  onClick={() => setFilter(k)}
+                  onClick={() => {
+                    setFilter(k);
+                    expand(true);
+                  }}
                 >
                   {titles[i]}
                   <strong>{count}</strong>
@@ -308,9 +333,21 @@ export function Portfolio({
               );
             })}
           </div>
-          <section className="desk-card case-list">
+          <details
+            className="desk-card case-list queue-fold"
+            open={expanded}
+            onToggle={(e) => expand(e.currentTarget.open)}
+          >
+            <summary>
+              {bn ? "যাচাইয়ের তালিকা" : "Verification history"} ·{" "}
+              {visible.length} <ChevronRight size={18} />
+            </summary>
+            <p>
+              {bn
+                ? "প্রতিটি নতুন যাচাইয়ে DOC- দিয়ে আলাদা কেস আইডি তৈরি হয়। ফাইল, পক্ষের নাম বা আইডির অংশ লিখুন।"
+                : "New checks receive a DOC- case ID. Search by title, party, filename or any part of the ID."}
+            </p>
             <div>
-              <h2>{bn ? "যাচাইয়ের তালিকা" : "Verification history"}</h2>
               <label>
                 <Search size={16} />
                 <input
@@ -326,10 +363,9 @@ export function Portfolio({
             ) : (
               <p>{bn ? "কোনো যাচাই পাওয়া যায়নি।" : "No matching checks."}</p>
             )}
-          </section>
+          </details>
         </>
       )}
-      {!advanced && children}
     </section>
   );
 }
@@ -345,8 +381,7 @@ export function DocumentResult({
 }) {
   const data = detail.screening!;
   const [tab, setTab] = useState(data.links.length ? 2 : 0);
-  const [query, search] = useState("");
-  const [type, filter] = useState("all");
+
   const [print, setPrint] = useState(false);
   const v = verdict(data, bn);
   useEffect(() => {
@@ -386,8 +421,13 @@ export function DocumentResult({
           <ArrowLeft size={17} />
           {bn ? "নতুন যাচাই" : "New verification"}
         </button>
+        <ReportTools
+          data={data}
+          bn={bn}
+          title={detail.title_en}
+          id={detail.case_id}
+        />
         <button
-          className="desk-primary"
           onClick={async () => {
             flushSync(() => setPrint(true));
             await document.fonts.ready;
@@ -395,7 +435,7 @@ export function DocumentResult({
           }}
         >
           <Printer size={16} />
-          {bn ? "প্রিন্ট / PDF" : "Print / PDF"}
+          {bn ? "প্রিন্ট" : "Print"}
         </button>
       </div>
       <div className="desk-card report">
@@ -405,6 +445,7 @@ export function DocumentResult({
           {data.ocr.length ? " · OCR " + data.ocr.length : ""}
         </small>
         <h1>{detail.title_en}</h1>
+        <CaseWork id={detail.case_id} bn={bn} />
         <div className="decision" data-flag={!!v.risks || v.incomplete}>
           <ShieldQuestion size={25} />
           <div>
@@ -452,7 +493,7 @@ export function DocumentResult({
             return (
               <button
                 key={i}
-                disabled={i > 0 && !data.links.length}
+                disabled={(i === 1 || i === 2) && !data.links.length}
                 aria-pressed={tab === i}
                 onClick={() => setTab(i)}
               >
@@ -484,14 +525,8 @@ export function DocumentResult({
                     {labels[f.kind][bn ? 1 : 0]}
                     <ChevronRight size={16} />
                   </summary>
-                  {f.kind !== "syndicate" && <p>{guidance[f.kind][+bn]}</p>}
-                  {f.kind === "syndicate" && (
-                    <p>
-                      {bn
-                        ? "একই তথ্য থাকলেই যোগসাজশ প্রমাণ হয় না।"
-                        : "Shared attributes need corroboration."}
-                    </p>
-                  )}
+                  <p>{explanation(f, bn)[0]}</p>
+                  <p>{explanation(f, bn)[1]}</p>
                   <strong>
                     {(f.kind === "cycle"
                       ? [...f.path, f.path[0]]
@@ -519,73 +554,7 @@ export function DocumentResult({
           </div>
         )}
         {(tab === 1 || tab === 3) && (
-          <>
-            <div className="trace-toolbar">
-              <input
-                type="search"
-                placeholder={
-                  bn ? "নাম, তারিখ, অঙ্ক" : "Search party, date or amount"
-                }
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-              <select
-                aria-label={bn ? "ফিল্টার" : "Filter"}
-                value={type}
-                onChange={(e) => filter(e.target.value)}
-              >
-                {["all", "payment", "bid", "pledge"].map((v, i) => (
-                  <option key={v} value={v}>
-                    {
-                      (bn
-                        ? ["সব", "লেনদেন", "দরপত্র", "বন্ধক"]
-                        : ["All links", "Payments", "Bids", "Collateral"])[i]
-                    }
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="links-list">
-              {data.links
-                .filter(
-                  (e) =>
-                    (type === "all" || type === e.type) &&
-                    [e.from, e.to, e.date, e.amount]
-                      .join(" ")
-                      .toLowerCase()
-                      .includes(query.trim().toLowerCase()),
-                )
-                .sort((a, b) =>
-                  tab === 3 ? (a.date || "z").localeCompare(b.date || "z") : 0,
-                )
-                .map((e, i) => (
-                  <div key={i}>
-                    <b>{e.from}</b>
-                    <ArrowRight size={15} />
-                    <b>{e.to}</b>
-                    <span>
-                      {e.released
-                        ? bn
-                          ? "মুক্ত"
-                          : "Released"
-                        : e.amount.trim() ||
-                          (bn
-                            ? {
-                                bid: "দরপত্র",
-                                payment: "লেনদেন",
-                                pledge: "বন্ধক",
-                              }[e.type]
-                            : e.type)}
-                    </span>
-                    <small>
-                      {e.date || (bn ? "তারিখ নেই" : "Undated")} ·{" "}
-                      {bn ? "পৃষ্ঠা " : "p. "}
-                      {e.page}
-                    </small>
-                  </div>
-                ))}
-            </div>
-          </>
+          <CaseLedger key={tab} data={data} timeline={tab === 3} bn={bn} />
         )}
         {tab === 2 && <MapView data={data} bn={bn} />}
         <small className="hash">SHA-256 · {data.hash}</small>

@@ -26,7 +26,10 @@ export function FinancialChartsAndTimeline({
   lang = "en",
 }: FinancialChartsAndTimelineProps) {
   const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
-  const payEvents = (caseDetail.timeline_events || []).filter(
+  const events=[...(caseDetail.timeline_events?.length?caseDetail.timeline_events:caseDetail.edges.map(e=>({
+    event_date:e.effective_date,event_type:e.edge_type,edge_id:e.edge_id,source_label_en:e.source_node,target_label_en:e.target_node,source_label_bn:"",target_label_bn:"",document_reference:e.document_reference,amount_bdt:e.amount_bdt,excerpt:e.source_excerpt,verification_status:e.verification_status
+  })))].sort((a,b)=>(a.event_date||"z").localeCompare(b.event_date||"z"));
+  const payEvents = events.filter(
     (ev) => ev.event_type === "PAID_TO" && (ev.amount_bdt ?? 0) > 0
   );
 
@@ -168,22 +171,22 @@ export function FinancialChartsAndTimeline({
             </div>
           </div>
           <span className="text-xs font-semibold text-[#4A5578] shrink-0">
-            {caseDetail.timeline_events.length} {t.finStepUnit}
+            {events.length} {t.finStepUnit}
           </span>
         </div>
 
-        {caseDetail.timeline_events.length === 0 ? (
+        {events.length === 0 ? (
           <div className="rounded-xl bg-[#F5F8FE] border border-[#DCE3F1] p-5 text-sm text-[#4A5578]">
             {t.finNoTimeline}
           </div>
         ) : (
           <motion.div
             variants={staggerContainer}
-            initial="hidden"
+            initial={false}
             animate="visible"
             className="space-y-3"
           >
-            {caseDetail.timeline_events.map((ev, idx) => {
+            {events.map((ev, idx) => {
               const plainAction = getPlainEdgeLabel(ev.event_type, ev.verification_status, lang);
               const cit = formatSourceCitation(ev.document_reference, lang);
               const srcName = cleanEntityDisplayName(

@@ -5,6 +5,7 @@ import "./workspace.css";
 import "./studio.css";
 import "./orbit.css";
 import "./review.css";
+import "./audit.css";
 
 // Fonts are self-hosted (src/app/fonts) so builds never depend on reaching
 // fonts.googleapis.com — the same IBM Plex / Noto Bengali families as before,

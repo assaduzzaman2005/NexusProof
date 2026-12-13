@@ -60,32 +60,7 @@ interface DashboardProps {
   onOpenCase: (caseId: string) => void;
 }
 
-const INV_STORAGE_KEY = "nexusproof_case_investigations_v1";
-
-type LocalInvMap = Record<
-  string,
-  { status: "pending" | "completed"; note: string; updatedAt: string }
->;
-
-function readLocalInvestigations(): LocalInvMap {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = window.localStorage.getItem(INV_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as LocalInvMap) : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeLocalInvestigations(map: LocalInvMap) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(INV_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore storage errors
-  }
-}
-
+import {CaseWork, readLocalInvestigations,writeLocalInvestigations,type LocalInvMap} from "./CaseWork";
 interface DashboardData {
   system: SystemStatusResponse | null;
   summary: DashboardSummary | null;
@@ -232,10 +207,17 @@ export function Dashboard({
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [localInvMap, setLocalInvMap] = useState<LocalInvMap>(() => readLocalInvestigations());
+  const [lookup,setLookup]=useState("");
+  useEffect(()=>{
+    const sync=()=>setLocalInvMap(readLocalInvestigations());
+    window.addEventListener("nexusproof-case-change",sync);window.addEventListener("storage",sync);
+    return ()=>{window.removeEventListener("nexusproof-case-change",sync);window.removeEventListener("storage",sync)};
+  },[]);
   const [queueFilter, setQueueFilter] = useState<"pending" | "completed" | "all">("pending");
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [busyCaseId, setBusyCaseId] = useState<string | null>(null);
-  const [localInvMap, setLocalInvMap] = useState<LocalInvMap>(() => readLocalInvestigations());
+
   const [localUploaded, setLocalUploaded] = useState<CaseSummary[]>(() =>
     readStoredUploadedCases().map((x) => x.summary)
   );
@@ -301,14 +283,15 @@ export function Dashboard({
     caseId: string,
     nextStatus: "pending" | "completed"
   ) {
-    const note = (noteDrafts[caseId] || "").trim();
+    const draft = (noteDrafts[caseId] || "").trim();const prior=localInvMap[caseId];const note=draft||prior?.note||data.cases.find(c=>c.case_id===caseId)?.investigation_note||"";
     const nowIso = new Date().toISOString();
     setBusyCaseId(caseId);
 
     const updatedLocal: LocalInvMap = {
       ...localInvMap,
-      [caseId]: { status: nextStatus, note, updatedAt: nowIso },
+      [caseId]: { status: nextStatus, note, updatedAt: nowIso,comments:[...(prior?.comments??(prior?.note?[{at:prior.updatedAt,text:prior.note}]:[])),...(draft?[{text:draft,at:nowIso}]:[])] },
     };
+    setNoteDrafts(prev=>({...prev,[caseId]:""}));
     setLocalInvMap(updatedLocal);
     writeLocalInvestigations(updatedLocal);
     appendStoredAuditEntry(
@@ -383,12 +366,12 @@ export function Dashboard({
     () => mergedCases.filter((c) => c.investigation_status === "completed"),
     [mergedCases]
   );
-  const visibleCases =
+  const visibleCases = (
     queueFilter === "pending"
       ? pendingCases
       : queueFilter === "completed"
       ? completedCases
-      : mergedCases;
+      : mergedCases).filter(c=>[c.case_id,c.contract_id,c.title_en,c.title_bn].join(" ").toLowerCase().includes(lookup.trim().toLowerCase()));
 
   const meshRows = useMemo(() => {
     const rows: Array<{ item: ConnectorItemStatus; core: boolean }> = [];
@@ -567,6 +550,8 @@ export function Dashboard({
       {/* Row: case portfolio + registry mesh */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Reveal y={26} tilt={4} className="lg:col-span-7">
+          <details className="queue-fold"><summary>{d.casesTitle} · {mergedCases.length} <span>⌄</span></summary>
+          <input type="search" placeholder={lang==="bn"?"নাম, কেস আইডি বা চুক্তি":"Name, case ID or contract"} value={lookup} onChange={e=>{setLookup(e.target.value);setQueueFilter("all")}}/>
           <Panel
             title={d.casesTitle}
             subtitle={d.casesSub}
@@ -665,7 +650,7 @@ export function Dashboard({
                               )}
                             </span>
                             <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                              <span className="font-mono text-[11px] text-[#6A7592]">{c.contract_id}</span>
+                              <span className="font-mono text-[11px] text-[#6A7592]">{c.case_id}{c.contract_id!==c.case_id?" · "+c.contract_id:""}</span>
                               <span className="font-mono text-[11px] font-semibold tabular-nums text-[#2B3558]">
                                 {formatBdt(c.award_amount_bdt, lang)}
                               </span>
@@ -765,12 +750,13 @@ export function Dashboard({
                           </>
                         )}
                       </div>
+                    <CaseWork compact id={c.case_id} bn={lang==="bn"} initial={{status:c.investigation_status,note:c.investigation_note||"",updatedAt:c.investigation_updated_at||""}}/>
                     </li>
                   );
                 })}
               </ul>
             )}
-          </Panel>
+          </Panel></details>
         </Reveal>
 
         <Reveal y={26} tilt={4} delay={0.08} className="lg:col-span-5">

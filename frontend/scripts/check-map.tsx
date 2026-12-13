@@ -90,3 +90,20 @@ if (process.argv[2]) {
     );
   }
 }
+
+
+// Optional local export fixture, exercising the same generator as View PDF.
+if(process.argv[3]==="pdf" && process.argv[2]){
+ async function renderReports(){
+  const {createCanvas,GlobalFonts}=await import("@napi-rs/canvas");
+  const {auditPdf}=await import("../src/lib/auditPdf");
+  GlobalFonts.registerFromPath(resolve("src/app/fonts/noto-sans-bengali-bengali-wght-normal.woff2"),"Noto");
+  for(const bn of [false,true]){
+   const blob=await auditPdf({data,id:"SAMPLE-019",title:bn?"লেনদেন, দরপত্র ও বন্ধক পর্যালোচনা":"Payment and collateral review",bn},{family:'"Noto", "Nirmala UI"',canvas:()=>createCanvas(1,1) as unknown as HTMLCanvasElement});
+   const bytes=Buffer.from(await blob.arrayBuffer());
+   assert.equal(bytes.subarray(0,5).toString(),"%PDF-");
+   writeFileSync(resolve(process.argv[2],bn?"bn.pdf":"en.pdf"),bytes);
+  }
+ }
+ renderReports().catch(e=>{console.error(e);process.exitCode=1})
+}

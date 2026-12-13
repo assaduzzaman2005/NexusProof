@@ -22,9 +22,9 @@ The seven reference checks covered a payment loop, a documented refund, shared b
 
 ## Interactive maps and printing
 
-Verification opens on the ER diagram when links exist. Case paths isolate related records. Network and step views page through up to 36 links at a time. The relationship number connects the map, step list and printed source excerpt. Directional arrows indicate a reported relationship, not proof of a transfer of the same funds. Released claims remain visible for context. Registry filters apply to connected checks only.
+Verification opens on the ER diagram when links exist. Case paths isolate related records. Full network fits every filtered relationship on one canvas. Step by step groups up to 36 links at a time. The timeline separates undated evidence from dated events. The relationship number connects the map, step list and printed source excerpt. Directional arrows indicate a reported relationship, not proof of a transfer of the same funds. Released claims remain visible for context. Registry filters apply to connected checks only.
 
-Print / PDF builds an independent report from the complete screening result, regardless of the filter, zoom or tab. Long names are abbreviated on nodes and printed in the legend. Choose A4 or Letter in the print dialog. The default browser report is separate from the legacy registry dossier.
+View PDF and Download PDF share an A4 file with findings, possible alternative explanations, review steps, vector diagrams and numbered evidence. Generate samples from frontend with "npx tsx scripts/check-map.tsx <existing-directory> pdf". Browser printing builds an independent report from the complete screening result, regardless of the filter, zoom or tab. Long names are abbreviated on nodes and printed in the legend. Choose A4 or Letter in the print dialog. The default browser report is separate from the legacy registry dossier.
 
 Run `npx tsx scripts/check-map.tsx` from frontend to check evidence mappings, releases and pagination of 110 links. Pass a directory to also render synthetic English and Bengali HTML print fixtures.
 
@@ -39,3 +39,5 @@ Run `npx tsx scripts/check-reliability.tsx` from frontend. The suite builds 40 v
 A recognized payment table can include transaction_id, from, to, amount, currency, date and status. Conflicting rows for one transaction ID are withheld together. Repeated identical IDs count once. Bid tables check IP, device and owner independently within the tender. Use stable, unique identifiers. The source review panel lists affected pages, table rows processed, exclusions and unresolved rows. Counts only cover recognized table input. Unstructured text and OCR always require comparison with the source. Positive flags remain visible even when the evidence is partial. The app cannot establish that a source is authentic, that all transactions are present, or that a matching pattern proves fraud.
 
 The default browser reader and local screening logic do not use Kaggle. No token is needed for these checks. Custom APIs may apply different rules.
+
+Forensic audit is the primary workflow. The browser keeps the latest 20 local checks. Search the collapsed history by name or part of the generated DOC identifier. Comments and completion status for local cases stay in this browser and are excluded from the evidence PDF. Registry cases retain their separate status controls.

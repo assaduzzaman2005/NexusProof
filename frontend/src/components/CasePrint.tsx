@@ -1,3 +1,4 @@
+import { explanation, trace, approach } from "../lib/auditText";
 import { ReviewChecks } from "./ReviewChecks";
 import {
   layout,
@@ -5,7 +6,6 @@ import {
   short,
   sheets,
   relation,
-  guidance,
   verdict,
   type Sheet,
 } from "../lib/caseMap";
@@ -143,8 +143,8 @@ export function CasePrint({
   return (
     <article className="case-paper" lang={bn ? "bn" : "en"}>
       <header>
-        NexusProof · {id} · {d.pages} {bn ? "পৃষ্ঠা" : "page(s)"} · OCR{" "}
-        {d.ocr.length}
+        NexusProof · {bn ? "ফরেনসিক অডিট" : "Forensic audit"} · {id} · {d.pages}{" "}
+        {bn ? "পৃষ্ঠা" : "page(s)"} · OCR {d.ocr.length}
       </header>
       <h1>{title}</h1>
       <h2>
@@ -156,20 +156,19 @@ export function CasePrint({
           ? "নথির তথ্য থেকে পাওয়া ইঙ্গিত। জালিয়াতির প্রমাণ বা ছাড়পত্র নয়।"
           : "Document evidence only. Findings do not establish fraud or clearance."}
       </p>
+      <p>{approach(bn)}</p>
       <ReviewChecks data={d} bn={bn} />
       {d.findings.map((f, i) => (
         <section key={i}>
           <h3>
             {i + 1}. {labels[f.kind][+bn]}
           </h3>
-          <p>{guidance[f.kind][+bn]}</p>
-          {f.path.length > 0 && (
-            <p>
-              {f.kind === "cycle"
-                ? [...f.path, f.path[0]].join(" → ")
-                : f.path.join(" · ")}
-            </p>
-          )}
+          <p>{explanation(f, bn)[0]}</p>
+          <p>{trace(f, d, bn)}</p>
+          <p>
+            <b>{bn ? "যাচাইয়ের ধাপ" : "Verification steps"} · </b>
+            {explanation(f, bn)[1]}
+          </p>
           {f.sources
             .filter((src) => src.linkId === undefined)
             .map((src, j) => (

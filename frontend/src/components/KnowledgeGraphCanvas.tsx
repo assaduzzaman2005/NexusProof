@@ -874,8 +874,9 @@ export function KnowledgeGraphCanvas({
         map.footprint_ip.nodeIds.add(n.node_id);
       }
     }
+    const addresses=new Set(map.footprint_ip.nodeIds);
     for (const e of limitedEdges) {
-      if (e.edge_type === "PAID_TO" || e.edge_type === "TENDER_AWARDED_TO") {
+      if (e.edge_type === "PAID_TO" || e.edge_type === "SUBCONTRACTED_TO") {
         map.money_loops.edgeIds.add(e.edge_id);
         map.money_loops.nodeIds.add(e.source_node);
         map.money_loops.nodeIds.add(e.target_node);
@@ -892,9 +893,7 @@ export function KnowledgeGraphCanvas({
         map.ubo_kinship.nodeIds.add(e.target_node);
       }
       if (
-        e.is_soft_clue ||
-        e.edge_type === "SHARES_ADDRESS_WITH" ||
-        e.edge_type === "ASSOCIATED_IN_DOCUMENT"
+        /ADDRESS|IP_ADDRESS|SHARED_IP|DEVICE|FOOTPRINT|BID_ATTRIBUTE/.test(e.edge_type) || addresses.has(e.source_node) || addresses.has(e.target_node)
       ) {
         map.footprint_ip.edgeIds.add(e.edge_id);
         map.footprint_ip.nodeIds.add(e.source_node);
@@ -1009,6 +1008,9 @@ export function KnowledgeGraphCanvas({
       };
     });
 
+    if(activeLens!=="all"&&activeMatch){
+      return {flowNodes:fNodes.filter(n=>activeMatch.nodeIds.has(n.id)),flowEdges:fEdges.filter(e=>activeMatch.edgeIds.has(e.id))};
+    }
     return { flowNodes: fNodes, flowEdges: fEdges };
   }, [
     limitedNodes,
@@ -1306,13 +1308,13 @@ export function KnowledgeGraphCanvas({
                 <motion.button
                   key={lo.id}
                   type="button"
-                  disabled={disabled}
+                  aria-pressed={active} title={disabled?t.erLegendEmptyTip:lo.label}
                   whileTap={!disabled ? { scale: 0.96 } : undefined}
                   transition={springSnappy}
                   onClick={() => {
                     setViewMode("graph");
                     setActiveLegendFilter(null);
-                    setActiveLens(lo.id);
+                    setSelectedEdge(null);setSelectedNode(null);setActiveLens(lo.id);setFitNonce(n=>n+1);
                   }}
                   className="relative inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
@@ -1392,6 +1394,7 @@ export function KnowledgeGraphCanvas({
         )}
       </div>
 
+      {viewMode==="graph"&&activeLens!=="all"&&<div className="map-feedback" role="status">{lensMatches[activeLens].edgeIds.size} {lang==="bn"?"সংযোগ":"matching links"}<button onClick={handleResetLayout}>{getUpgradeText(lang).lensAll}</button></div>}
       {viewMode === "graph" ? (
         <div
           dir="ltr"

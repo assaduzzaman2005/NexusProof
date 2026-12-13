@@ -188,8 +188,8 @@ function Canvas({ d, s, bn }: { d: Screening; s: Sheet; bn: boolean }) {
             pick(options[(options.indexOf(picked) + 1) % options.length]);
           }}
           fitView
-          fitViewOptions={{ padding: 0.1, maxZoom: 1.18 }}
-          minZoom={0.03}
+          fitViewOptions={{ padding: 0.12, minZoom: 0.0005, maxZoom: 1.18 }}
+          minZoom={0.0005}
           maxZoom={2}
           nodesConnectable={false}
           deleteKeyCode={null}
@@ -204,13 +204,28 @@ function Canvas({ d, s, bn }: { d: Screening; s: Sheet; bn: boolean }) {
           <Controls showInteractive={false} />
         </ReactFlow>
       </div>
-      <div className="trace-choices">
-        {links.map((e, i) => (
-          <button key={i} aria-pressed={picked === i} onClick={() => pick(i)}>
-            #{s.ids[i] + 1} · {relation(e, bn)}
-          </button>
-        ))}
-      </div>
+      {links.length > 8 ? (
+        <select
+          className="edge-picker"
+          aria-label={bn ? "সংযোগ বাছুন" : "Select connection"}
+          value={picked}
+          onChange={(e) => pick(+e.target.value)}
+        >
+          {links.map((e, i) => (
+            <option key={i} value={i}>
+              #{s.ids[i] + 1} · {e.from} → {e.to} · {relation(e, bn)}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <div className="trace-choices">
+          {links.map((e, i) => (
+            <button key={i} aria-pressed={picked === i} onClick={() => pick(i)}>
+              #{s.ids[i] + 1} · {relation(e, bn)}
+            </button>
+          ))}
+        </div>
+      )}
       <motion.div
         className="trace-source"
         key={picked}
@@ -256,6 +271,7 @@ export default function CaseMap({
     const ids = [...new Set(subset.flatMap((s) => s.ids))].sort(
       (a, b) => a - b,
     );
+    if (mode === "graph") return ids.length ? [{ ids }] : [];
     const pages: Sheet[] = [];
     for (let i = 0; i < ids.length; i += 36)
       pages.push({ ids: ids.slice(i, i + 36) });
@@ -281,18 +297,25 @@ export default function CaseMap({
               key={m}
               aria-pressed={mode === m}
               onClick={() => {
+                if (m === "graph") filterBy("all");
                 setMode(m);
                 set(0);
               }}
             >
               {
                 (bn
-                  ? ["কেসের পথ", "নেটওয়ার্ক", "ধাপে ধাপে"]
-                  : ["Case paths", "Network", "Step by step"])[i]
+                  ? ["কেসের পথ", "পুরো নেটওয়ার্ক", "ধাপে ধাপে"]
+                  : ["Case paths", "Full network", "Step by step"])[i]
               }
             </button>
           ))}
-          <button onClick={() => restore(reset + 1)}>
+          <button
+            onClick={() => {
+              restore(reset + 1);
+              filterBy("all");
+              set(0);
+            }}
+          >
             {bn ? "রিসেট" : "Reset layout"}
           </button>
           <button aria-pressed={full} onClick={() => toggle(!full)}>
@@ -327,47 +350,99 @@ export default function CaseMap({
           ))}
         </div>
       </div>
+      <div
+        className="map-feedback"
+        role="status"
+        key={mode + filter + index + reset}
+      >
+        <strong>
+          {
+            (bn
+              ? {
+                  all: "সব",
+                  review: "পর্যালোচনা",
+                  payment: "লেনদেন",
+                  bid: "দরপত্র",
+                  pledge: "বন্ধক",
+                }
+              : {
+                  all: "All",
+                  review: "Needs review",
+                  payment: "Payments",
+                  bid: "Bids",
+                  pledge: "Collateral",
+                })[filter as "all"]
+          }
+        </strong>
+        <span>
+          {new Set(groups.flatMap((g) => g.ids)).size} / {d.links.length}{" "}
+          {bn ? "সংযোগ" : "links"} ·{" "}
+          {mode === "graph"
+            ? bn
+              ? "এক ক্যানভাসে"
+              : "One canvas"
+            : mode === "steps"
+              ? bn
+                ? "তালিকা"
+                : "Step list"
+              : bn
+                ? "কেসের পথ"
+                : "Case paths"}
+        </span>
+        {filter !== "all" && (
+          <button
+            onClick={() => {
+              filterBy("all");
+              set(0);
+            }}
+          >
+            {bn ? "ফিল্টার মুছুন" : "Clear filter"}
+          </button>
+        )}
+      </div>
       {!s ? (
         <p role="status">
           {bn ? "এই ফিল্টারে সংযোগ নেই।" : "No links match this filter."}
         </p>
       ) : (
         <>
-          <div className="trace-toolbar">
-            <select
-              aria-label={bn ? "মানচিত্র" : "Relationship map"}
-              value={index}
-              onChange={(e) => set(+e.target.value)}
-            >
-              {groups.map((a, i) => (
-                <option key={i} value={i}>
-                  {i + 1}/{groups.length} ·{" "}
-                  {mode === "focus"
-                    ? label(a)
-                    : (bn ? "সংযোগ" : "Links") +
-                      " " +
-                      (i * 36 + 1) +
-                      "–" +
-                      (i * 36 + a.ids.length)}{" "}
-                  · {short(d.links[a.ids[0]].from)}
-                </option>
-              ))}
-            </select>
-            <button
-              aria-label={bn ? "আগের" : "Previous map"}
-              disabled={!index}
-              onClick={() => set(index - 1)}
-            >
-              <ChevronLeft />
-            </button>
-            <button
-              aria-label={bn ? "পরবর্তী" : "Next map"}
-              disabled={index === groups.length - 1}
-              onClick={() => set(index + 1)}
-            >
-              <ChevronRight />
-            </button>
-          </div>
+          {mode !== "graph" && (
+            <div className="trace-toolbar">
+              <select
+                aria-label={bn ? "মানচিত্র" : "Relationship map"}
+                value={index}
+                onChange={(e) => set(+e.target.value)}
+              >
+                {groups.map((a, i) => (
+                  <option key={i} value={i}>
+                    {i + 1}/{groups.length} ·{" "}
+                    {mode === "focus"
+                      ? label(a)
+                      : (bn ? "সংযোগ" : "Links") +
+                        " " +
+                        (i * 36 + 1) +
+                        "–" +
+                        (i * 36 + a.ids.length)}{" "}
+                    · {short(d.links[a.ids[0]].from)}
+                  </option>
+                ))}
+              </select>
+              <button
+                aria-label={bn ? "আগের" : "Previous map"}
+                disabled={!index}
+                onClick={() => set(index - 1)}
+              >
+                <ChevronLeft />
+              </button>
+              <button
+                aria-label={bn ? "পরবর্তী" : "Next map"}
+                disabled={index === groups.length - 1}
+                onClick={() => set(index + 1)}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+          )}
           {s.kind && <p>{guidance[s.kind][+bn]}</p>}
           {mode === "steps" ? (
             <ol className="steps">

@@ -126,6 +126,7 @@ import { Dashboard } from "./Dashboard";
 import { OfficialDossierModal } from "./OfficialDossierModal";
 import type {SnapPhase} from "./ThanosSnapOverlay";
 import {HeroStage} from "./HeroStage";
+import {CaseWork} from "./CaseWork";
 import {DocumentResult, FileArt, Portfolio, Progress, Rail} from "./Desk";
 import type {Phase} from "@/lib/readEvidence";
 import {toGraph} from "@/lib/documentAnalysis";
@@ -263,6 +264,7 @@ export function NexusProofApp() {
   const snapClearTimerRef = useRef<number | null>(null);
   const snapSeqRef = useRef(0);
   const [step, setStep] = useState<WorkflowStep>("intake");
+  const [navigationReady, setNavigationReady] = useState(false);
   const [view, setView] = useState<"verify" | "dashboard">("verify");
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
   const [openingCaseId, setOpeningCaseId] = useState<string | null>(null);
@@ -398,6 +400,7 @@ export function NexusProofApp() {
     clearStaleTunnelOverride();
     Promise.resolve().then(() => {
       if (active) {
+        setNavigationReady(true);
         setApiEndpoint(getApiBase());
         setRemote(!!window.localStorage.getItem("nexusproof_api_url") && getApiBase()!=="/api/proxy");
       }
@@ -472,6 +475,7 @@ export function NexusProofApp() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (!navigationReady) return;
     try {
       window.sessionStorage.setItem(
         "nexusproof_nav_state_v1",
@@ -485,7 +489,7 @@ export function NexusProofApp() {
     } catch {
       // ignore sessionStorage errors
     }
-  }, [view, step, activeTab, caseDetail?.case_id]);
+  }, [navigationReady, view, step, activeTab, caseDetail?.case_id]);
 
   useEffect(() => {
     if (!caseDetail?.case_id) {
@@ -604,7 +608,7 @@ export function NexusProofApp() {
     setActiveRunNumber(entry.runNumber);
     setActiveTab("financial");
     window.scrollTo({top:0});
-    setStep("result");
+    setView("verify");setStep("result");
     setHistoryOpen(false);
   }
 
@@ -1414,7 +1418,7 @@ export function NexusProofApp() {
 
                           <div className="space-y-0.5">
                             <p className="text-xs font-mono text-[#047857] truncate">
-                              {entry.sourceLabel}
+                              {entry.caseId} · {entry.sourceLabel}
                             </p>
                             <p className="text-sm font-bold text-[#0F1A3A] line-clamp-2">
                               {lang === "bn" ? entry.titleBn || entry.titleEn : entry.titleEn}
@@ -1520,7 +1524,7 @@ export function NexusProofApp() {
                 className="desk intake-grid"
               >
                 <div className="hero-wrap">
-                  <HeroStage lang={lang} title={bn?"নথি থেকে অর্থের পথ খুঁজুন":lang==="en"?"Follow the money. Trace the connections.":t.heroTitle}
+                  <HeroStage lang={lang} title={bn?"ফরেনসিক অডিটে অর্থের পথ খুঁজুন":lang==="en"?"Forensic audit. Follow the money.":t.heroTitle}
                    description={bn?"টাকা কোথায় ফিরেছে, কারা একই তথ্য ব্যবহার করেছে আর কোন সম্পদে একাধিক দাবি আছে দেখুন।":lang==="en"?"Trace circular payments, compare bidders and check collateral claims against the document.":t.heroDesc}
                    badges={[{icon:ShieldCheck,label:remote?(bn?"কাস্টম এপিআই":"Custom API"):(bn?"এই ডিভাইসে যাচাই":"On-device analysis")},{icon:FileCheck2,label:"PDF · OCR · XLSX"},{icon:Database,label:bn?activeDbCount+"টি রেজিস্ট্রি নির্বাচিত":activeDbCount+" registries selected"}]}
                    excludedDbs={excludedDbs} paused={paused||view==="dashboard"||step!=="intake"}/>
@@ -1528,7 +1532,7 @@ export function NexusProofApp() {
                 </div>
                 <div className="mission-strip" role="group" aria-label={bn?"যাচাইয়ের ধরন":"Verification workflow"}>
                   {missionOptions.map(([id,label,Icon])=><motion.button key={id} whileHover={{y:-3}} whileTap={{scale:.97}} transition={springSnappy} aria-pressed={policy.mission===id} onClick={()=>updatePolicyConfig({...policy,mission:id})}>
-                  <Icon size={20}/><span>{label}</span>{policy.mission===id&&<Check size={17}/>}</motion.button>)}
+                  <Icon size={20}/><span>{id==="forensic_audit"&&<small>{bn?"মূল কার্যক্রম":"PRIMARY"}</small>}{label}</span>{policy.mission===id&&<Check size={17}/>}</motion.button>)}
                 </div>
                 <Reveal y={8} className="min-w-0">
                 <div className="desk-card intake-form">
@@ -2047,6 +2051,7 @@ export function NexusProofApp() {
                       "Demo result · Matched a reference case. No live registry checks or official clearance."}
                   </div>
                 )}
+                <CaseWork key={caseDetail.case_id} id={caseDetail.case_id} bn={bn}/>
                 <div className="result-tools">
                   <motion.button
                     type="button"
