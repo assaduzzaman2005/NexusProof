@@ -27,9 +27,17 @@ export function operatorAccess(request: Request) {
 }
 export function checkOrigin(request: Request) {
   const origin = request.headers.get("origin");
+  // Next can construct a localhost URL even when the browser used 127.0.0.1.
+  const url = new URL(request.url);
+  const host = request.headers.get("host") ?? url.host;
+  const expectedOrigin =
+    process.env.NODE_ENV === "development" &&
+    /^(?:127[.]0[.]0[.]1|localhost)(?::[0-9]+)?$/.test(host)
+      ? url.protocol + "//" + host
+      : url.origin;
   if (
     request.headers.get("sec-fetch-site") === "cross-site" ||
-    (origin && origin !== new URL(request.url).origin)
+    (origin && origin !== expectedOrigin)
   )
     return NextResponse.json(
       { detail: "Use this service from the same origin." },
