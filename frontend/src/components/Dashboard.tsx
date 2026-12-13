@@ -440,15 +440,17 @@ export function Dashboard({
   );
 
   return (
-    <section className="space-y-6">
+    <section className="overview space-y-6">
       {/* Title row */}
       <Reveal y={12} tilt={0}>
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="overview-title flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 max-w-2xl">
             <h2 className="font-display text-[1.75rem] font-semibold leading-tight text-[#0F1A3A] sm:text-[2.25rem]">
               {d.title}
             </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#4A5578] sm:text-base">{d.subtitle}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#4A5578] sm:text-base">{system?.demo_mode
+              ? (lang === "bn" ? "ডেমো ডেটা · নমুনা কেস, রেজিস্ট্রি ও যাচাইয়ের ইতিহাস" : "Demo data · Reference cases, registries and review history")
+              : d.subtitle}</p>
           </div>
           <div className="flex items-center gap-3">
             {updatedAt && (

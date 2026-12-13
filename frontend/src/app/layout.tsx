@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import "./workspace.css";
 
 // Fonts are self-hosted (src/app/fonts) so builds never depend on reaching
 // fonts.googleapis.com — the same IBM Plex / Noto Bengali families as before,
@@ -54,7 +55,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B1638",
+  themeColor: "#093e36",
 };
 
 export default function RootLayout({

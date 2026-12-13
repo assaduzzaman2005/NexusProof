@@ -8,7 +8,6 @@ import QRCode from "qrcode";
 import { verifySealQuery } from "@/lib/api";
 import type { Language } from "@/lib/i18n";
 import type { ClearancePassport } from "@/lib/types";
-import { getUpgradeText } from "@/lib/upgradeI18n";
 
 interface VerifiableQrSealProps {
   passport?: ClearancePassport;
@@ -23,7 +22,6 @@ export function VerifiableQrSeal({
   compact = false,
   caseId,
 }: VerifiableQrSealProps) {
-  const u = getUpgradeText(lang);
   const [copied, setCopied] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [liveSealStatus, setLiveSealStatus] = useState<{

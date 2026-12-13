@@ -328,6 +328,7 @@ export interface FourEyesUnmaskResponse {
 }
 
 export interface CaseDetail {
+  demo_reference?: string;
   case_id: string;
   title_bn: string;
   title_en: string;
@@ -534,6 +535,7 @@ export interface AuditLogEntry {
 }
 
 export interface SystemStatusResponse {
+  demo_mode?: boolean;
   api_version: string;
   sqlite_ok: boolean;
   audit_chain_status: {

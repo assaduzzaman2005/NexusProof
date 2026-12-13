@@ -10,6 +10,8 @@
 
 ---
 
+See the [verification review and test results](PROJECT_REVIEW.md) for the difference between backend analysis and demo matches. The demo uses preset cases when the analysis server is unreachable.
+
 ## 🌐 Live Interactive Demo (Zero-Setup Auto-Connect via Kaggle GPU)
 
 You can experience the fully functional **NexusProof** platform directly in your browser—no manual setup or API key pasting required:

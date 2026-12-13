@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   Activity,
@@ -52,7 +52,7 @@ import {
   fetchReviewQueue,
   formatBdt,
   getApiBase,
-  getExportUrl,
+
   isDeployedOrigin,
   launchKaggleBackend,
   logAuditEvent,
@@ -101,7 +101,6 @@ import {
   type EnginePolicyConfig,
   getUpgradeText,
   POLICY_STORAGE_KEY,
-  type WorkflowMission,
 } from "@/lib/upgradeI18n";
 import { CounterEvidencePanel } from "./CounterEvidencePanel";
 import { DatabaseScannerMatrix } from "./DatabaseScannerMatrix";
@@ -120,7 +119,7 @@ import {
 } from "./MotionPrimitives";
 import { NexusLogo } from "./NexusLogo";
 import { CountryFlag } from "./CountryFlag";
-import { AmbientBackground, Reveal, ScrollProgress, SpotlightTracker, Tilt3D } from "./Fx";
+import { Reveal, Tilt3D } from "./Fx";
 import { Dashboard } from "./Dashboard";
 import { HeroStage } from "./HeroStage";
 import { OfficialDossierModal } from "./OfficialDossierModal";
@@ -336,7 +335,8 @@ export function NexusProofApp() {
     return map;
   }, [connectorStatus]);
 
-  // Hydrate Run History + Language + Live Registry Status on mount
+  // Replay navigation only on mount, using the current case loader.
+  const restoreCase = useEffectEvent((id: string) => handleOpenCaseFromDashboard(id));
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
@@ -403,7 +403,7 @@ export function NexusProofApp() {
         const targetToOpen = findStoredUploadedCase(qCase) ? qCase : qRef || qCase;
         if (targetToOpen) {
           Promise.resolve().then(() => {
-            if (active) void handleOpenCaseFromDashboard(targetToOpen);
+            if (active) void restoreCase(targetToOpen);
           });
         }
       } else {
@@ -425,7 +425,7 @@ export function NexusProofApp() {
               const targetTab = parsedNav.activeTab || "financial";
               Promise.resolve().then(() => {
                 if (!active) return;
-                void handleOpenCaseFromDashboard(targetId).then(() => {
+                void restoreCase(targetId).then(() => {
                   if (active) setActiveTab(targetTab);
                 });
               });
@@ -1085,11 +1085,10 @@ export function NexusProofApp() {
   return (
     <MotionConfig reducedMotion="user">
       <div
-        dir={lang === "ar" ? "rtl" : "ltr"}
-        className="relative min-h-screen flex flex-col text-[#0F1A3A]"
+        lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}
+        className="workspace relative min-h-screen flex flex-col text-[#0F1A3A]"
       >
-        <AmbientBackground />
-        <SpotlightTracker />
+
         {/* Fixed-Position Full-Width Header — Never Moves on Scroll */}
         <header className="app-header fixed top-0 left-0 right-0 z-40 w-full">
           <div className="w-full px-3 sm:px-8 lg:px-12 h-[64px] sm:h-[78px] flex items-center justify-between flex-nowrap gap-2 sm:gap-6">
@@ -1160,7 +1159,7 @@ export function NexusProofApp() {
                 className="header-btn inline-flex items-center gap-1.5 rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold cursor-pointer select-none"
                 title="Server Connection Settings"
               >
-                <span className="h-2 w-2 rounded-full bg-emerald-400 ring-pulse" />
+
                 <Server className="h-3.5 w-3.5 text-emerald-300" />
                 <span className="hidden md:inline font-mono text-[11px]">API</span>
               </motion.button>
@@ -1293,7 +1292,7 @@ export function NexusProofApp() {
               })}
             </div>
           </nav>
-          <ScrollProgress />
+
         </header>
 
         {/* Spacer to offset fixed header height */}
@@ -1496,104 +1495,30 @@ export function NexusProofApp() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -14, scale: 0.99 }}
                 transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-5 sm:space-y-6"
+                className="intake"
               >
-                {/* 3D hero stage: the six registries orbit the verification core */}
-                <HeroStage
-                  lang={lang}
-                  title={t.heroTitle}
-                  description={t.heroDesc}
-                  excludedDbs={excludedDbs}
-                  paused={view === "dashboard" || step !== "intake"}
-                  badges={[
-                    { icon: Lock, label: u.zeroCopyActive },
-                    { icon: ShieldCheck, label: t.piiAutoMasked },
-                    {
-                      icon: Database,
-                      label:
-                        lang === "bn"
-                          ? `${activeDbCount}/৬ মূল + ৪ গ্লোবাল রেজিস্ট্রি সক্রিয়`
-                          : `${activeDbCount}/6 Core + 4 Global Registries Active`,
-                    },
-                  ]}
-                />
-
-                {/* Main Intake Card */}
-                <Reveal y={44} tilt={9} delay={0.15} className="relative z-10">
-                <div className="rounded-2xl sm:rounded-3xl card-executive p-4 sm:p-8 space-y-5 sm:space-y-6">
-                  {/* Primary Core Workflow (Forensic Audit) + Specialized Sub-Modes */}
-                  {(() => {
-                    const isForensic = policy.mission === "forensic_audit";
-                    const subMissions: Array<{
-                      id: WorkflowMission;
-                      label: string;
-                      icon: React.ComponentType<{ className?: string }>;
-                    }> = [
-                      { id: "pre_award_clearance", label: u.missionPreAward, icon: Zap },
-                      { id: "pension_noc", label: u.missionPension, icon: Award },
-                      { id: "subsidy_shield", label: u.missionSubsidy, icon: FileCheck2 },
-                    ];
-                    return (
-                      <div className="space-y-2.5 pb-3 border-b border-[#E8EDF8]">
-                        <div className="flex flex-wrap items-center justify-between gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => updatePolicyConfig({ ...policy, mission: "forensic_audit" })}
-                            className={`inline-flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all duration-150 cursor-pointer border ${
-                              isForensic
-                                ? "pill-active text-white border-transparent shadow-sm"
-                                : "bg-[#F5F8FE] text-[#0F1A3A] border-[#C6D0E6] hover:border-[#2B59E8]"
-                            }`}
-                          >
-                            <Scale className={`h-4 w-4 shrink-0 ${isForensic ? "text-[#BAE6FD]" : "text-[#2B59E8]"}`} />
-                            <span>{u.missionForensic}</span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider ${
-                                isForensic
-                                  ? "bg-white/20 text-white"
-                                  : "bg-[#E8EDF8] text-[#13245F]"
-                              }`}
-                            >
-                              {lang === "bn" ? "মূল ইঞ্জিন" : "Core"}
-                            </span>
-                          </button>
-
-                          <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#047857]">
-                            <Lock className="h-3 w-3" />
-                            <span>{u.zeroCopyActive}</span>
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-semibold text-[#6A7592] mr-1">
-                            {lang === "bn" ? "সহায়ক দ্রুত মোড:" : "Specialized sub-modes:"}
-                          </span>
-                          {subMissions.map((m) => {
-                            const Icon = m.icon;
-                            const active = policy.mission === m.id;
-                            return (
-                              <button
-                                key={m.id}
-                                type="button"
-                                onClick={() => updatePolicyConfig({ ...policy, mission: m.id })}
-                                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer border ${
-                                  active
-                                    ? "bg-[#13245F] text-white border-[#13245F] shadow-xs"
-                                    : "bg-white text-[#4A5578] border-[#DCE3F1] hover:border-[#9DB0E6] hover:text-[#0F1A3A]"
-                                }`}
-                              >
-                                <Icon className="h-3.5 w-3.5 shrink-0" />
-                                <span>{m.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })()}
-
+                <HeroStage lang={lang} title={t.heroTitle} description={t.heroDesc} paused={view === "dashboard"} />
+                <Reveal y={12} className="min-w-0">
+                <div className="intake-form">
+                  <h2>{lang === "bn" ? "নতুন যাচাই" : "New verification"}</h2>
+                  <fieldset>
+                    <legend>{lang === "bn" ? "যাচাইয়ের ধরন" : "Verification type"}</legend>
+                    <div className="missions">
+                      {([
+                        ["forensic_audit", u.missionForensic, Scale],
+                        ["pre_award_clearance", u.missionPreAward, Zap],
+                        ["pension_noc", u.missionPension, Award],
+                        ["subsidy_shield", u.missionSubsidy, FileCheck2],
+                      ] as const).map(([id,label,Icon]) => (
+                        <button key={id} type="button" aria-pressed={policy.mission === id}
+                          onClick={() => updatePolicyConfig({...policy,mission:id})}>
+                          <Icon size={17} /><span>{label}</span><i />
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
                   {/* Intake Mode Switcher */}
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="input-tabs flex flex-wrap items-center justify-between gap-3">
                     <div className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex min-h-[44px] items-stretch sm:items-center rounded-2xl bg-[#E8EDF8] p-1 border border-[#DCE3F1]">
                       {(
                         [
@@ -1613,7 +1538,7 @@ export function NexusProofApp() {
                         const active = intakeMode === tab.id;
                         return (
                           <button
-                            key={tab.id}
+                            key={tab.id} aria-pressed={active}
                             type="button"
                             onClick={() => {
                               setIntakeMode(tab.id);
@@ -1659,6 +1584,8 @@ export function NexusProofApp() {
                           className="hidden"
                           onChange={(e) => {
                             const f = e.target.files?.[0] || null;
+                            e.target.value = "";
+                            if (!f) return;
                             setSelectedFile(f);
                             setErrorMessage(null);
                           }}
@@ -1679,8 +1606,16 @@ export function NexusProofApp() {
                               setErrorMessage(null);
                             }
                           }}
+                          role={selectedFile ? undefined : "button"}
+                          tabIndex={selectedFile ? undefined : 0}
+                          onKeyDown={(e) => {
+                            if (!selectedFile && (e.key === "Enter" || e.key === " ")) {
+                              e.preventDefault();
+                              fileInputRef.current?.click();
+                            }
+                          }}
                           onClick={() => !selectedFile && fileInputRef.current?.click()}
-                          className={`rounded-2xl border-2 border-dashed p-6 sm:p-9 transition-all ${
+                          className={`dropzone rounded-2xl border-2 border-dashed p-6 sm:p-9 transition-all ${
                             selectedFile
                               ? "border-[#059669]/50 bg-[#ECFDF5]/40"
                               : isDragging
@@ -1853,22 +1788,20 @@ export function NexusProofApp() {
                   </AnimatePresence>
 
                   {/* Compact Mesh Telemetry Strip & Collapsible 1–6 DB Selector */}
-                  <div className="space-y-3 pt-2 border-t border-[#E8EDF8]">
+                  <div className="scope space-y-3">
                     <div className="rounded-2xl border border-[#DCE3F1] bg-[#F5F8FE] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#047857]">
                           <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse" />
                           {lang === "bn"
-                            ? `${activeDbCount}/৬ মূল + ৪ গ্লোবাল রেজিস্ট্রি সক্রিয়`
-                            : `${activeDbCount}/6 Core + 4 Global Registries Active`}
-                        </span>
-                        <span className="text-[#4A5578] font-medium truncate">
-                          {intakeMode === "file" ? t.modeFileBadge : t.modeAiBadge}
+                            ? `${activeDbCount}টি মূল ও ৪টি গ্লোবাল রেজিস্ট্রি`
+                            : `${activeDbCount} core + 4 global registries`}
                         </span>
                       </div>
 
                       <button
                         type="button"
+                        aria-expanded={showDbScope}
                         onClick={() => setShowDbScope((v) => !v)}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE3F1] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F1A3A] hover:border-[#13245F] cursor-pointer"
                       >
@@ -2040,7 +1973,7 @@ export function NexusProofApp() {
                   </div>
 
                   {errorMessage && (
-                    <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs sm:text-sm font-semibold text-[#B91C1C] flex items-center gap-2">
+                    <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs sm:text-sm font-semibold text-[#B91C1C] flex items-center gap-2">
                       <ShieldAlert className="h-4 w-4 shrink-0" />
                       <span>{errorMessage}</span>
                     </div>
@@ -2057,7 +1990,8 @@ export function NexusProofApp() {
                   >
                     <ShieldCheck className="h-5 w-5 text-[#BAE6FD]" />
                     <span>
-                      {`${t.verifyAcrossPrefix} ${activeDbCount} ${t.verifyAcrossSuffix}`}
+                      {lang === "bn" ? "যাচাই শুরু করুন" : lang === "en" ? "Run verification" :
+                        `${t.verifyAcrossPrefix} ${activeDbCount} ${t.verifyAcrossSuffix}`}
                     </span>
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </motion.button>
@@ -2098,10 +2032,15 @@ export function NexusProofApp() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -14, scale: 0.99 }}
                 transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-6"
+                className="findings space-y-5"
               >
-                {/* Top Action Bar */}
-                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+                {caseDetail.demo_reference && (
+                  <div role="note" className="sample-note">
+                    {lang === "bn" ? "ডেমো ফলাফল · রেফারেন্স কেসের সাথে মিল। সরাসরি রেজিস্ট্রি যাচাই বা সরকারি ছাড়পত্র নয়।" :
+                      "Demo result · Matched a reference case. No live registry checks or official clearance."}
+                  </div>
+                )}
+                <div className="result-tools">
                   <motion.button
                     type="button"
                     whileHover={{ x: -2 }}
@@ -2148,9 +2087,80 @@ export function NexusProofApp() {
                   </motion.button>
                 </div>
 
-                {/* Live Interactive 1–6 DB Toggle & Mode Telemetry Bar */}
-                <Reveal y={20} tilt={3}>
-                <div className="rounded-2xl card-executive p-4 space-y-3">
+                {/* Editorial Verdict Card */}
+                {(() => {
+                  const localizedVerdict = getLocalizedVerdict(caseDetail, lang);
+                  return (
+                    <Reveal y={36} tilt={7}>
+                    <div className={`verdict border space-y-4 ${verdictStyle.wrap}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          {verdictStyle.icon}
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-bold tracking-wide ${verdictStyle.badge}`}
+                          >
+                            {localizedVerdict.badge}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#4A5578]">
+                          <span>Ref: {getShortCaseRef(caseDetail.case_id)}</span>
+                          <span>&bull;</span>
+                          <span>
+                            {caseDetail.award_amount_bdt > 0
+                              ? formatBdt(caseDetail.award_amount_bdt, lang)
+                              : t.nonMonetary}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <h2 className="text-xl sm:text-2xl font-bold text-[#0F1A3A]">
+                          {localizedVerdict.title}
+                        </h2>
+                        {localizedVerdict.reason !== localizedVerdict.title && (
+                          <p className="text-sm sm:text-base leading-relaxed">{localizedVerdict.reason}</p>
+                        )}
+                      </div>
+
+                      {caseDetail.pattern_tags && caseDetail.pattern_tags.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {caseDetail.pattern_tags.map((tag) => {
+                            const info = PATTERN_LABELS[tag];
+                            if (!info) return null;
+                            return (
+                              <span
+                                key={tag}
+                                className={`rounded-full border px-3 py-1 text-xs font-bold ${info.tone}`}
+                              >
+                                {getPatternLabelText(tag, lang)}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {localizedVerdict.guardrail && (
+                        <div className="rounded-xl border border-[#EADBC0] bg-white/80 px-4 py-3 text-xs sm:text-sm text-[#4A5578]">
+                          <strong className="text-[#0F1A3A]">
+                            {t.guardrailLabel}
+                          </strong>{" "}
+                          {localizedVerdict.guardrail}
+                        </div>
+                      )}
+                    </div>
+
+                    </Reveal>
+                  );
+                })()}
+                <details className="registry-options">
+                  <summary>
+                    <Database size={17} />
+                    {lang === "bn" ? "রেজিস্ট্রি নির্বাচন" : "Registry scope"}
+                    <span>{activeDbCount} / 6</span>
+                    <ChevronDown size={16}/>
+                  </summary>
+                  <div className="space-y-3 pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E8EDF8] text-xs">
                     <div className="flex flex-wrap items-center gap-2">
                       {activeRunNumber !== null && (
@@ -2175,7 +2185,7 @@ export function NexusProofApp() {
                   </div>
 
                   <p className="text-[11px] font-bold uppercase tracking-wide text-[#4A5578]">
-                    {t.liveDbControlsHint}
+                    {lang === "bn" ? "রেজিস্ট্রি নির্বাচন করুন" : "Select registries"}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     {ALL_DATABASE_OPTIONS.map((db) => {
@@ -2219,77 +2229,9 @@ export function NexusProofApp() {
                   {guardMessage && (
                     <p className="text-xs font-semibold text-[#9A6B12]">{guardMessage}</p>
                   )}
-                </div>
-                </Reveal>
 
-                {/* Editorial Verdict Card */}
-                {(() => {
-                  const localizedVerdict = getLocalizedVerdict(caseDetail, lang);
-                  return (
-                    <Reveal y={36} tilt={7}>
-                    <Tilt3D max={2.2} lift={4} className="rounded-3xl">
-                    <div className={`rounded-3xl border p-6 sm:p-7 space-y-4 ${verdictStyle.wrap}`}>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5">
-                          {verdictStyle.icon}
-                          <span
-                            className={`rounded-full px-3 py-1 text-xs font-bold tracking-wide ${verdictStyle.badge}`}
-                          >
-                            {localizedVerdict.badge}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#4A5578]">
-                          <span>Ref: {getShortCaseRef(caseDetail.case_id)}</span>
-                          <span>&bull;</span>
-                          <span>
-                            {caseDetail.award_amount_bdt > 0
-                              ? formatBdt(caseDetail.award_amount_bdt, lang)
-                              : t.nonMonetary}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <h2 className="text-xl sm:text-2xl font-bold text-[#0F1A3A]">
-                          {localizedVerdict.title}
-                        </h2>
-                        <p className="text-sm sm:text-base text-[#0F1A3A]/90 leading-relaxed">
-                          {localizedVerdict.reason}
-                        </p>
-                      </div>
-
-                      {caseDetail.pattern_tags && caseDetail.pattern_tags.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {caseDetail.pattern_tags.map((tag) => {
-                            const info = PATTERN_LABELS[tag];
-                            if (!info) return null;
-                            return (
-                              <span
-                                key={tag}
-                                className={`rounded-full border px-3 py-1 text-xs font-bold ${info.tone}`}
-                              >
-                                {getPatternLabelText(tag, lang)}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {localizedVerdict.guardrail && (
-                        <div className="rounded-xl border border-[#EADBC0] bg-white/80 px-4 py-3 text-xs sm:text-sm text-[#4A5578]">
-                          <strong className="text-[#0F1A3A]">
-                            {t.guardrailLabel}
-                          </strong>{" "}
-                          {localizedVerdict.guardrail}
-                        </div>
-                      )}
-                    </div>
-                    </Tilt3D>
-                    </Reveal>
-                  );
-                })()}
-
+                  </div>
+                </details>
                 {/* Contextual Inline Human Confirmation + Cancel / Undo / Redo Bar */}
                 {caseReviews.length > 0 && (
                   <Reveal y={26} tilt={4}>

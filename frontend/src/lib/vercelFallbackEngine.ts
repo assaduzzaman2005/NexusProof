@@ -464,11 +464,11 @@ function buildCaseDetailFallback(caseId: string): Record<string, unknown> | null
   if (uploadedCasesStore.has(caseId)) {
     return uploadedCasesStore.get(caseId)!;
   }
-  const gt = gtCases.find((c) => c.case_id === caseId);
+  const gt = [...gtCases, ...samples].find((c) => c.case_id === caseId);
   if (!gt) return null;
 
   const nodeIds = new Set<string>(gt.involved_nodes || []);
-  const relevantEdges = kgEdges
+  const relevantEdges = (samples.includes(gt) ? [] : kgEdges)
     .filter((e) => nodeIds.has(e.source_node) || nodeIds.has(e.target_node))
     .slice(0, 30);
   for (const e of relevantEdges) {
@@ -561,6 +561,7 @@ function buildCaseDetailFallback(caseId: string): Record<string, unknown> | null
 
   return {
     case_id: gt.case_id,
+    demo_reference: gt.case_id,
     title_bn: gt.title_bn,
     title_en: gt.title_en,
     contract_id: gt.contract_id,
@@ -580,7 +581,7 @@ function buildCaseDetailFallback(caseId: string): Record<string, unknown> | null
             alert_id: `ALT-${gt.contract_id}`,
             case_id: gt.case_id,
             contract_id: gt.contract_id,
-            rule_code: isCycle ? "RULE_C_TRUE_DIRECTED_TRANSACTION_CYCLE" : "RULE_VERIFIED_LEAD",
+            rule_code: isCycle ? "RULE_C_TRUE_DIRECTED_TRANSACTION_CYCLE" : isHold ? "RULE_ENTITY_RESOLUTION_CANDIDATE_HOLD" : "RULE_VERIFIED_LEAD",
             rule_title_bn: gt.title_bn,
             rule_title_en: gt.title_en,
             status: gt.expected_status,
@@ -590,8 +591,8 @@ function buildCaseDetailFallback(caseId: string): Record<string, unknown> | null
             explanation_bn: gt.system_summary_bn,
             explanation_en: gt.title_en,
             missing_or_unverified_items: [],
-            is_soft_clue: false,
-            false_positive_risk: "low",
+            is_soft_clue: isHold,
+            false_positive_risk: isHold ? "high" : "low",
             investigative_disclaimer_bn: "এই ফলাফলটি কেবল প্রমাণ-ভিত্তিক তদন্ত সূত্র।",
             investigative_disclaimer_en: "Deterministic investigative lead only.",
           },
@@ -731,124 +732,35 @@ function parseMultipartFormData(
   return { filename, fileBytes, fileContentType, fields };
 }
 
-function extractPrintableText(fileBytes: Buffer, ext: string): string {
-  if (!fileBytes.length) return "";
-  if (["txt", "csv", "json", "md"].includes(ext)) {
-    return fileBytes.toString("utf8").slice(0, 12000);
-  }
-  const latin = fileBytes.toString("latin1");
-  const literals: string[] = [];
-  const pdfStrRegex = /\(([^()\\]{3,200})\)/g;
-  let m: RegExpExecArray | null;
-  while ((m = pdfStrRegex.exec(latin)) !== null && literals.length < 300) {
-    const cleaned = m[1].replace(/[^\x20-\x7E]/g, " ").replace(/\s+/g, " ").trim();
-    if (cleaned.length >= 3) literals.push(cleaned);
-  }
-  if (literals.length >= 3) {
-    return literals.join(" ").slice(0, 12000);
-  }
-  return latin.replace(/[^\x20-\x7E\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 12000);
-}
+// These extra fixtures are only for marked demo documents.
+const samples: RawGtCase[] = [
+  {
+    case_id: "DEMO_REFUND", contract_id: "CNT-2026-0005",
+    title_en: "Goods return with a documented bank reversal",
+    title_bn: "পণ্য ফেরতের বিপরীতে ব্যাংক রিফান্ড",
+    system_summary_bn: "ব্যাংকের রিভার্সাল কোড ও পণ্য ফেরতের নথি মিলেছে।",
+    expected_status: "No matching evidence found", involved_nodes: ["COMP-0163"],
+  },
+  {
+    case_id: "DEMO_BID", contract_id: "CNT-2026-0009",
+    title_en: "Shared bidder IP and dormant business activity require review",
+    title_bn: "দুই দরদাতার একই আইপি ও নিষ্ক্রিয় প্রতিষ্ঠানের তথ্য যাচাই প্রয়োজন",
+    system_summary_bn: "একই আইপি থেকে দরপত্র জমা ও মালিকানা বদলের তথ্য পর্যালোচনা করুন।",
+    expected_status: "Unverified link", involved_nodes: ["COMP-0197", "COMP-0401"],
+  },
+];
 
-function classifyUploadedCase(filename: string, extractedText: string, linkedCaseId?: string): string {
-  if (linkedCaseId && gtCases.some((c) => c.case_id === linkedCaseId)) {
-    return linkedCaseId;
-  }
-  const haystack = `${filename} ${extractedText}`.toLowerCase();
-  if (
-    haystack.includes("case_4") ||
-    haystack.includes("case4") ||
-    haystack.includes("cycle") ||
-    haystack.includes("circular") ||
-    haystack.includes("loop") ||
-    haystack.includes("egp-tnd-2025-0004") ||
-    haystack.includes("cnt-2025-0004") ||
-    haystack.includes("mahanagar")
-  ) {
-    return "CASE_4_TRUE_FINANCIAL_CYCLE";
-  }
-  if (
-    haystack.includes("case_5") ||
-    haystack.includes("case5") ||
-    haystack.includes("deceased") ||
-    haystack.includes("dead") ||
-    haystack.includes("double") ||
-    haystack.includes("pledg") ||
-    haystack.includes("collateral") ||
-    haystack.includes("subsidy")
-  ) {
-    return "CASE_5_DECEASED_OWNER_ANOMALY";
-  }
-  if (
-    haystack.includes("case_3") ||
-    haystack.includes("case3") ||
-    haystack.includes("ambiguous") ||
-    haystack.includes("fuzzy") ||
-    haystack.includes("missing_nid") ||
-    haystack.includes("87%") ||
-    haystack.includes("identity_hold")
-  ) {
-    return "CASE_3_AMBIGUOUS_IDENTITY_HUMAN_REVIEW";
-  }
-  if (
-    haystack.includes("case_2") ||
-    haystack.includes("case2") ||
-    haystack.includes("conflict") ||
-    haystack.includes("benign") ||
-    haystack.includes("refund") ||
-    haystack.includes("kinship")
-  ) {
-    return "CASE_2_VERIFIED_CONFLICT_AND_PAYMENT_PATH";
-  }
-  if (
-    haystack.includes("case_1") ||
-    haystack.includes("case1") ||
-    haystack.includes("clean") ||
-    haystack.includes("pension") ||
-    haystack.includes("noc") ||
-    haystack.includes("vendor") ||
-    haystack.includes("pre_award") ||
-    haystack.includes("pre-award")
-  ) {
-    return "CASE_1_CLEAN_PROCUREMENT";
-  }
-  return "CASE_4_TRUE_FINANCIAL_CYCLE";
-}
-
-function buildMinimalPdfBuffer(title: string, lines: string[]): Buffer {
-  const esc = (s: string) => s.replace(/[^\x20-\x7E]/g, "?").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
-  const contentLines = [
-    "BT",
-    "/F1 14 Tf",
-    "50 760 Td",
-    `(${esc(title)}) Tj`,
-    "/F1 10 Tf",
-    "0 -24 Td",
-    ...lines.slice(0, 36).map((ln) => `(${esc(ln.slice(0, 95))}) Tj 0 -15 Td`),
-    "ET",
-  ].join("\n");
-
-  const objs = [
-    "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
-    "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
-    "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n",
-    `4 0 obj << /Length ${Buffer.byteLength(contentLines, "utf8")} >> stream\n${contentLines}\nendstream endobj\n`,
-    "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
-  ];
-
-  let out = "%PDF-1.4\n";
-  const offsets: number[] = [];
-  for (const o of objs) {
-    offsets.push(Buffer.byteLength(out, "utf8"));
-    out += o;
-  }
-  const xrefPos = Buffer.byteLength(out, "utf8");
-  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
-  for (const off of offsets) {
-    out += `${String(off).padStart(10, "0")} 00000 n \n`;
-  }
-  out += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
-  return Buffer.from(out, "utf8");
+function matchSample(text: string, linked?: string) {
+  const ids = new Set(text.toUpperCase().match(/\bCNT-\d{4}-\d{4}\b/g));
+  if (ids.size > 1) return;
+  const [id] = ids;
+  if (!id) return gtCases.find(c => c.case_id === linked)?.case_id;
+  const sample = gtCases.find(c => c.contract_id === id);
+  if (sample && (!linked || linked === sample.case_id)) return sample.case_id;
+  if (linked || !/NEXUSPROOF DEMO TEST DOCUMENT/i.test(text)) return;
+  if (id === "CNT-2026-0005" && /ISO20022-RTRN-ESCROW-VERIFIED/i.test(text) && /goods return/i.test(text)) return "DEMO_REFUND";
+  if (id === "CNT-2026-0009" && /identical IP address/i.test(text) && /dormant/i.test(text)) return "DEMO_BID";
+  if (id === "CNT-2026-0012" && /COMP-0009/i.test(text) && /deceased/i.test(text)) return "CASE_5_DECEASED_OWNER_ANOMALY";
 }
 
 export async function handleVercelFallback(
@@ -962,7 +874,8 @@ export async function handleVercelFallback(
       status: 200,
       body: {
         api_version: "1.4.0",
-        sqlite_ok: true,
+        demo_mode: true,
+        sqlite_ok: false,
         audit_chain_status: {
           valid: true,
           total_entries: auditStore.length,
@@ -974,8 +887,8 @@ export async function handleVercelFallback(
         uploaded_documents_count: uploadedCasesStore.size,
         graph_nodes: kgNodes.length,
         graph_edges: kgEdges.length,
-        ner_model_available: true,
-        ocr_available: true,
+        ner_model_available: false,
+        ocr_available: false,
         cases_count: cases.length,
       },
     };
@@ -1079,49 +992,41 @@ export async function handleVercelFallback(
     };
   }
 
-  if (pathname === "/api/reports/analyze-text" && method === "POST") {
-    let parsed: { raw_text?: string; title?: string } = {};
-    try {
-      parsed = JSON.parse(bodyText || "{}");
-    } catch {
-      parsed = {};
+  const manual = pathname === "/api/reports/analyze-text";
+  if ((manual || pathname === "/api/documents/upload") && method === "POST") {
+    let filename: string, fileBytes: Buffer, fields: Record<string, string>;
+    if (manual) {
+      try {
+        const data = JSON.parse(bodyText);
+        filename = data.title || "manual_report.txt";
+        fileBytes = Buffer.from(String(data.raw_text || ""));
+        fields = { excluded_dbs: JSON.stringify(data.excluded_dbs || []) };
+      } catch {
+        return { status: 400, body: { detail: "Invalid report." } };
+      }
+    } else {
+      ({ filename, fileBytes, fields } = parseMultipartFormData(bodyBuffer, contentType));
     }
-    const base = buildCaseDetailFallback("CASE_4_TRUE_FINANCIAL_CYCLE") || {};
-    const docId = `DOC-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-    const liveCase = {
-      ...base,
-      case_id: docId,
-      title_en: parsed.title || "Live Field Report Analysis",
-      title_bn: parsed.title || "লাইভ ফিল্ড রিপোর্ট বিশ্লেষণ",
-    };
-    uploadedCasesStore.set(docId, liveCase);
-    appendFallbackAudit("ANALYST-CONSOLE", "MANUAL_REPORT_ANALYZED", docId, `Analyzed report ${docId}.`);
-    return {
-      status: 200,
-      body: {
-        doc_id: docId,
-        filename: parsed.title || "manual_report.txt",
-        file_type: "txt",
-        file_size_bytes: (parsed.raw_text || "").length,
-        sha256_hash: crypto.createHash("sha256").update(parsed.raw_text || docId).digest("hex"),
-        pages_count: 1,
-        extracted_entities: [],
-        extracted_relationships: [],
-        live_case_detail: liveCase,
-        candidate_reviews_created: 0,
-        raw_pages_preview: [{ page: 1, extraction_method: "text", line_count: 1, text_preview: (parsed.raw_text || "").slice(0, 300) }],
-        linked_case_id: docId,
-        created_at: new Date().toISOString(),
-      },
-    };
-  }
-
-  if (pathname === "/api/documents/upload" && method === "POST") {
-    const { filename, fileBytes, fields } = parseMultipartFormData(bodyBuffer, contentType);
-    const ext = (filename.split(".").pop() || "pdf").toLowerCase();
-    const extractedText = extractPrintableText(fileBytes, ext);
-    const matchedCaseId = classifyUploadedCase(filename, extractedText, fields.linked_case_id);
-    const base = (buildCaseDetailFallback(matchedCaseId) || buildCaseDetailFallback("CASE_4_TRUE_FINANCIAL_CYCLE")) as Record<string, unknown>;
+    const ext = manual ? "txt" : (filename.split(".").pop() || "").toLowerCase();
+    let pages: string[];
+    if (ext === "pdf") {
+      try {
+        const { extractText } = await import("unpdf");
+        pages = (await extractText(new Uint8Array(fileBytes), { mergePages: false })).text;
+      } catch {
+        return { status: 422, body: { detail: "Unable to read this PDF. Try a searchable PDF or paste text." } };
+      }
+    } else if (["txt", "csv", "json", "md"].includes(ext)) {
+      pages = [fileBytes.toString("utf8")];
+    } else {
+      return { status: 415, body: { detail: "Demo mode supports searchable PDF, text, CSV and JSON. Connect the analysis server for other formats." } };
+    }
+    const extractedText = pages.join("\n").normalize("NFKC").replace(/\s+/g, " ").trim();
+    const matchedCaseId = matchSample(extractedText, fields.linked_case_id);
+    const base = matchedCaseId && buildCaseDetailFallback(matchedCaseId);
+    if (!base || !matchedCaseId || !extractedText) {
+      return { status: 422, body: { detail: "Demo mode could not match a single reference case. Connect the analysis server for a full review." } };
+    }
     const docId = `DOC-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
     const sha256Hash = crypto
       .createHash("sha256")
@@ -1139,7 +1044,7 @@ export async function handleVercelFallback(
     }
 
     const baseMatrix = Array.isArray(base.database_verification_matrix) ? base.database_verification_matrix : [];
-    const filteredMatrix = baseMatrix.map((row: Record<string, unknown>) =>
+    const filteredMatrix: Record<string, unknown>[] = baseMatrix.map((row: Record<string, unknown>) =>
       excludedSet.has(String(row.db_code || ""))
         ? { ...row, status: "excluded_by_policy", badge_text: "Excluded", direct_status_en: "Excluded by Scope Policy", direct_status_bn: "পলিসি অনুযায়ী বাদ দেওয়া হয়েছে" }
         : row
@@ -1158,6 +1063,8 @@ export async function handleVercelFallback(
       database_verification_matrix: filteredMatrix,
       clearance_passport: {
         ...cp,
+        registries_checked: filteredMatrix.filter(row => row.status !== "excluded_by_policy").length + (Array.isArray(base.extended_verification_matrix) ? base.extended_verification_matrix.length : 0),
+        registries_clean: filteredMatrix.filter(row => row.status === "verified_clean").length + (Array.isArray(base.extended_verification_matrix) ? base.extended_verification_matrix.filter(row => row.status === "verified_clean").length : 0),
         clearance_code: clrCode,
         verification_hash: sigHex,
         issued_at_utc: new Date().toISOString(),
@@ -1175,27 +1082,16 @@ export async function handleVercelFallback(
     );
 
     const nodeDetails = Array.isArray(base.node_details) ? (base.node_details as Array<Record<string, unknown>>) : [];
-    const extractedEntities = nodeDetails.slice(0, 8).map((n, idx) => ({
-      entity_id: String(n.node_id || `ENT-${idx + 1}`),
-      entity_type: String(n.node_type || "ENTITY"),
-      value: String(n.label_en || n.label_bn || n.node_id || "Entity"),
-      masked_value: String(n.nid_masked || n.label_en || n.node_id || "Masked"),
-      confidence: 0.96,
-      page: 1,
-      matched_node_id: String(n.node_id || ""),
-      matched_node_label: String(n.label_en || n.node_id || ""),
-      extraction_method: "deterministic_pdf_parser",
-    }));
-
-    const edgesList = Array.isArray(base.edges) ? (base.edges as Array<Record<string, unknown>>) : [];
-    const extractedRelationships = edgesList.slice(0, 6).map((e) => ({
-      source: String(e.source_node || ""),
-      target: String(e.target_node || ""),
-      relation: String(e.edge_type || "RELATED_TO"),
-      amount_bdt: typeof e.amount_bdt === "number" ? e.amount_bdt : null,
-      page: 1,
-      excerpt: String(e.source_excerpt || e.document_reference || "Registry cross-reference"),
-    }));
+    const extractedEntities = nodeDetails.flatMap(n => {
+      const id = String(n.node_id || "");
+      const page = pages.findIndex(t => id && t.includes(id));
+      if (page < 0) return [];
+      return [{
+        entity_id: id, entity_type: String(n.node_type || "ENTITY"), value: id,
+        masked_value: id, page: page + 1, confidence: 1, matched_node_id: id,
+        matched_node_label: String(n.label_en || id), extraction_method: "reference_id",
+      }];
+    });
 
     return {
       status: 200,
@@ -1205,19 +1101,15 @@ export async function handleVercelFallback(
         file_type: ext,
         file_size_bytes: fileBytes.length,
         sha256_hash: sha256Hash,
-        pages_count: 1,
+        pages_count: pages.length,
         extracted_entities: extractedEntities,
-        extracted_relationships: extractedRelationships,
+        extracted_relationships: [],
         live_case_detail: liveCase,
         candidate_reviews_created: 0,
-        raw_pages_preview: [
-          {
-            page: 1,
-            extraction_method: "deterministic_stream_ocr",
-            line_count: Math.max(1, extractedText.split(/\s+/).length),
-            text_preview: (extractedText || `Verified PDF intake: ${filename} -> correlated with ${matchedCaseId}`).slice(0, 320),
-          },
-        ],
+        raw_pages_preview: pages.slice(0, 5).map((text, index) => ({
+          page: index + 1, extraction_method: ext === "pdf" ? "pdf_text" : "text",
+          line_count: text.split("\n").length, text_preview: text.slice(0, 320),
+        })),
         linked_case_id: docId,
         created_at: new Date().toISOString(),
       },

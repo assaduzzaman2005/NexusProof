@@ -664,6 +664,11 @@ export function OfficialDossierModal({
               animate={{ opacity: 1, y: 0 }}
               className="print-page-sheet rounded-2xl border border-[#DCE3F1] bg-white p-4 sm:p-6 md:p-8 shadow-xs space-y-5"
             >
+              {caseDetail.demo_reference && (
+                <p className="border-b border-amber-400 pb-2 text-center text-xs font-bold text-amber-900">
+                  {lang === "bn" ? "ডেমো রিপোর্ট · সরকারি ছাড়পত্র হিসেবে ব্যবহারযোগ্য নয়" : "DEMO REPORT · Not valid for official clearance"}
+                </p>
+              )}
               {(() => {
                 const passport = caseDetail.clearance_passport;
                 const tl = passport?.traffic_light || (urgency === "no_audit_needed" ? "GREEN" : urgency === "identity_check_required" ? "AMBER" : "RED");
@@ -793,6 +798,11 @@ export function OfficialDossierModal({
               animate={{ opacity: 1, y: 0 }}
               className="print-page-sheet rounded-2xl border border-[#DCE3F1] bg-white p-4 sm:p-6 md:p-8 shadow-xs space-y-5"
             >
+              {caseDetail.demo_reference && (
+                <p className="border-b border-amber-400 pb-2 text-center text-xs font-bold text-amber-900">
+                  {lang === "bn" ? "ডেমো রিপোর্ট · সরকারি ছাড়পত্র হিসেবে ব্যবহারযোগ্য নয়" : "DEMO REPORT · Not valid for official clearance"}
+                </p>
+              )}
               <PageHeader
                 pageNum={1}
                 totalPages={totalPages}
@@ -1086,6 +1096,11 @@ export function OfficialDossierModal({
               animate={{ opacity: 1, y: 0 }}
               className="print-page-sheet rounded-2xl border border-[#DCE3F1] bg-white p-6 md:p-8 shadow-xs space-y-5"
             >
+              {caseDetail.demo_reference && (
+                <p className="border-b border-amber-400 pb-2 text-center text-xs font-bold text-amber-900">
+                  {lang === "bn" ? "ডেমো রিপোর্ট · সরকারি ছাড়পত্র হিসেবে ব্যবহারযোগ্য নয়" : "DEMO REPORT · Not valid for official clearance"}
+                </p>
+              )}
               <PageHeader
                 pageNum={2}
                 totalPages={totalPages}
@@ -1263,6 +1278,11 @@ export function OfficialDossierModal({
                   animate={{ opacity: 1, y: 0 }}
                   className="print-page-sheet rounded-2xl border border-[#E2E8F0] bg-white p-6 md:p-8 shadow-xs space-y-5"
                 >
+              {caseDetail.demo_reference && (
+                <p className="border-b border-amber-400 pb-2 text-center text-xs font-bold text-amber-900">
+                  {lang === "bn" ? "ডেমো রিপোর্ট · সরকারি ছাড়পত্র হিসেবে ব্যবহারযোগ্য নয়" : "DEMO REPORT · Not valid for official clearance"}
+                </p>
+              )}
                   <PageHeader
                     pageNum={pageNum}
                     totalPages={totalPages}
@@ -1443,6 +1463,11 @@ export function OfficialDossierModal({
               animate={{ opacity: 1, y: 0 }}
               className="print-page-sheet rounded-2xl border border-[#E2E8F0] bg-white p-6 md:p-8 shadow-xs space-y-5"
             >
+              {caseDetail.demo_reference && (
+                <p className="border-b border-amber-400 pb-2 text-center text-xs font-bold text-amber-900">
+                  {lang === "bn" ? "ডেমো রিপোর্ট · সরকারি ছাড়পত্র হিসেবে ব্যবহারযোগ্য নয়" : "DEMO REPORT · Not valid for official clearance"}
+                </p>
+              )}
               <PageHeader
                 pageNum={totalPages}
                 totalPages={totalPages}

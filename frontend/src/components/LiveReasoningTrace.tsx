@@ -114,7 +114,7 @@ export function LiveReasoningTrace({
     const t3 = window.setTimeout(() => setRevealStage(3), 1300);
     const tDone = window.setTimeout(() => {
       onProceedToResults();
-    }, 5200);
+    }, pendingResult.demo_reference ? 700 : 2600);
 
     return () => {
       window.clearTimeout(t1);
@@ -133,6 +133,17 @@ export function LiveReasoningTrace({
     : [];
   const counterEv = pendingResult?.counter_evidence;
   const passport = pendingResult?.clearance_passport;
+
+  if (!pendingResult || pendingResult.demo_reference) {
+    return <section className="processing" role="status">
+      <div className="eyebrow"><i />NexusProof</div>
+      <h2 className="font-display">{pendingResult
+        ? (lang === "bn" ? "ডেমো কেস মিলেছে" : "Reference case matched")
+        : (lang === "bn" ? "নথি যাচাই চলছে…" : "Checking evidence…")}</h2>
+      <p>{sourceLabel}</p>
+      <progress aria-label={lang === "bn" ? "যাচাই" : "Verification"} />
+    </section>;
+  }
 
   return (
     <motion.div
