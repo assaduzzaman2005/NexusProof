@@ -1,71 +1,43 @@
 import type { Gap, Screening } from "../lib/screen";
 import { verdict } from "../lib/caseMap";
 
-import {copy} from "../lib/auditText";
+import { reportLocale } from "../lib/reportLocale";
+import type { Language } from "../lib/i18n";
 export function ReviewChecks({
   data: d,
   bn,
+  lang = bn ? "bn" : "en",
 }: {
   data: Screening;
   bn: boolean;
+  lang?: Language;
 }) {
-  const { incomplete } = verdict(d, bn);
-  const c = d.checks;
-  const page = bn ? "পৃষ্ঠা " : "p. ";
+  const t = reportLocale(lang, d),
+    c = d.checks;
+  if (!verdict(d, bn).incomplete && !c?.rows) return null;
   return (
-    <div className="review-checks" data-hold={incomplete}>
-      <strong>
-        {incomplete
-          ? bn
-            ? "মূল নথি মিলিয়ে দেখা প্রয়োজন"
-            : "Source review required"
-          : bn
-            ? "নথির তথ্যের পরিধি"
-            : "Evidence coverage"}
-      </strong>
+    <div className="review-checks" data-hold={verdict(d, bn).incomplete}>
+      <strong>{t.coverage}</strong>
+      {!c && <p>{t.older}</p>}
       {!!c?.rows && (
         <p>
-          {bn ? "টেবিলের সারি" : "Table rows"} {c.rows} ·{" "}
-          {bn ? "পড়া হয়েছে" : "Processed"} {c.accepted} ·{" "}
-          {bn ? "বাদ" : "Excluded"} {c.excluded} ·{" "}
-          {bn ? "অমীমাংসিত" : "Unresolved"} {c.rows - c.accepted - c.excluded}
+          {t.rows} {c.rows} · {t.processed} {c.accepted} · {t.excluded}{" "}
+          {c.excluded} · {t.unresolved} {c.rows - c.accepted - c.excluded}
         </p>
       )}
-      {!c && (
+      {(d.clipped || !!d.unread.length) && (
         <p>
-          {bn
-            ? "পুরোনো ফলাফল। আবার যাচাই করুন।"
-            : "Older result. Run verification again for coverage checks."}
+          {t.partial} {d.unread.join(", ")}
         </p>
       )}
-      {d.clipped && (
-        <p>
-          {bn
-            ? "বিশ্লেষণের সীমা ছাড়িয়েছে। নথি ভাগ করে যাচাই করুন।"
-            : "Processing limit reached. Split the input and rerun."}
-        </p>
-      )}
-      {!!d.unread.length && (
-        <p>
-          {bn ? "অপঠিত পৃষ্ঠা " : "Unreadable pages "}
-          {d.unread.join(", ")}
-        </p>
-      )}
-      {!d.links.length && (
-        <p>
-          {bn
-            ? "কোনো নির্ভরযোগ্য সংযোগ পাওয়া যায়নি।"
-            : "No usable links were extracted."}
-        </p>
-      )}
+      {!d.links.length && <p>{t.none}</p>}
       {c && (
         <ul>
           {Object.entries(c.issues).map(([key, pages]) => (
             <li key={key}>
-              {copy[key as Gap][+bn]}{" "}
+              {t.issue(key as Gap)}{" "}
               <b>
-                {page}
-                {pages.join(", ")}
+                {t.m.page} {pages.join(", ")}
               </b>
             </li>
           ))}

@@ -41,3 +41,7 @@ A recognized payment table can include transaction_id, from, to, amount, currenc
 The default browser reader and local screening logic do not use Kaggle. No token is needed for these checks. Custom APIs may apply different rules.
 
 Forensic audit is the primary workflow. The browser keeps the latest 20 local checks. Search the collapsed history by name or part of the generated DOC identifier. Comments and completion status for local cases stay in this browser and are excluded from the evidence PDF. Registry cases retain their separate status controls.
+
+## Report languages
+
+One selector controls the on-screen relationship map, audit PDF and print layout. The [sample cases](README.md#seven-sample-cases) can be exported in all nine languages. Source names and quoted evidence keep their original wording. The offline export suite uses the sample PDFs and creates one report per case and language in a new directory.

@@ -1,32 +1,45 @@
 import { jsPDF } from "jspdf";
-import { layout, relation, short, sheets, role, verdict } from "./caseMap";
-import { labels } from "./documentAnalysis";
-import { approach, copy, explanation, trace } from "./auditText";
+import { layout, short, sheets, verdict } from "./caseMap";
+import type { Language } from "./i18n";
+import { mapRole, mapRelation } from "./mapLocale";
+import { reportLocale } from "./reportLocale";
 import type { Screening, Gap } from "./screen";
 export type ReportInput = {
   data: Screening;
   title: string;
   id: string;
   bn: boolean;
+  lang?: Language;
 };
 type Renderer = { canvas: () => HTMLCanvasElement; family: string };
 export async function auditPdf(
-  { data: d, title, id, bn }: ReportInput,
+  { data: d, title, id, bn, lang = bn ? "bn" : "en" }: ReportInput,
   renderer?: Renderer,
 ) {
+  const t = reportLocale(lang, d);
   const make = renderer?.canvas ?? (() => document.createElement("canvas"));
-  const family =
+  const baseFamily =
     renderer?.family ??
     getComputedStyle(document.documentElement)
       .getPropertyValue("--evidence-font")
       .trim();
+  const family =
+    !renderer && lang === "ja"
+      ? baseFamily.replace('"Noto Sans SC Variable"', '"Noto Sans JP Variable"')
+      : baseFamily;
   if (!renderer) {
     // Load only the unicode subsets actually needed, including off-screen evidence.
     const sample = Array.from(
       new Set(
-        (title + JSON.stringify(d) + (bn ? "বাংলা যাচাই" : "")).match(
-          /[^\x00-\x7f]/gu,
-        ) ?? [],
+        (
+          title +
+          JSON.stringify(d) +
+          JSON.stringify(t) +
+          d.findings.map((f) => t.explain(f).join(" ")).join(" ") +
+          Object.keys(d.checks?.issues ?? {})
+            .map((k) => t.issue(k as Gap))
+            .join(" ")
+        ).match(/[^\x00-\x7f]/gu) ?? [],
       ),
     ).join("");
     if (sample)
@@ -55,8 +68,7 @@ export async function auditPdf(
     amber = "#92410f";
   const v = verdict(d, bn),
     measure = make().getContext("2d")!;
-  const text = (en: string, local: string) => (bn ? local : en);
-  const pageRef = (p: number) => text("p. ", "পৃষ্ঠা ") + p;
+  const pageRef = (p: number) => t.m.page + " " + p;
   const ascii = (s: string) => /^[\x20-\x7e]*$/.test(s);
   const font = (size: number, bold: boolean) =>
     (bold ? "600 " : "400 ") + size + "px " + family + ", Arial, sans-serif";
@@ -119,15 +131,7 @@ export async function auditPdf(
     pdf.setFillColor(ink).rect(0, 0, W, 59, "F");
     pdf.setFillColor("#55d4ab").rect(L, 19, 5, 22, "F");
     draw("NexusProof", L + 14, 36, 17, "#ffffff", true);
-    draw(
-      text("FORENSIC AUDIT", "ফরেনসিক অডিট"),
-      240,
-      35,
-      10,
-      "#a9f5d6",
-      true,
-      140,
-    );
+    draw(t.audit, 240, 35, 10, "#a9f5d6", true, 140);
     draw(id, R - 160, 35, 10, "#ffffff", true, 160);
     y = 86;
   }
@@ -148,7 +152,18 @@ export async function auditPdf(
     function put() {
       if (!line) return;
       room(step);
-      draw(line, L + indent, y + size, size, color, bold, limit);
+      const right = lang === "ar" && /[\u0600-\u06ff]/.test(line);
+      draw(
+        line,
+        right
+          ? R - indent - 6 - Math.min(limit, length(line, size, bold))
+          : L + indent,
+        y + size,
+        size,
+        color,
+        bold,
+        limit,
+      );
       line = "";
       y += step;
     }
@@ -181,21 +196,20 @@ export async function auditPdf(
     para(s, 13, teal, true);
   }
   start();
+  pdf.setLanguage(lang);
   pdf.setProperties({
     title: "NexusProof | " + id,
-    subject: "Document evidence review",
+    subject: t.audit,
   });
-  para(text("Source document", "উৎস নথি"), 10, teal, true);
+  para(t.source, 10, teal, true);
   para(title, 15, ink, true);
   para(
     [
-      d.pages +
-        text(d.pages === 1 ? " source page" : " source pages", " পৃষ্ঠা"),
-      d.ocr.length + " OCR",
-      d.links.length +
-        text(d.links.length === 1 ? " link" : " links", " সংযোগ"),
-      v.risks + text(v.risks === 1 ? " flag" : " flags", " সংকেত"),
-    ].join("  /  "),
+      t.pages + " " + d.pages,
+      "OCR " + d.ocr.length,
+      t.m.links + " " + d.links.length,
+      t.flags + " " + v.risks,
+    ].join(" / "),
     10,
     muted,
   );
@@ -204,88 +218,48 @@ export async function auditPdf(
     .setFillColor(v.risks || v.incomplete ? "#fff0dc" : "#e5f6ef")
     .roundedRect(L, y, width, 36, 6, 6, "F");
   draw(
-    v.text,
-    L + 12,
+    t.status,
+    lang === "ar" ? R - 12 - length(t.status, 13, true) : L + 12,
     y + 23,
     13,
     v.risks || v.incomplete ? amber : teal,
     true,
+    width - 24,
   );
   y += 47;
-  para(approach(bn));
-  section(text("01   Evidence coverage", "০১   তথ্যের পরিধি"));
+  para(t.method);
+  section("01   " + t.coverage);
   if (d.checks) {
     const { rows, accepted, excluded, issues } = d.checks;
     if (rows)
       para(
-        text("Table records", "টেবিলের সারি") +
-          " " +
-          rows +
-          " / " +
-          text("processed", "পড়া") +
-          " " +
-          accepted +
-          " / " +
-          text("excluded", "বাদ") +
-          " " +
-          excluded +
-          " / " +
-          text("unresolved", "অমীমাংসিত") +
-          " " +
-          (rows - accepted - excluded),
+        [
+          t.rows + " " + rows,
+          t.processed + " " + accepted,
+          t.excluded + " " + excluded,
+          t.unresolved + " " + (rows - accepted - excluded),
+        ].join(" / "),
       );
     for (const [k, pages] of Object.entries(issues))
       para(
-        copy[k as Gap][+bn] +
-          " " +
-          text("Pages ", "পৃষ্ঠা ") +
-          pages.join(", "),
+        t.issue(k as Gap) + " " + t.m.page + " " + pages.join(", "),
         10,
         amber,
       );
-  } else
-    para(
-      text(
-        "Older result. Recheck the original document.",
-        "পুরোনো ফলাফল। মূল নথি আবার যাচাই করুন।",
-      ),
-    );
+  } else para(t.older);
   if (d.unread.length || d.clipped)
-    para(
-      text(
-        "Partial analysis. Split and recheck. Unreadable pages ",
-        "আংশিক বিশ্লেষণ। ভাগ করে আবার যাচাই করুন। অপঠিত পৃষ্ঠা ",
-      ) + d.unread.join(", "),
-      10,
-      amber,
-    );
-  if (!d.links.length)
-    para(
-      text(
-        "No usable connections extracted.",
-        "নির্ভরযোগ্য সংযোগ পাওয়া যায়নি।",
-      ),
-    );
-  section(
-    text("02   Findings and verification steps", "০২   সংকেত ও যাচাইয়ের ধাপ"),
-  );
-  if (!d.findings.length) {
-    para(
-      d.links.length
-        ? v.text
-        : text(
-            "No supported relationship could be reconstructed. A clearance statement in a document is not independent verification. Check the original records and provide dated transactions, bidder details or asset and lender IDs.",
-            "নথি থেকে যাচাইযোগ্য সংযোগ তৈরি করা যায়নি। নথিতে ছাড়পত্রের উল্লেখ স্বাধীন যাচাইয়ের প্রমাণ নয়। মূল রেকর্ড মিলিয়ে তারিখসহ লেনদেন, দরদাতার তথ্য অথবা সম্পদ ও ঋণদাতার আইডি দিন।",
-          ),
-    );
-  }
+    para(t.partial + " " + d.unread.join(", "), 10, amber);
+  if (!d.links.length) para(t.none);
+  room(225);
+  section("02   " + t.findings);
+  if (!d.findings.length) para(d.links.length ? t.status : t.request);
   for (const [i, f] of d.findings.entries()) {
     room(150);
-    para("F" + (i + 1) + "   " + labels[f.kind][+bn], 12, ink, true);
-    const [why, check] = explanation(f, bn);
+    para("F" + (i + 1) + "   " + t.label(f.kind), 12, ink, true);
+    const [why, check] = t.explain(f);
     para(why);
-    para(trace(f, d, bn), 10, teal, true);
-    para(text("Check", "যাচাই") + " / " + check, 10.5, muted);
+    para(t.trace(f), 10, teal, true);
+    para(t.verify + " / " + check, 10.5, muted);
     for (const src of f.sources)
       if (src.linkId === undefined)
         para(pageRef(src.page) + "   " + src.quote, 10, muted, false, 10);
@@ -293,20 +267,21 @@ export async function auditPdf(
   const maps = sheets(d);
   if (maps.length) {
     room(380);
-    section(text("03   Relationship maps", "০৩   সম্পর্কের চিত্র"));
+    section("03   " + t.maps);
   }
   for (const [index, s] of maps.entries()) {
     if (index % 12 === 0) await new Promise((r) => setTimeout(r, 0));
     room(270 + 28 * s.ids.length);
     para(
-      text("Map ", "চিত্র ") +
+      t.m.map +
+        " " +
         (index + 1) +
         "/" +
         maps.length +
         "   " +
         (s.kind
-          ? "F" + ((s.finding ?? 0) + 1) + "   " + labels[s.kind][+bn]
-          : text("Supporting links", "অন্যান্য সংযোগ")),
+          ? "F" + ((s.finding ?? 0) + 1) + "   " + t.label(s.kind)
+          : t.m.other),
       11,
       teal,
       true,
@@ -359,7 +334,7 @@ export async function auditPdf(
         .setDrawColor("#67a090")
         .setFillColor("#ffffff")
         .roundedRect(x - 68, z - 25, 136, 50, 7, 7, "FD");
-      draw(role(name, links, bn), x - 60, z - 5, 9, teal, false, 120);
+      draw(mapRole(name, links, t.m), x - 60, z - 5, 9, teal, false, 120);
       draw(short(name, 18), x - 60, z + 12, 10, ink, true, 120);
     }
     y += 221;
@@ -373,9 +348,9 @@ export async function auditPdf(
           " -> " +
           e.to +
           "   /   " +
-          relation(e, bn) +
+          mapRelation(e, t.m) +
           "   /   " +
-          (e.date || text("Undated", "তারিখ নেই")) +
+          (e.date || t.m.undated) +
           "   /   " +
           pageRef(e.page),
         10,
@@ -383,8 +358,7 @@ export async function auditPdf(
       );
     }
   }
-  if (d.links.length)
-    section(text("04   Source excerpts", "০৪   উৎসের উদ্ধৃতি"));
+  if (d.links.length) section("04   " + t.excerpts);
   for (const [i, e] of d.links.entries()) {
     if (i % 40 === 0) await new Promise((r) => setTimeout(r, 0));
     para(

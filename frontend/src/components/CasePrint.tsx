@@ -1,28 +1,22 @@
-import { explanation, trace, approach } from "../lib/auditText";
+import { reportLocale } from "../lib/reportLocale";
+import type { Language } from "../lib/i18n";
+import { mapRole, mapRelation } from "../lib/mapLocale";
 import { ReviewChecks } from "./ReviewChecks";
-import {
-  layout,
-  role,
-  short,
-  sheets,
-  relation,
-  verdict,
-  type Sheet,
-} from "../lib/caseMap";
+import { layout, short, sheets, verdict, type Sheet } from "../lib/caseMap";
 import type { Screening } from "../lib/screen";
-import { labels } from "../lib/documentAnalysis";
 
 function Diagram({
   data,
   s,
-  bn,
+  lang,
   index,
 }: {
   data: Screening;
   s: Sheet;
-  bn: boolean;
+  lang: Language;
   index: number;
 }) {
+  const t = reportLocale(lang, data);
   const { names, links, coords } = layout(data, s);
   const ink = s.kind && s.kind !== "refund" ? "#9b450e" : "#006957";
   const marker = "pointer-" + index;
@@ -30,7 +24,7 @@ function Diagram({
     <svg
       viewBox="0 0 720 314"
       role="img"
-      aria-label={bn ? "সংযোগের চিত্র" : "Relationship diagram"}
+      aria-label={t.m.diagram}
       direction="ltr"
     >
       <defs>
@@ -109,7 +103,7 @@ function Diagram({
               strokeWidth="2"
             />
             <text y="-9" fontSize="15" fill="#006957">
-              {role(name, links, bn)}
+              {mapRole(name, links, t.m)}
             </text>
             <text
               y="19"
@@ -130,50 +124,52 @@ function Diagram({
 export function CasePrint({
   data: d,
   bn,
+  lang = bn ? "bn" : "en",
   id,
   title,
 }: {
   data: Screening;
   bn: boolean;
+  lang?: Language;
   id: string;
   title: string;
 }) {
+  const t = reportLocale(lang, d);
   const maps = sheets(d),
     v = verdict(d, bn);
   return (
-    <article className="case-paper" lang={bn ? "bn" : "en"}>
+    <article
+      className="case-paper"
+      lang={lang}
+      dir={lang === "ar" ? "rtl" : "ltr"}
+    >
       <header>
-        NexusProof · {bn ? "ফরেনসিক অডিট" : "Forensic audit"} · {id} · {d.pages}{" "}
-        {bn ? "পৃষ্ঠা" : "page(s)"} · OCR {d.ocr.length}
+        NexusProof · {t.audit} · {id} · {t.pages} {d.pages} · OCR {d.ocr.length}
       </header>
-      <h1>{title}</h1>
+      <h1 dir="auto">{title}</h1>
       <h2>
-        {v.text} · {v.risks} {bn ? "সংকেত" : "flags"} · {d.links.length}{" "}
-        {bn ? "সংযোগ" : "links"}
+        {t.status} · {t.flags} {v.risks} · {t.m.links} {d.links.length}
       </h2>
-      <p>
-        {bn
-          ? "নথির তথ্য থেকে পাওয়া ইঙ্গিত। জালিয়াতির প্রমাণ বা ছাড়পত্র নয়।"
-          : "Document evidence only. Findings do not establish fraud or clearance."}
-      </p>
-      <p>{approach(bn)}</p>
-      <ReviewChecks data={d} bn={bn} />
+      <p>{t.method}</p>
+      <ReviewChecks data={d} bn={bn} lang={lang} />
+      <h2>{t.findings}</h2>
+      {!d.findings.length && <p>{d.links.length ? t.status : t.request}</p>}
       {d.findings.map((f, i) => (
         <section key={i}>
           <h3>
-            {i + 1}. {labels[f.kind][+bn]}
+            {i + 1}. {t.label(f.kind)}
           </h3>
-          <p>{explanation(f, bn)[0]}</p>
-          <p>{trace(f, d, bn)}</p>
+          <p>{t.explain(f)[0]}</p>
+          <p>{t.trace(f)}</p>
           <p>
-            <b>{bn ? "যাচাইয়ের ধাপ" : "Verification steps"} · </b>
-            {explanation(f, bn)[1]}
+            <b>{t.verify} · </b>
+            {t.explain(f)[1]}
           </p>
           {f.sources
             .filter((src) => src.linkId === undefined)
             .map((src, j) => (
               <blockquote key={j}>
-                {bn ? "পৃষ্ঠা " : "p. "}
+                {t.m.page + " "}
                 {src.page} · {src.quote}
               </blockquote>
             ))}
@@ -183,14 +179,10 @@ export function CasePrint({
         <section key={i} className="paper-map">
           <div>
             <h3>
-              {bn ? "মানচিত্র" : "Map"} {i + 1}/{maps.length} ·{" "}
-              {s.kind
-                ? labels[s.kind][+bn]
-                : bn
-                  ? "অন্যান্য সংযোগ"
-                  : "Other links"}
+              {t.m.map} {i + 1}/{maps.length} ·{" "}
+              {s.kind ? t.label(s.kind) : t.m.other}
             </h3>
-            <Diagram data={d} s={s} bn={bn} index={i} />
+            <Diagram data={d} s={s} lang={lang} index={i} />
           </div>
           {s.ids.map((id) => {
             const e = d.links[id];
@@ -199,18 +191,18 @@ export function CasePrint({
                 <b>
                   #{id + 1} · {e.from} → {e.to}
                 </b>{" "}
-                · {relation(e, bn)} · {e.date} {bn ? "পৃষ্ঠা " : "p. "}
+                · {mapRelation(e, t.m)} · {e.date} {t.m.page + " "}
                 {e.page}
               </p>
             );
           })}
         </section>
       ))}
-      {!!d.links.length && <h2>{bn ? "উৎসের উদ্ধৃতি" : "Source excerpts"}</h2>}
+      {!!d.links.length && <h2>{t.excerpts}</h2>}
       {d.links.map((e, i) => (
         <blockquote key={i}>
           <b>
-            #{i + 1} · {bn ? "পৃষ্ঠা " : "p. "}
+            #{i + 1} · {t.m.page + " "}
             {e.page}
           </b>{" "}
           {e.quote}

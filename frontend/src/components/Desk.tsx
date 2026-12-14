@@ -1,6 +1,7 @@
 "use client";
-import { explanation } from "@/lib/auditText";
+
 import { mapText, findingText } from "@/lib/mapLocale";
+import { reportLocale } from "@/lib/reportLocale";
 import { SUPPORTED_LANGUAGES, type Language } from "@/lib/i18n";
 import { CaseLedger } from "./CaseLedger";
 import { CaseWork } from "./CaseWork";
@@ -32,7 +33,7 @@ import {
   Layers,
   FolderOpen,
 } from "lucide-react";
-import { labels } from "@/lib/documentAnalysis";
+
 import type { CaseDetail } from "@/lib/types";
 import type { Phase } from "@/lib/readEvidence";
 
@@ -444,6 +445,7 @@ export function DocumentResult({
 
   const [print, setPrint] = useState(false);
   const v = verdict(data, bn);
+  const report = reportLocale(locale, data);
   useEffect(() => {
     function before() {
       flushSync(() => setPrint(true));
@@ -470,7 +472,8 @@ export function DocumentResult({
             data={data}
             title={detail.title_en}
             id={detail.case_id}
-            bn={bn}
+            bn={locale === "bn"}
+            lang={locale}
           />,
           document.body,
         )}
@@ -480,9 +483,11 @@ export function DocumentResult({
           {bn ? "নতুন যাচাই" : "New verification"}
         </button>
         <ReportTools
-          key={lang}
+          key={locale}
+          onLanguage={(map) => setChangeLanguage({ app: lang, map })}
           data={data}
-          bn={bn}
+          bn={locale === "bn"}
+          lang={locale}
           title={detail.title_en}
           id={detail.case_id}
         />
@@ -494,13 +499,16 @@ export function DocumentResult({
           }}
         >
           <Printer size={16} />
-          {bn ? "প্রিন্ট" : "Print"}
+          {report.print}
         </button>
       </div>
-      <div className="desk-card report">
+      <div
+        className="desk-card report"
+        lang={locale}
+        dir={locale === "ar" ? "rtl" : "ltr"}
+      >
         <small>
-          NexusProof · {detail.case_id} · {data.pages}{" "}
-          {bn ? "পৃষ্ঠা" : data.pages === 1 ? "page" : "pages"}{" "}
+          NexusProof · {detail.case_id} · {data.pages} {words.page}{" "}
           {data.ocr.length ? " · OCR " + data.ocr.length : ""}
         </small>
         <h1>{detail.title_en}</h1>
@@ -508,12 +516,9 @@ export function DocumentResult({
         <div className="decision" data-flag={!!v.risks || v.incomplete}>
           <ShieldQuestion size={25} />
           <div>
-            <strong>{v.text}</strong>
+            <strong>{report.status}</strong>
             <p>
-              {v.risks} {bn ? "সংকেত" : v.risks === 1 ? "flag" : "flags"} ·{" "}
-              {data.links.length}{" "}
-              {bn ? "সংযোগ" : data.links.length === 1 ? "link" : "links"} ·{" "}
-              {bn ? "জালিয়াতি প্রমাণিত নয়" : "Fraud is not established"}
+              {report.flags} {v.risks} · {words.links} {data.links.length}
             </p>
           </div>
         </div>
@@ -540,37 +545,12 @@ export function DocumentResult({
             ))}
           </div>
         )}
-        <p>
-          {bn
-            ? "শুধু নথির তথ্য। এটি রেজিস্ট্রি যাচাই বা ছাড়পত্র নয়।"
-            : "Document screening only. No registry confirmation or clearance."}
+        <p>{report.method}</p>
+        <ReviewChecks data={data} bn={bn} lang={locale} />
+        <p className="no-print">
+          {report.locale} ·{" "}
+          {SUPPORTED_LANGUAGES.find((x) => x.code === locale)?.nativeName}
         </p>
-        <ReviewChecks data={data} bn={bn} />
-        <div className="map-language no-print">
-          <label>
-            {mapText[lang].language}
-            <select
-              value={override ?? ""}
-              onChange={(e) =>
-                setChangeLanguage(
-                  e.target.value
-                    ? { app: lang, map: e.target.value as Language }
-                    : undefined,
-                )
-              }
-            >
-              <option value="">
-                {bn ? "স্বয়ংক্রিয়" : "Auto"} ·{" "}
-                {SUPPORTED_LANGUAGES.find((x) => x.code === lang)?.nativeName}
-              </option>
-              {SUPPORTED_LANGUAGES.map((x) => (
-                <option key={x.code} value={x.code} lang={x.code}>
-                  {x.nativeName}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
         <div className="desk-tabs no-print" lang={locale}>
           {[2, 0, 1, 3].map((i) => {
             const t = titles[i];
@@ -590,16 +570,8 @@ export function DocumentResult({
         </div>
         {tab === 0 && (
           <div className="proof-list">
-            {!ordered.length && !v.incomplete && (
-              <p>
-                {!data.links.length
-                  ? bn
-                    ? "নির্ভরযোগ্য সংযোগ পড়া যায়নি। মূল নথি পরীক্ষা করুন।"
-                    : "No usable relationships extracted. Review the source manually."
-                  : bn
-                    ? "পড়া সংযোগগুলোতে কোনো ঝুঁকির সংকেত মেলেনি।"
-                    : "No risk signals found in the extracted links."}
-              </p>
+            {!ordered.length && (
+              <p>{data.links.length ? report.status : report.request}</p>
             )}
             {ordered.map((f, i) => {
               const I = kindIcons[f.kind];
@@ -607,11 +579,11 @@ export function DocumentResult({
                 <details key={i} id={"issue-" + i} open={i === 0}>
                   <summary>
                     <I size={20} />
-                    {labels[f.kind][bn ? 1 : 0]}
+                    {report.label(f.kind)}
                     <ChevronRight size={16} />
                   </summary>
-                  <p>{explanation(f, bn)[0]}</p>
-                  <p>{explanation(f, bn)[1]}</p>
+                  <p>{report.explain(f)[0]}</p>
+                  <p>{report.explain(f)[1]}</p>
                   <strong>
                     {(f.kind === "cycle"
                       ? [...f.path, f.path[0]]
@@ -621,7 +593,7 @@ export function DocumentResult({
                   {f.sources.map((s, j) => (
                     <blockquote key={j}>
                       <small>
-                        {bn ? "পৃষ্ঠা " : "Page "}
+                        {words.page + " "}
                         {s.page}
                       </small>
                       {s.quote}

@@ -1,5 +1,7 @@
 // Offline regression for the seven numbered digital-text audit fixtures.
 // Run from frontend with tsx scripts/check-audit-files.ts <input-dir> <new-output-dir>.
+import { SUPPORTED_LANGUAGES } from "../src/lib/i18n";
+import { reportLocale } from "../src/lib/reportLocale";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -89,11 +91,16 @@ async function main() {
         data.findings.find((f) => f.kind === "pledge")?.sources[0].linkId,
         0,
       );
-    for (const bn of [false, true]) {
+    for (const { code: lang } of SUPPORTED_LANGUAGES) {
+      const bn = lang === "bn";
+      const words = reportLocale(lang, data);
       const blob = await auditPdf(
-        { data, id, title: detail.title_en, bn },
+        { data, id, title: detail.title_en, bn, lang },
         {
-          family: '"Noto", "Nirmala UI"',
+          family:
+            lang === "ja"
+              ? 'Arial, "Yu Gothic", "Noto", sans-serif'
+              : 'Arial, "Noto", "Nirmala UI", "Microsoft YaHei", sans-serif',
           canvas: () => createCanvas(1, 1) as unknown as HTMLCanvasElement,
         },
       );
@@ -101,6 +108,9 @@ async function main() {
       const check = getDocument({ data: buf.slice(), verbosity: 0 });
       try {
         const doc = await check.promise;
+        const meta = await doc.getMetadata();
+        assert.equal((meta.info as { Subject: string }).Subject, words.audit);
+
         for (let j = 1; j <= doc.numPages; j++) {
           const page = await doc.getPage(j);
           const text = pdfPageText((await page.getTextContent()).items);
@@ -109,7 +119,7 @@ async function main() {
         }
         console.log(
           i + 1,
-          bn ? "bn" : "en",
+          lang,
           doc.numPages,
           data.links.length,
           verdict(data, false).text,
@@ -118,7 +128,7 @@ async function main() {
         await check.destroy();
       }
       writeFileSync(
-        resolve(output, name.slice(0, 2) + "-" + (bn ? "bn" : "en") + ".pdf"),
+        resolve(output, name.slice(0, 2) + "-" + lang + ".pdf"),
         buf,
         { flag: "wx" },
       );

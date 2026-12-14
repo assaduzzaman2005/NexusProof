@@ -36,3 +36,5 @@ frontend/npm-debug.log*
 Thumbs.db
 *.zip
 Version_1.zip
+
+/tmp/report-checks*/

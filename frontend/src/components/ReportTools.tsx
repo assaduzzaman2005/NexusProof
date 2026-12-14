@@ -2,17 +2,23 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, FileSearch, X } from "lucide-react";
+import { SUPPORTED_LANGUAGES, type Language } from "@/lib/i18n";
+import { reportLocale } from "@/lib/reportLocale";
 import type { ReportInput } from "@/lib/auditPdf";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
-export function ReportTools(input: ReportInput) {
+export function ReportTools({
+  onLanguage,
+  ...input
+}: ReportInput & { onLanguage: (lang: Language) => void }) {
   const { bn, id } = input;
-  const [reportBn, setReportBn] = useState(bn);
+  const lang = input.lang ?? (bn ? "bn" : "en");
+  const t = reportLocale(lang, input.data);
   const [file, setFile] = useState<Blob>();
   const [busy, working] = useState(false),
     [error, fail] = useState(false);
   const cached = useRef<{ key: string; pdf: Blob } | null>(null);
-  const name = "NexusProof-" + id + "-" + (reportBn ? "bn" : "en") + ".pdf";
+  const name = "NexusProof-" + id + "-" + lang + ".pdf";
   function download(pdf: Blob) {
     const link = document.createElement("a");
     link.download = name;
@@ -30,9 +36,7 @@ export function ReportTools(input: ReportInput) {
       const pdf =
         cached.current?.key === key
           ? cached.current.pdf
-          : await (
-              await import("@/lib/auditPdf")
-            ).auditPdf({ ...input, bn: reportBn });
+          : await (await import("@/lib/auditPdf")).auditPdf(input);
       cached.current = { key, pdf };
       if (preview) setFile(pdf);
       else download(pdf);
@@ -45,24 +49,24 @@ export function ReportTools(input: ReportInput) {
   return (
     <div className="report-tools">
       <label className="pdf-language">
-        {bn ? "PDF ভাষা" : "PDF"}
+        {t.locale}
         <select
           disabled={busy}
-          value={reportBn ? "bn" : "en"}
-          aria-label={bn ? "রিপোর্টের ভাষা" : "PDF language"}
-          onChange={(e) => setReportBn(e.target.value === "bn")}
+          value={lang}
+          aria-label={t.locale}
+          title={t.locale}
+          onChange={(e) => onLanguage(e.target.value as Language)}
         >
-          <option value="en" lang="en">
-            English
-          </option>
-          <option value="bn" lang="bn">
-            বাংলা
-          </option>
+          {SUPPORTED_LANGUAGES.map((x) => (
+            <option key={x.code} value={x.code} lang={x.code}>
+              {x.nativeName}
+            </option>
+          ))}
         </select>
       </label>
       <button disabled={busy} onClick={() => prepare(true)}>
         <FileSearch size={17} />
-        {bn ? "PDF দেখুন" : "View PDF"}
+        {t.view}
       </button>
       <button
         disabled={busy}
@@ -70,13 +74,9 @@ export function ReportTools(input: ReportInput) {
         onClick={() => prepare(false)}
       >
         <Download size={17} />
-        {bn ? "PDF ডাউনলোড" : "Download PDF"}
+        {t.download}
       </button>
-      {busy && (
-        <small role="status">
-          {bn ? "রিপোর্ট তৈরি হচ্ছে…" : "Preparing report…"}
-        </small>
-      )}
+      {busy && <small role="status">{t.audit}…</small>}
       {error && (
         <small role="alert">
           {bn
@@ -88,7 +88,8 @@ export function ReportTools(input: ReportInput) {
         createPortal(
           <PdfViewer
             file={file}
-            bn={bn}
+            lang={lang}
+            t={t}
             name={name}
             close={() => setFile(undefined)}
           />,
@@ -99,12 +100,14 @@ export function ReportTools(input: ReportInput) {
 }
 function PdfViewer({
   file,
-  bn,
+  lang,
+  t,
   name,
   close,
 }: {
   file: Blob;
-  bn: boolean;
+  lang: Language;
+  t: ReturnType<typeof reportLocale>;
   name: string;
   close: () => void;
 }) {
@@ -165,6 +168,8 @@ function PdfViewer({
   return (
     <dialog
       className="pdf-reader"
+      lang={lang}
+      dir={lang === "ar" ? "rtl" : "ltr"}
       ref={dialog}
       aria-label={name}
       onCancel={close}
@@ -173,45 +178,43 @@ function PdfViewer({
         <strong>{name}</strong>
         <a ref={downloadRef} download={name}>
           <Download size={17} />
-          {bn ? "ডাউনলোড" : "Download"}
+          {t.download}
         </a>
-        <button aria-label={bn ? "বন্ধ" : "Close"} onClick={close}>
+        <button aria-label={t.m.exit} onClick={close}>
           <X size={17} />
         </button>
       </div>
       <div>
         {bad ? (
           <p role="alert">
-            {bn
-              ? "প্রিভিউ পাওয়া যায়নি। PDF ডাউনলোড করুন।"
-              : "Preview unavailable. Download the PDF."}
+            {t.download} · {name}
           </p>
         ) : !doc ? (
-          <p role="status">{bn ? "অপেক্ষা করুন…" : "Loading…"}</p>
+          <p role="status">{t.view}…</p>
         ) : (
           <canvas ref={canvas} style={{ width: scale * 100 + "%" }} />
         )}
       </div>
       <div>
         <button disabled={page === 1} onClick={() => go(page - 1)}>
-          {bn ? "আগের" : "Previous"}
+          {t.m.prev}
         </button>
         {page} / {doc?.numPages ?? "…"}
         <button
           disabled={!doc || page === doc.numPages}
           onClick={() => go(page + 1)}
         >
-          {bn ? "পরবর্তী" : "Next"}
+          {t.m.next}
         </button>
         <button
-          aria-label="Zoom out"
+          aria-label={t.m.zoomOut}
           disabled={scale <= 1}
           onClick={() => zoom(scale - 0.5)}
         >
           −
         </button>
         <button
-          aria-label="Zoom in"
+          aria-label={t.m.zoomIn}
           disabled={scale >= 3}
           onClick={() => zoom(scale + 0.5)}
         >

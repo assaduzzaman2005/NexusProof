@@ -1,151 +1,92 @@
-# NexusProof | Global Procurement & Financial Forensics Engine
+[![NexusProof · Follow the money. Check the evidence.](docs/media/nexusproof.png)](https://nexus-proof.vercel.app/)
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.4-black?logo=next.js)](https://nextjs.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python)](https://www.python.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-3178C6?logo=typescript)](https://www.typescriptlang.org/)
-[![License](https://img.shields.io/badge/License-Proprietary-red)]()
+<p align="center">
+  <strong><a href="https://nexus-proof.vercel.app/">Open NexusProof</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://raw.githubusercontent.com/assaduzzaman2005/NexusProof/main/docs/media/nexusproof-demo.mp4">Watch the 60-second demo</a></strong> &nbsp; · &nbsp;
+  <a href="#seven-sample-cases">Sample PDFs</a> &nbsp; · &nbsp;
+  <a href="PROJECT_REVIEW.md">Verification notes</a>
+</p>
 
-[Open NexusProof](https://nexus-proof.vercel.app/) to screen documents or paste text. Default verification runs in your browser. It traces possible payment cycles, shared bidder attributes and repeated collateral identifiers. Findings need human review.
+# NexusProof
 
-See the [verification review and tests](PROJECT_REVIEW.md) for input requirements, limitations and how to reproduce the checks.
+NexusProof traces payments, compares bidder identifiers and checks for multiple claims against the same asset. Each numbered connection leads to a source page and excerpt. Use these links to decide what to investigate next.
 
-## Optional backend
+> **A circular path alone does not establish fraud.** Compare the first two examples below. A documented refund can also return money to its starting point.
+
+## Seven sample cases
+
+1. Pick a PDF below. On GitHub, use **Download raw file** to save it.
+2. Open [Verify](https://nexus-proof.vercel.app/), choose **Upload file** and select **Run verification**.
+3. Choose a finding to read its evidence. Use **ER diagram** to inspect the arrows and **Timeline** to check dates.
+4. Choose **Report and map language**. Select **View PDF** to inspect every page, then **Download PDF**.
+
+| Case | Sample PDF | What to check |
+| --- | --- | --- |
+| 01 | [Circular payments](demo_test_pdfs/01_Forensic_Audit_Circular_Money_Loop_Case4.pdf) | Three payments close a loop. Two parties also share a bid attribute. |
+| 02 | [Goods return](demo_test_pdfs/02_Forensic_Audit_Benign_Refund_Loop_No_Fraud.pdf) | A reversal and a credit note support a refund. Verify the sender independently. |
+| 03 | [Competing bidders](demo_test_pdfs/03_Pre_Award_1Min_Syndicate_Dormant_Shell_Alert.pdf) | A shared submission address calls for a review of ownership and agents. |
+| 04 | [Vendor screening](demo_test_pdfs/04_Pre_Award_1Min_Clean_Vendor_Green_NOC.pdf) | No usable links. Request the underlying bid records before clearance. |
+| 05 | [Pension review](demo_test_pdfs/05_Pension_PRL_1Min_NOC_Clean_Officer.pdf) | No usable links. Verify service and identity records independently. |
+| 06 | [Collateral and dates](demo_test_pdfs/06_Subsidy_Collateral_Double_Pledge_and_Deceased_Signatory.pdf) | One parcel has multiple reported claims. A filing follows a recorded death. |
+| 07 | [Identity check](demo_test_pdfs/07_Human_Review_Fuzzy_Name_87pct_Missing_NID_Hold.pdf) | A missing identifier requires human review. Keep the names separate. |
+
+[Demo video in this repository](docs/media/nexusproof-demo.mp4) · MP4 · 720p · English captions. The video walks through the seven report excerpts in order and shows how to change the export language.
+
+## One language for the report and map
+
+**বাংলা · English · العربية · Español · Français · Deutsch · हिन्दी · 中文 · 日本語**
+
+The language selector updates the document report, diagram labels, review instructions, print layout and PDF. Original names, IDs, references and quoted evidence stay in the source language. OCR for scanned documents currently covers Bengali and English. Output language support does not imply equal extraction accuracy across languages.
 
 <details>
-<summary>Optional: Self-Host Your Own Kaggle GPU Backend</summary>
+<summary><strong>বাংলায় পরীক্ষা করার ধাপ</strong></summary>
 
-1. Open a new notebook on [Kaggle](https://www.kaggle.com/code) with **GPU T4** enabled and **Internet ON**, then run:
-   ```bash
-   !git clone https://github.com/assaduzzaman2005/NexusProof.git
-   %cd NexusProof
-   !python models/kaggle_gpu_kernel/kaggle_gpu_live_server.py
-   ```
-2. Copy the printed `https://*.trycloudflare.com` URL and optionally set it in the header **API** modal (or run the frontend locally).
+উপরের তালিকা থেকে প্রথম ও দ্বিতীয় PDF ডাউনলোড করুন। [NexusProof](https://nexus-proof.vercel.app/) খুলে বাংলা নির্বাচন করুন। একটি করে নথি আপলোড করে **যাচাই শুরু করুন** চাপুন। প্রথম নথির চক্রাকার লেনদেনের সঙ্গে দ্বিতীয় নথির ফেরত লেনদেন মিলিয়ে দেখুন। **রিপোর্ট ও চিত্রের ভাষা** থেকে ভাষা বেছে **PDF দেখুন** চাপুন। সূত্রের নম্বর ধরে মূল নথির সঙ্গে লেনদেন মিলিয়ে নিন।
 
 </details>
 
----
+## Run locally
 
-### 📥 Download Sample Test Document
+Use Node.js 22 or 24 and npm. The default document workflow runs in the browser without a custom backend or Kaggle token.
 
-To test the software, you'll need a PDF or text document. You can download our verified sample audit PDF from the following link:
-
-👉 **[Download the Sample PDF](https://drive.google.com/file/d/10ncuFpnjE0ZJjt_4UHppQsedkWDAbRnr/view?usp=sharing)**
-
-
----
-
-## 🌟 Key Capabilities
-
-* **Deterministic Cross-Registry Audit Engine:** Deterministic rule-based checks spanning 6 simulated and live registries:
-  1. `BPPA_EGP` — Public Procurement & e-Tenders
-  2. `RJSC_FORM12` — Corporate Ownership & Director Registry
-  3. `MOPA_CAG_ACC` — Public Officials & Audit Oversight
-  4. `EC_NID_BDRIS` — National ID, Passport & Vital Death Registry
-  5. `NBR_ETIN_DLRMS` — Taxpayer Registry & Land Records
-  6. `BFIU_IBAS_BANK` — Bank Settlements & Financial Clearing Flows
-* **Human-In-The-Loop (HITL) Decision Governance:** When ambiguous identity matches occur (e.g. 87% fuzzy name similarity without an NID), the system holds judgment until an authorized investigator approves or rejects the candidate. Decisions dynamically update the Knowledge Graph and are permanently stamped in generated briefs.
-* **Multilingual Global Interface:** Seamless support for **9 global languages** with authentic vector SVG country flags:
-  * 🇧🇩 **বাংলা (Bengali)**
-  * 🇬🇧 **English**
-  * 🇸🇦 **العربية (Arabic)**
-  * 🇪🇸 **Español (Spanish)**
-  * 🇫🇷 **Français (French)**
-  * 🇩🇪 **Deutsch (German)**
-  * 🇮🇳 **हिन्दी (Hindi)**
-  * 🇨🇳 **中文 (Chinese)**
-  * 🇯🇵 **日本語 (Japanese)**
-* **3-Page Visual Brief PDF Generator:** High-density, diagram-driven, jargon-free forensic dossiers with color-coded registry tags, ER diagram visualizations, and official investigator sign-offs.
-
----
-
-## 🏗️ Architecture Overview
-
-```mermaid
-flowchart TD
-    User["Investigator / Analyst Console"] --> UI["Next.js 16 Web Dashboard (Port 3000)"]
-    UI --> API["FastAPI Backend Service (Port 8000)"]
-    
-    subgraph Core Engine
-        API --> OCR["OCR & NER Pipeline (PyMuPDF + BERT)"]
-        API --> Reasoner["AI Report Reasoner & Normalizer"]
-        API --> RuleEngine["Deterministic Rule Engine (Graph Analytics)"]
-        API --> Hub["6-Registry Connector Hub"]
-    end
-    
-    subgraph Registries
-        Hub --> R1["BPPA e-GP Portal"]
-        Hub --> R2["RJSC Corporate Registry"]
-        Hub --> R3["MoPA GEMS & Audit"]
-        Hub --> R4["EC NID & BDRIS"]
-        Hub --> R5["NBR e-TIN & Land"]
-        Hub --> R6["BFIU & Bank Clearing"]
-    end
-    
-    subgraph Output Dossiers
-        RuleEngine --> KG["Interactive ER Knowledge Graph Canvas"]
-        RuleEngine --> PDF["3-Page Infographic PDF Dossier Generator"]
-        RuleEngine --> DB[(SQLite Audit Trail & Review Queue)]
-    end
-```
-
----
-
-## 🚀 Quickstart & Setup
-
-### Prerequisites
-* **Python 3.11+**
-* **Node.js 18+ & npm**
-* **Git**
-
-### 1. Clone & Configure Environment
-```bash
-git clone <your-repo-url>
-cd H__Project
-
-# Copy environment template
-cp .env.example .env
-```
-
-### 2. Backend Setup
-```bash
-# Create and activate virtual environment
-python -m venv .venv
-
-# Windows:
-.\.venv\Scripts\activate
-# macOS/Linux:
-source .venv/bin/activate
-
-# Install Python dependencies
-pip install fastapi uvicorn pydantic pymupdf python-multipart networkx scikit-learn rapidocr-onnxruntime
-
-# Start FastAPI server
-uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
-```
-API Documentation will be live at `http://127.0.0.1:8000/docs`.
-
-### 3. Frontend Setup
-```bash
-cd frontend
-
-# Install Node dependencies
-npm install
-
-# Start development server
+```sh
+git clone https://github.com/assaduzzaman2005/NexusProof.git
+cd NexusProof/frontend
+npm ci
 npm run dev
 ```
-The dashboard will be available at `http://localhost:3000`.
 
----
+Open [localhost:3000](http://localhost:3000). For a production build, run `npm run build` followed by `npm start`.
 
-## 🔒 Security & Privacy
+### Reproduce the checks
 
-* **Zero-Leak PII Masking:** National ID numbers, tax IDs, and bank account numbers are masked by default across client views and downloaded reports.
-* **Cryptographic Tamper-Evident Audit Logging:** Every document verification, database scope change, and human review action is committed to an append-only SQLite audit log with SHA-256 block-hash chaining.
+Run these commands from `frontend`. Use a fresh output directory for each PDF run. The export test uses a local canvas renderer. Install system fonts covering the scripts under test when running outside the browser.
 
----
+```sh
+npm run lint
+npx tsx scripts/check-languages.ts
+npx tsx scripts/check-reliability.tsx
+npx tsx scripts/check-map.tsx
+npx tsx scripts/check-audit-files.ts ../demo_test_pdfs ../tmp/report-checks
+```
 
-## 📄 License
+The last command reads the seven fixtures, checks the findings and creates 63 PDFs. It reopens each file to verify the report subject, case ID and page numbers. These tests measure behavior on known inputs. They do not estimate real-world fraud detection accuracy.
+
+## Repository guide
+
+| Area | Where to look |
+| --- | --- |
+| Document intake and extraction | [PDF and OCR reader](frontend/src/lib/readEvidence.ts) |
+| Rules and source references | [Screening engine](frontend/src/lib/screen.ts) |
+| Interactive investigation | [Relationship map](frontend/src/components/CaseMap.tsx) · [Case history](frontend/src/components/Desk.tsx) |
+| Export | [PDF engine](frontend/src/lib/auditPdf.ts) · [Report translations](frontend/src/lib/reportLocale.ts) |
+| Optional services | [FastAPI](backend/) · [Models](models/) · [Local setup](docs/backend.md) |
+| Evidence limits | [Review notes and test cases](PROJECT_REVIEW.md) |
+
+### Data handling
+
+The browser keeps up to 20 recent checks. Comments and local completion status stay in that browser. Configuring an external API changes where documents are processed. Review source excerpts for personal information before sharing an export. The optional registry dossier is separate from the browser document report.
+
+## License
+
 Internal Proprietary & Confidential. All rights reserved.

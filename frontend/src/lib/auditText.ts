@@ -40,7 +40,7 @@ export function explanation(f: Finding, bn: boolean) {
       : guidance[f.kind][+bn],
   ];
 }
-export function trace(f: Finding, d: Screening, bn: boolean) {
+export function trace(f: Finding, d: Screening, bn: boolean, page=bn ? "পৃষ্ঠা " : "p. ") {
   const path = (f.kind === "cycle" ? [...f.path, f.path[0]] : f.path).join(
     f.kind === "cycle" ? " → " : " · ",
   );
@@ -49,7 +49,7 @@ export function trace(f: Finding, d: Screening, bn: boolean) {
       (s.linkId !== undefined && d.links[s.linkId]
         ? "#" + (s.linkId + 1) + " / "
         : "") +
-      (bn ? "পৃষ্ঠা " : "p. ") +
+      page +
       s.page,
   );
   return [path, [...new Set(refs)].join(", ")].filter(Boolean).join("  |  ");
