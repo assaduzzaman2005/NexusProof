@@ -24,6 +24,27 @@ const expected = [
   ["identity"],
 ];
 async function main() {
+  const vendor =
+    "Tender ID: LX-89 Vendor: River Works (Reg AB-243, BIN 34211234). Owner: One NID 1111111111. Chairperson: Two NID 2222222222. Sanctions: clear. Credit status: current.";
+  const pension =
+    "Retirement. Employee ID: EM-719. Employee name: A (EM-719, NID 3333333333). Registry NID 3333333333. Life status: alive. Audit issues: none. No conflict of interest.";
+  for (const source of [vendor, pension]) {
+    const result = screen([source]);
+    assert(verdict(result, false).documented);
+    assert(!JSON.stringify(result.clearance).includes("3333333333"));
+    assert(!verdict(screen([source + " " + source]), false).documented);
+  }
+  for (const source of [
+    "GREEN clearance approved",
+    vendor.replace("2222222222", "1111111111"),
+    vendor.replace("clear", "not clear"),
+    pension.replace("EM-719", "EM-792"),
+    pension.replace("3333333333", "5555555555"),
+    pension.replace("none", "4 pending"),
+    pension.replace("Life status: alive", "Life status"),
+  ]) {
+    assert(!verdict(screen([source]), false).documented);
+  }
   const [, , input, output] = process.argv;
   assert(input && output, "Provide input and output directories");
   const files = readdirSync(input)
@@ -69,6 +90,25 @@ async function main() {
     assert.equal(data.hash, hash);
     assert.deepEqual(data.findings.map((f) => f.kind).sort(), expected[i]);
     assert.equal(verdict(data, false).risks, [2, 0, 1, 0, 0, 2, 1][i]);
+    assert.equal(verdict(data, false).documented, i === 3 || i === 4);
+    if (i === 3 || i === 4) {
+      assert.equal(data.clearance?.scope, i === 3 ? "vendor" : "pension");
+      assert(!verdict(screen(pages, hash, [1]), false).documented);
+      assert(!verdict(screen([...pages, ""]), false).documented);
+      assert(
+        !verdict(screen([pages[0] + " Debarment: HIT"]), false).documented,
+      );
+      assert(
+        !verdict(screen([pages[0] + " Audit objections: 3 pending"]), false)
+          .documented,
+      );
+      assert(
+        !verdict(
+          screen([pages[0].replace(/CLEAR\b|ALIVE_VERIFIED/gi, "unknown")]),
+          false,
+        ).documented,
+      );
+    }
     if (i === 1) {
       assert.deepEqual(
         data.links.map((l) => l.date),

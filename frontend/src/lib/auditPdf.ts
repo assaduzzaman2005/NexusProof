@@ -240,7 +240,9 @@ export async function auditPdf(
           t.unresolved + " " + (rows - accepted - excluded),
         ].join(" / "),
       );
-    for (const [k, pages] of Object.entries(issues))
+    for (const [k, pages] of Object.entries(issues).filter(
+      ([k]) => !d.clearance || k !== "missing",
+    ))
       para(
         t.issue(k as Gap) + " " + t.m.page + " " + pages.join(", "),
         10,
@@ -249,10 +251,13 @@ export async function auditPdf(
   } else para(t.older);
   if (d.unread.length || d.clipped)
     para(t.partial + " " + d.unread.join(", "), 10, amber);
-  if (!d.links.length) para(t.none);
+  if (!d.links.length && !d.clearance) para(t.none);
+  for (const item of t.clearance.items)
+    para(pageRef(1) + "   " + item, 10, ink);
   room(225);
   section("02   " + t.findings);
-  if (!d.findings.length) para(d.links.length ? t.status : t.request);
+  if (d.clearance || !d.findings.length)
+    para(t.clearance.note || (d.links.length ? t.status : t.request));
   for (const [i, f] of d.findings.entries()) {
     room(150);
     para("F" + (i + 1) + "   " + t.label(f.kind), 12, ink, true);

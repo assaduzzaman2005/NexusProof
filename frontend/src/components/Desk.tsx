@@ -570,8 +570,11 @@ export function DocumentResult({
         </div>
         {tab === 0 && (
           <div className="proof-list">
-            {!ordered.length && (
-              <p>{data.links.length ? report.status : report.request}</p>
+            {(!ordered.length || data.clearance) && (
+              <p>
+                {report.clearance.note ||
+                  (data.links.length ? report.status : report.request)}
+              </p>
             )}
             {ordered.map((f, i) => {
               const I = kindIcons[f.kind];

@@ -1,3 +1,4 @@
+import { clearanceText } from "./clearanceText";
 import type { Language } from "./i18n";
 import type { Finding, Screening, Gap, Kind } from "./screen";
 import { approach, copy, explanation, trace } from "./auditText";
@@ -513,16 +514,24 @@ export function reportLocale(lang: Language, data: Screening) {
     m = mapText[lang],
     bn = lang === "bn";
   const result = verdict(data, bn);
+  const clearance = clearanceText(lang, data.clearance);
   return {
     ...t,
     m,
     method:
-      lang === "en" || lang === "bn" ? approach(bn) : strings[lang].method,
-    status: result.risks
-      ? t.review
-      : result.incomplete
-        ? t.insufficient
-        : t.clear,
+      data.clearance && !data.findings.length
+        ? clearance.method
+        : lang === "en" || lang === "bn"
+          ? approach(bn)
+          : strings[lang].method,
+    clearance,
+    status: result.documented
+      ? clearance.status
+      : result.risks || data.clearance?.conflict
+        ? t.review
+        : result.incomplete
+          ? t.insufficient
+          : t.clear,
     issue: (key: Gap) =>
       lang === "en" || lang === "bn" ? copy[key][+bn] : issues[lang][key],
     label: (kind: Kind) => findingText(kind, m),

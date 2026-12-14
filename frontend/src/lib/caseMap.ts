@@ -28,7 +28,26 @@ export const guidance: Record<Kind, [string, string]> = {
 };
 export function verdict(d: Screening, bn: boolean) {
   const risks = d.findings.filter((f) => f.kind !== "refund").length;
+  const c = d.clearance;
+  const documented = !!(
+    c &&
+    !c.conflict &&
+    c.evidence.length === 4 &&
+    d.pages === 1 &&
+    c.evidence.every(Boolean) &&
+    !risks &&
+    !d.links.length &&
+    d.checks &&
+    !d.checks.rows &&
+    Object.keys(d.checks.issues).every(
+      (k) => k === "prose" || k === "missing",
+    ) &&
+    !d.ocr.length &&
+    !d.clipped &&
+    !d.unread.length
+  );
   const incomplete = !!(
+    c ||
     !d.checks ||
     Object.keys(d.checks.issues).length ||
     d.checks.accepted + d.checks.excluded !== d.checks.rows ||
@@ -40,17 +59,22 @@ export function verdict(d: Screening, bn: boolean) {
   return {
     risks,
     incomplete,
-    text: risks
+    documented,
+    text: documented
       ? bn
-        ? "পর্যালোচনা প্রয়োজন"
-        : "Review required"
-      : incomplete
+        ? "নথিতে তথ্য মিলেছে · অনুমোদন বাকি"
+        : "Document checks consistent · clearance pending"
+      : risks || c?.conflict
         ? bn
-          ? "তথ্য অপর্যাপ্ত"
-          : "Insufficient evidence"
-        : bn
-          ? "পড়া তথ্যে ঝুঁকির সংকেত মেলেনি"
-          : "No risk signal in extracted links",
+          ? "পর্যালোচনা প্রয়োজন"
+          : "Review required"
+        : incomplete
+          ? bn
+            ? "তথ্য অপর্যাপ্ত"
+            : "Insufficient evidence"
+          : bn
+            ? "পড়া তথ্যে ঝুঁকির সংকেত মেলেনি"
+            : "No risk signal in extracted links",
   };
 }
 export function relation(l: Link, bn: boolean) {

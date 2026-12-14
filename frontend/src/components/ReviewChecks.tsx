@@ -30,17 +30,24 @@ export function ReviewChecks({
           {t.partial} {d.unread.join(", ")}
         </p>
       )}
-      {!d.links.length && <p>{t.none}</p>}
+      {!d.links.length && !d.clearance && <p>{t.none}</p>}
       {c && (
         <ul>
-          {Object.entries(c.issues).map(([key, pages]) => (
-            <li key={key}>
-              {t.issue(key as Gap)}{" "}
-              <b>
-                {t.m.page} {pages.join(", ")}
-              </b>
+          {t.clearance.items.map((item) => (
+            <li key={item}>
+              {t.m.page} 1 · {item}
             </li>
           ))}
+          {Object.entries(c.issues)
+            .filter(([k]) => !d.clearance || k !== "missing")
+            .map(([key, pages]) => (
+              <li key={key}>
+                {t.issue(key as Gap)}{" "}
+                <b>
+                  {t.m.page} {pages.join(", ")}
+                </b>
+              </li>
+            ))}
         </ul>
       )}
     </div>

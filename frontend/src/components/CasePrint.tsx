@@ -153,7 +153,9 @@ export function CasePrint({
       <p>{t.method}</p>
       <ReviewChecks data={d} bn={bn} lang={lang} />
       <h2>{t.findings}</h2>
-      {!d.findings.length && <p>{d.links.length ? t.status : t.request}</p>}
+      {(!d.findings.length || d.clearance) && (
+        <p>{t.clearance.note || (d.links.length ? t.status : t.request)}</p>
+      )}
       {d.findings.map((f, i) => (
         <section key={i}>
           <h3>

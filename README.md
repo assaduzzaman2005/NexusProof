@@ -25,10 +25,14 @@ NexusProof traces payments, compares bidder identifiers and checks for multiple 
 | 01 | [Circular payments](demo_test_pdfs/01_Forensic_Audit_Circular_Money_Loop_Case4.pdf) | Three payments close a loop. Two parties also share a bid attribute. |
 | 02 | [Goods return](demo_test_pdfs/02_Forensic_Audit_Benign_Refund_Loop_No_Fraud.pdf) | A reversal and a credit note support a refund. Verify the sender independently. |
 | 03 | [Competing bidders](demo_test_pdfs/03_Pre_Award_1Min_Syndicate_Dormant_Shell_Alert.pdf) | A shared submission address calls for a review of ownership and agents. |
-| 04 | [Vendor screening](demo_test_pdfs/04_Pre_Award_1Min_Clean_Vendor_Green_NOC.pdf) | No usable links. Request the underlying bid records before clearance. |
-| 05 | [Pension review](demo_test_pdfs/05_Pension_PRL_1Min_NOC_Clean_Officer.pdf) | No usable links. Verify service and identity records independently. |
+| 04 | [Vendor screening](demo_test_pdfs/04_Pre_Award_1Min_Clean_Vendor_Green_NOC.pdf) | Document checks consistent. Verify registration, ownership, sanctions and credit records before clearance. |
+| 05 | [Pension review](demo_test_pdfs/05_Pension_PRL_1Min_NOC_Clean_Officer.pdf) | Document checks consistent. Confirm identity, vital status, service and audit records before issuing an NOC. |
 | 06 | [Collateral and dates](demo_test_pdfs/06_Subsidy_Collateral_Double_Pledge_and_Deceased_Signatory.pdf) | One parcel has multiple reported claims. A filing follows a recorded death. |
 | 07 | [Identity check](demo_test_pdfs/07_Human_Review_Fuzzy_Name_87pct_Missing_NID_Hold.pdf) | A missing identifier requires human review. Keep the names separate. |
+
+**Document checks consistent** means four checks agree within a single digital page with recognized English labels. The reader compares identifiers and looks for explicit outcomes. It does not query registries, authenticate the issuer, confirm freshness or issue a clearance. OCR, incomplete evidence, conflicting records and multiple subjects require further review. The relationship map only shows extracted links.
+
+**নথিতে তথ্য মিলেছে** মানে একটি ডিজিটাল পৃষ্ঠায় চারটি যাচাইয়ের তথ্য মিলেছে। এটি সরকারি ছাড়পত্র নয়। রেজিস্ট্রিতে পরিচয়, তারিখ ও বর্তমান অবস্থা স্বাধীনভাবে নিশ্চিত করতে হবে।
 
 ## Demo
 

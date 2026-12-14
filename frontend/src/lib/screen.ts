@@ -1,3 +1,4 @@
+import { readClearance, type Clearance } from "./clearance";
 export type Kind =
   | "cycle"
   | "syndicate"
@@ -30,6 +31,7 @@ export type Gap =
   | "missing"
   | "duplicate";
 export type Screening = {
+  clearance?: Clearance;
   checks?: {
     issues: Partial<Record<Gap, number[]>>;
     rows: number;
@@ -761,6 +763,7 @@ export function screen(
       gap("missing", page);
   }
   return {
+    clearance: readClearance(input),
     links,
     findings,
     pages: input.length,
