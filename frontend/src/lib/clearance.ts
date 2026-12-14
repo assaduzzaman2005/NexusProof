@@ -1,19 +1,39 @@
+import { canonicalPage } from "./clearanceFields";
 // Only compare statements in one subject's record. Never persist identity numbers.
 export type Clearance = {
   scope: "vendor" | "pension";
   evidence: (string | null)[];
   conflict: boolean;
+  sources?: number[][];
+  unbound?: boolean;
 };
 
 export function readClearance(input: string[]): Clearance | undefined {
-  // No combining claims across pages without a reliable subject binding.
-  if (input.length !== 1) return;
-  const text = input[0]
-    .normalize("NFKC")
-    .replace(/[০-৯]/g, (c) => String(c.charCodeAt(0) - 2534))
-    .replace(/[\u2010-\u2013]/g, "-")
-    .replace(/[\s\u200b]+/g, " ")
-    .trim();
+  if (!input.length) return;
+  const pages = input.map(canonicalPage);
+  const text = pages.join(" | ");
+  const pagesFor = (pattern: RegExp) =>
+    pages.flatMap((v, i) => (pattern.test(v) ? [i + 1] : []));
+  // Never merge on a name, an address, or a tender shared by multiple bidders.
+  const bound = (pattern: RegExp) => {
+    const values = pages.map((page) =>
+      [...page.matchAll(pattern)].map((m) => m[1].toUpperCase()),
+    );
+    return (
+      values.every((x) => x.length > 0) && new Set(values.flat()).size === 1
+    );
+  };
+  const vendorKey = /\b(?:bin|tax id)\s*[:#]?\s*(\d[\d-]{5,18})\b/gi;
+  const regKey =
+    /\b(?:reg(?:istration)?|company number)\.?(?: no\.?| id| number)?\s*[:#]?\s*([a-z0-9/-]*\d[a-z0-9/-]*)\b/gi;
+  const officerKey =
+    /\b(?:officer|employee|service) id\s*:\s*([a-z0-9-]{3,})\b/gi;
+  function ambiguous(pattern: RegExp) {
+    return (
+      new Set([...text.matchAll(pattern)].map((m) => m[1].toUpperCase())).size >
+      1
+    );
+  }
   const vendors = [
     ...text.matchAll(
       /\b(?:vendor|supplier|bidder)(?: name)?\s*:\s*(?=([^|;]{2,160}))/gi,
@@ -26,7 +46,9 @@ export function readClearance(input: string[]): Clearance | undefined {
   ];
   const vendor =
     vendors.length &&
-    /\b(?:tender|procurement|pre-award|bid evaluation)\b/i.test(text);
+    /\b(?:tender|contract id|procurement|pre-award|bid evaluation)\b/i.test(
+      text,
+    );
   const pension =
     officers.length && /\b(?:retirement|pension|prl)\b/i.test(text);
   if (!vendor && !pension) return;
@@ -35,23 +57,27 @@ export function readClearance(input: string[]): Clearance | undefined {
       (m) => m[1],
     );
   const claim = (re: RegExp) => text.match(re)?.[0] ?? null;
-  const claims = text.replace(/\b(?:no|zero) conflict of interest\b/gi, "");
-  const adverse = [
-    /\b(?:dead|adverse|unresolved|suspended|disputed|rejected|invalid|unpaid|in arrears|positive match|deceased_verified|debarred|blacklisted|sanctioned|defaulted|overdue|deceased|expired|revoked|mismatch|failed|delinquent|ineligible|disqualified|unverified|forged|non[-_ ]performing)\b/i,
-    /\b(?:conflict of interest (?:found|detected|exists)|pending audit objections?|[1-9]\d* pending|pending\s*[:=]\s*[1-9]\d*|(?:audit objections?|objections? pending)\s*[:=(]?\s*[1-9]\d*)\b/i,
-    /\b(?:credit status|cib|debarment|sanctions?|vital status|conflict of interest)\s*[:=-]?\s*(?:pending|unknown|default|blocked|listed|yes|positive|confirmed|hit)\b/i,
-    /\b(?:not|never|unable to confirm)[_ -](?:[\w-]+\s+){0,2}(?:clear|alive_verified|alive|eligible|performing|verified|no conflict)\b/i,
-  ].some((re) => re.test(claims));
+  const claims = text.replace(
+    /\b(?:no|zero) conflict of interest\b|\bconflict of interest\s*:\s*none\b/gi,
+    "",
+  );
+  const badQualifier =
+    /\b(?:not|non|no|never)\s+(?:alive|clear|performing|verified|eligible)\b|\b(?:alive|clear|performing)\s+(?:not|no|none)\b|\bconflict of interest\b|\bsanctions\s*:\s*(?:[1-9]|hit|active)|\badverse\b/i.test(
+      claims,
+    );
+  const adverse =
+    badQualifier ||
+    [
+      /\b(?:dead|adverse|unresolved|suspended|disputed|rejected|invalid|unpaid|in arrears|positive match|deceased_verified|debarred|blacklisted|sanctioned|defaulted|overdue|deceased|expired|revoked|mismatch|failed|delinquent|ineligible|disqualified|unverified|forged|non[-_ ]performing)\b/i,
+      /\b(?:conflict of interest (?:found|detected|exists)|pending audit objections?|[1-9]\d* pending|pending\s*[:=]\s*[1-9]\d*|(?:audit objections?|objections? pending)\s*[:=(]?\s*[1-9]\d*)\b/i,
+      /\b(?:credit status|cib|debarment|sanctions?|vital status|conflict of interest)\s*[:=-]?\s*(?:pending|unknown|default|blocked|listed|yes|positive|confirmed|hit)\b/i,
+      /\b(?:not|never|unable to confirm)[_ -](?:[\w-]+\s+){0,2}(?:clear|alive_verified|alive|eligible|performing|verified|no conflict)\b/i,
+    ].some((re) => re.test(claims));
   if (vendor) {
-    const subject = vendors[0][1].split(
-      /\b(?:managing director|owner|evaluation chair)\b/i,
-    )[0];
-    const reg = subject.match(
-      /\b(?:reg(?:istration)?|company number|registration number)\.?(?: no\.?| id| number)?\s*[:#]?\s*([a-z0-9/-]*\d[a-z0-9/-]*)\b/i,
-    )?.[1];
-    const bin = subject.match(
-      /\b(?:bin|tax id)\s*[:#]?\s*(\d[\d-]{5,18})\b/i,
-    )?.[1];
+    const reg = [...text.matchAll(regKey)][0]?.[1];
+    const bin = [...text.matchAll(vendorKey)][0]?.[1];
+
+    const unbound = pages.length > 1 && !bound(vendorKey) && !bound(regKey);
     const owner = nid(
       text.match(
         /\b(?:beneficial owner|owner|director)\s*:\s*[^|;:]{1,125}?\bNID\s*[:#-]?\s*\d+/i,
@@ -67,8 +93,19 @@ export function readClearance(input: string[]): Clearance | undefined {
     );
     return {
       scope: "vendor",
+      unbound,
+      sources: [
+        pagesFor(
+          /\b(?:vendor|supplier|bidder|bin|tax id|reg|registration|contract|tender)\b/i,
+        ),
+        pagesFor(/\b(?:owner|director|chair|chairperson)\b/i),
+        pagesFor(/\b(?:debarment|sanctions?)\b/i),
+        pagesFor(/\b(?:cib|credit status)\b/i),
+      ],
       conflict:
         adverse ||
+        ambiguous(vendorKey) ||
+        ambiguous(regKey) ||
         vendors.length !== 1 ||
         nid(text).length > 2 ||
         !!pension ||
@@ -79,7 +116,7 @@ export function readClearance(input: string[]): Clearance | undefined {
           : null,
         owner && chair && owner !== chair ? "NID × 2" : null,
         claim(
-          /\b(?:debarment|sanctions?(?: screening)?)\s*[:=-]?\s*(?:clear|no match|no hit)\b/i,
+          /\b(?:debarment|sanctions?(?: screening)?)\s*[:=-]?\s*(?:clear|no match|no hit|none)\b/i,
         ),
         claim(
           /\b(?:cib|credit status)\s*[:=-]?\s*(?:standard[_ -]performing|performing|current)\b/i,
@@ -96,20 +133,45 @@ export function readClearance(input: string[]): Clearance | undefined {
       ?.split(":")
       .pop()
       ?.trim();
-  const embedded = subject.match(/\(\s*([a-z]+-\d[\w-]*)\s*[,)]/i)?.[1];
-  const repeated =
+  const embedded = subject.match(/\(\s*([a-z0-9-]{3,})\s*[,)]/i)?.[1];
+  // Require the same ID on a separate page with the same officer reference,
+  // or an explicit registry entry outside the applicant field.
+  const repeatedOnPage =
     own &&
-    nid(
-      text.slice(officers[0].index! + officers[0][0].length + subject.length),
-    ).includes(own);
+    bound(officerKey) &&
+    pages.filter((page) => nid(page).includes(own)).length >= 2;
+  const repeated =
+    repeatedOnPage ||
+    (own &&
+      [
+        ...text.matchAll(
+          /\b(?:registry|EC|register|identity register|verification)\s*[:#-]?\s*NID\s*[:#-]?\s*(\d{10}|\d{13}|\d{17})\b/gi,
+        ),
+      ].some(
+        (m) =>
+          m[1] === own &&
+          m.index !== undefined &&
+          (m.index < officers[0].index! ||
+            m.index >=
+              officers[0].index! + officers[0][0].length + subject.length),
+      ));
   const same = ref && embedded && ref.toLowerCase() === embedded.toLowerCase();
   return {
     scope: "pension",
+    unbound:
+      pages.length > 1 &&
+      !bound(officerKey) &&
+      !bound(/\bNID\s*[:#-]?\s*(\d{10}|\d{13}|\d{17})\b/gi),
+    sources: [
+      pagesFor(/\b(?:officer id|employee id|service id|NID|applicant)\b/i),
+      pagesFor(/\b(?:alive|alive_verified|vital status|life status)\b/i),
+      pagesFor(/\baudit (?:objections?|issues?)\b/i),
+      pagesFor(/\bconflict of interest\b/i),
+    ],
     conflict:
       adverse ||
       officers.length !== 1 ||
-      [...text.matchAll(/\b(?:officer|employee|service) id\s*:/gi)].length >
-        1 ||
+      ambiguous(officerKey) ||
       new Set(ids).size > 1 ||
       !!(ref && embedded && !same),
     evidence: [
@@ -122,7 +184,9 @@ export function readClearance(input: string[]): Clearance | undefined {
       claim(
         /\b(?:audit objections?|audit issues?)\s*[:(=-]?\s*(?:0 pending|none pending|none|0)\b(?![.,]\d)\)?/i,
       ),
-      claim(/\b(?:zero|no) conflict of interest\b/i),
+      claim(
+        /\b(?:(?:zero|no) conflict of interest|conflict of interest\s*:\s*none)\b/i,
+      ),
     ],
   };
 }

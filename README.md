@@ -30,9 +30,9 @@ NexusProof traces payments, compares bidder identifiers and checks for multiple 
 | 06 | [Collateral and dates](demo_test_pdfs/06_Subsidy_Collateral_Double_Pledge_and_Deceased_Signatory.pdf) | One parcel has multiple reported claims. A filing follows a recorded death. |
 | 07 | [Identity check](demo_test_pdfs/07_Human_Review_Fuzzy_Name_87pct_Missing_NID_Hold.pdf) | A missing identifier requires human review. Keep the names separate. |
 
-**Document checks consistent** means four checks agree within a single digital page with recognized English labels. The reader compares identifiers and looks for explicit outcomes. It does not query registries, authenticate the issuer, confirm freshness or issue a clearance. OCR, incomplete evidence, conflicting records and multiple subjects require further review. The relationship map only shows extracted links.
+**Document checks consistent** means four checks agree within a digital record with supported field labels. The reader compares identifiers and looks for explicit outcomes. It does not query registries, authenticate the issuer, confirm freshness or issue a clearance. OCR, incomplete evidence, conflicting records and multiple subjects require further review. The relationship map only shows extracted links.
 
-**নথিতে তথ্য মিলেছে** মানে একটি ডিজিটাল পৃষ্ঠায় চারটি যাচাইয়ের তথ্য মিলেছে। এটি সরকারি ছাড়পত্র নয়। রেজিস্ট্রিতে পরিচয়, তারিখ ও বর্তমান অবস্থা স্বাধীনভাবে নিশ্চিত করতে হবে।
+**নথিতে তথ্য মিলেছে** মানে ডিজিটাল নথিতে চারটি যাচাইয়ের তথ্য মিলেছে। এটি সরকারি ছাড়পত্র নয়। রেজিস্ট্রিতে পরিচয়, তারিখ ও বর্তমান অবস্থা স্বাধীনভাবে নিশ্চিত করতে হবে।
 
 ## Demo
 
@@ -98,3 +98,18 @@ The browser keeps up to 20 recent checks. Comments and local completion status s
 ## License
 
 Internal Proprietary & Confidential. All rights reserved.
+
+## Multilingual document checks
+
+Vendor and pension checks support common labels in English, বাংলা, العربية, Español, Français, Deutsch, हिन्दी, 简体中文 and 日本語. Choose the scan language after selecting a PDF or image. Models load from this site on demand. OCR results require visual confirmation. Multipage evidence needs a consistent vendor registration or tax number, officer ID or national ID across pages. Separate unrelated dossiers first. Reports cite matching pages. This is field matching, not unrestricted translation of every narrative.
+
+[Bangladesh registry integration and access plan](docs/registry-integration.md)
+
+From the frontend directory after installing dependencies, run these checks with Python and PyMuPDF available. Use a new folder for each fixture generation.
+
+```sh
+node scripts/assets.mjs
+npx tsx scripts/check-clearance.ts
+python scripts/make-scan-fixtures.py ../scan-fixtures
+npx tsx scripts/check-scans.ts ../scan-fixtures
+```

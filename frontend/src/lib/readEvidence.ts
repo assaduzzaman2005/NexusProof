@@ -1,5 +1,49 @@
 import { analyzePages } from "./documentAnalysis";
 
+import type { Language } from "./i18n";
+export const scanModels: Record<Language, string> = {
+  en: "eng",
+  bn: "ben",
+  ar: "ara",
+  es: "spa",
+  fr: "fra",
+  de: "deu",
+  zh: "chi_sim",
+  hi: "hin",
+  ja: "jpn",
+};
+export function ocrModels(lang: Language | "auto") {
+  if (lang === "auto") return ["eng", "ben"];
+  return ["en", "zh", "ja"].includes(lang)
+    ? [scanModels[lang]]
+    : [scanModels[lang], "eng"];
+}
+// Some embedded fonts return incorrect Unicode even though the page looks fine.
+export function damagedLayer(text: string) {
+  const glyphs = text.replace(/\s/g, "").length;
+  return (
+    (text.match(/\uFFFD/g)?.length ?? 0) > glyphs * 0.05 ||
+    /[\x01-\x08\x0b\x0c\x0e-\x1f\ue000-\uf8ff]/.test(text) ||
+    (/[\u0600-\u06ff\u0900-\u09ff\ufb50-\ufdff\ufe70-\ufeff]/.test(text) &&
+      (text.match(/[\u0180-\u02af]/g)?.length ?? 0) >= 2)
+  );
+}
+export function scanScale(text: string, width: number, height: number) {
+  const damaged = damagedLayer(text);
+  return Math.min(
+    damaged ? 3.5 : 2.5,
+    (damaged ? 3200 : 2300) / Math.max(width, height),
+  );
+}
+export function scanHint(text: string, lang: Language | "auto") {
+  if (lang !== "auto") return lang;
+  if (/\p{Script=Arabic}/u.test(text)) return "ar";
+  if (/\p{Script=Devanagari}/u.test(text)) return "hi";
+  if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) return "ja";
+  if (/\p{Script=Han}/u.test(text)) return "zh";
+  if (/\p{Script=Bengali}/u.test(text)) return "bn";
+  return lang;
+}
 export function pdfPageText(
   items: Array<{ str: string; hasEOL: boolean } | { type: string }>,
 ) {
@@ -18,6 +62,7 @@ export async function readEvidence(
   input: File | string,
   title: string,
   progress: (value: Phase) => void,
+  scanLanguage: Language | "auto" = "auto",
 ) {
   progress({ stage: "read" });
   const manual = typeof input === "string";
@@ -56,12 +101,22 @@ export async function readEvidence(
   let worker: import("tesseract.js").Worker | undefined;
   let current = 1,
     total = 1;
-  const recognize = async (image: File | HTMLCanvasElement) => {
+  let active: Language | "auto" | undefined;
+  const recognize = async (
+    image: File | HTMLCanvasElement,
+    hint: Language | "auto" = scanLanguage,
+  ) => {
+    if (worker && active !== hint) {
+      await worker.terminate();
+      worker = undefined;
+    }
+    active = hint;
     progress({ stage: "ocr", page: current, total, percent: 0 });
     if (!worker) {
       const { createWorker } = await import("tesseract.js");
       const base = location.origin + "/readers/";
-      worker = await createWorker(["eng", "ben"], 1, {
+      const models = ocrModels(hint);
+      worker = await createWorker(models, 1, {
         workerPath: base + "worker.min.js",
         corePath: base + "tesseract-core-lstm.wasm.js",
         langPath: base,
@@ -103,23 +158,21 @@ export async function readEvidence(
                 op === pdf.OPS.paintImageXObject ||
                 op === pdf.OPS.paintInlineImageXObject,
             );
-          if (
-            glyphs < 10 ||
-            sparseScan ||
-            (text.match(/\uFFFD/g)?.length ?? 0) > glyphs * 0.05
-          ) {
+          if (glyphs < 10 || sparseScan || damagedLayer(text)) {
             const canvas = document.createElement("canvas");
             const dims = page.getViewport({ scale: 1 });
             const viewport = page.getViewport({
-              scale: Math.min(2.5, 2300 / Math.max(dims.width, dims.height)),
+              scale: scanScale(text, dims.width, dims.height),
             });
             canvas.width = viewport.width;
             canvas.height = viewport.height;
             await page.render({ canvas, viewport }).promise;
-            const recognized = (await recognize(canvas)).trim();
+            const recognized = (
+              await recognize(canvas, scanHint(text, scanLanguage))
+            ).trim();
             if (
               recognized.replace(/\s/g, "").length >= glyphs ||
-              text.includes("\uFFFD")
+              damagedLayer(text)
             )
               text = recognized || text;
           }

@@ -242,6 +242,7 @@ function DbOptionIcon({ dbId }: { dbId: string }) {
 }
 
 export function NexusProofApp() {
+  const [scanLanguage, setScanLanguage] = useState<Language | "auto" | "">("");
   const [lang, setLang] = useState<Language>("en");
   const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
   const u = getUpgradeText(lang);
@@ -727,7 +728,7 @@ export function NexusProofApp() {
         const startTime=performance.now();
         const input=intakeMode==="file"&&selectedFile?selectedFile:manualText.trim();
         const {readEvidence}=await import("@/lib/readEvidence");
-        const result=await readEvidence(input,manualTitle.trim(),setPhase);
+        const result=await readEvidence(input,manualTitle.trim(),setPhase,scanLanguage || (lang==="en" || lang==="bn" ? "auto" : lang));
         const detail=result.live_case_detail!;
         const first=policy.mission==="subsidy_shield"?"pledge":policy.mission==="pre_award_clearance"?"syndicate":policy.mission==="pension_noc"?"identity":"cycle";
         detail.screening!.findings.sort((a,b)=>Number(b.kind===first)-Number(a.kind===first));
@@ -1802,6 +1803,16 @@ export function NexusProofApp() {
                     )}
                   </AnimatePresence>
 
+                  {!remote && intakeMode === "file" && selectedFile && /\.(pdf|png|jpe?g|webp)$/i.test(selectedFile.name) && (
+                    <label className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
+                      <span>{{en:"Scan language",bn:"স্ক্যানের ভাষা",ar:"لغة المسح",es:"Idioma del escaneo",fr:"Langue du scan",de:"Scansprache",zh:"扫描语言",ja:"スキャン言語",hi:"स्कैन की भाषा"}[lang]} · OCR</span>
+                      <select className="rounded-lg border px-3 py-2" value={scanLanguage || (lang==="en" || lang==="bn" ? "auto" : lang)}
+                        onChange={e=>setScanLanguage(e.target.value as Language | "auto")}>
+                        <option value="auto">English + বাংলা</option>
+                        {SUPPORTED_LANGUAGES.map(({code,nativeName})=><option key={code} value={code}>{nativeName}{!["en","zh","ja"].includes(code)?" + English":""}</option>)}
+                      </select>
+                    </label>
+                  )}
                   {/* Compact Mesh Telemetry Strip & Collapsible 1–6 DB Selector */}
                   <div className="scope space-y-3">
                     <div className="rounded-2xl border border-[#DCE3F1] bg-[#F5F8FE] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">

@@ -527,7 +527,10 @@ export function reportLocale(lang: Language, data: Screening) {
     clearance,
     status: result.documented
       ? clearance.status
-      : result.risks || data.clearance?.conflict
+      : result.risks ||
+          data.clearance?.conflict ||
+          data.clearance?.unbound ||
+          (data.clearance && data.ocr.length)
         ? t.review
         : result.incomplete
           ? t.insufficient

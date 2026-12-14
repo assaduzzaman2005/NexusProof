@@ -12,26 +12,42 @@ const rows = {
   ja: "書類内の情報は整合・承認待ち|業者登録・税番号・調達番号|所有者と議長の識別番号が異なる|制裁|信用状態|職員番号と本人確認番号の整合|生存状況|未解決の監査指摘|利益相反|不足または不一致|不利または曖昧な情報を確認してください。|書類のみ。登録機関で本人情報、日付、最新の結果を確認してください。証明書は未発行です。",
 } satisfies Record<Language, string>;
 const methods: Record<Language, string> = {
-  en: "Checks compare identifiers and explicit results for one subject on this page. A listed registry alone is not evidence of its result.",
-  bn: "এই পৃষ্ঠায় একই ব্যক্তি বা প্রতিষ্ঠানের পরিচয় নম্বর ও লিখিত ফল মিলিয়ে দেখা হয়েছে। শুধু রেজিস্ট্রির নাম থাকলে তা যাচাইয়ের ফল হিসেবে ধরা হয়নি।",
-  ar: "تُقارن المعرّفات والنتائج الصريحة لطرف واحد في الصفحة. ذكر السجل وحده لا يثبت النتيجة.",
-  es: "Se comparan identificadores y resultados explícitos de un solo sujeto en esta página. Nombrar un registro no acredita el resultado.",
-  fr: "Comparaison des identifiants et résultats explicites pour une seule entité sur la page. Citer un registre ne prouve pas le résultat.",
-  de: "Verglichen werden Kennungen und ausdrückliche Ergebnisse zu einem Vorgang auf dieser Seite. Ein Registername allein belegt kein Ergebnis.",
-  hi: "इस पृष्ठ पर एक ही पक्ष की पहचान और दर्ज परिणामों का मिलान किया गया। केवल रजिस्टर का नाम परिणाम का प्रमाण नहीं है।",
-  zh: "仅比对本页同一主体的标识和明确结果。仅列出登记机构名称不能证明核验结果。",
-  ja: "このページの同一対象の識別情報と明記された結果を照合します。登録機関名だけでは結果を証明できません。",
+  en: "Checks compare identifiers and explicit results for one subject in the document. A listed registry alone is not evidence of its result.",
+  bn: "নথিতে একই ব্যক্তি বা প্রতিষ্ঠানের পরিচয় নম্বর ও লিখিত ফল মিলিয়ে দেখা হয়েছে। শুধু রেজিস্ট্রির নাম থাকলে তা যাচাইয়ের ফল হিসেবে ধরা হয়নি।",
+  ar: "تُقارن المعرّفات والنتائج الصريحة لطرف واحد في المستند. ذكر السجل وحده لا يثبت النتيجة.",
+  es: "Se comparan identificadores y resultados explícitos de un solo sujeto en el documento. Nombrar un registro no acredita el resultado.",
+  fr: "Comparaison des identifiants et résultats explicites pour une seule entité dans le document. Citer un registre ne prouve pas le résultat.",
+  de: "Verglichen werden Kennungen und ausdrückliche Ergebnisse zu einem Vorgang im Dokument. Ein Registername allein belegt kein Ergebnis.",
+  hi: "इस दस्तावेज़ में एक ही पक्ष की पहचान और दर्ज परिणामों का मिलान किया गया। केवल रजिस्टर का नाम परिणाम का प्रमाण नहीं है।",
+  zh: "仅比对本文件同一主体的标识和明确结果。仅列出登记机构名称不能证明核验结果。",
+  ja: "この文書の同一対象の識別情報と明記された結果を照合します。登録機関名だけでは結果を証明できません。",
+};
+const binding: Record<Language, string> = {
+  en: "Pages lack a shared identifier. Review each record separately.",
+  bn: "সব পৃষ্ঠায় একই পরিচয় নম্বর মেলেনি। নথিগুলো আলাদা করে যাচাই করুন।",
+  fr: "Identifiant commun manquant. Vérifier chaque dossier séparément.",
+  es: "Falta un identificador común. Revise cada expediente por separado.",
+  de: "Keine gemeinsame Kennung. Vorgänge einzeln prüfen.",
+  ar: "لا يوجد معرّف مشترك بين الصفحات. راجع كل سجل على حدة.",
+  hi: "सभी पृष्ठों पर एक ही पहचान संख्या नहीं मिली। अलग से जाँचें।",
+  zh: "各页缺少共同编号，请分别核查。",
+  ja: "各ページに共通する番号がありません。個別に確認してください。",
 };
 export function clearanceText(lang: Language, c?: Clearance) {
   const a = rows[lang].split("|");
   return {
     status: a[0],
     method: methods[lang],
-    items:
-      c?.evidence.map(
-        (value, i) =>
-          a[(c.scope === "vendor" ? 1 : 5) + i] + " — " + (value ?? a[9]),
-      ) ?? [],
-    note: c ? (c.conflict ? a[10] + " " : "") + a[11] : "",
+    pages: (i: number) => c?.sources?.[i]?.join(", ") ?? "1",
+    items: c?.unbound
+      ? []
+      : (c?.evidence.map(
+          (value, i) =>
+            a[(c.scope === "vendor" ? 1 : 5) + i] + " — " + (value ?? a[9]),
+        ) ?? []),
+    note: c
+      ? (c.unbound ? binding[lang] + " " : c.conflict ? a[10] + " " : "") +
+        a[11]
+      : "",
   };
 }

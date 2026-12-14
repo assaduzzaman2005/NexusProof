@@ -5,7 +5,7 @@ for (const file of [
   "pdfjs-dist/build/pdf.worker.min.mjs",
   "tesseract.js/dist/worker.min.js",
   "tesseract.js-core/tesseract-core-lstm.wasm.js",
-  ...["eng", "ben"].map(
+  ...["eng", "ben", "ara", "spa", "fra", "deu", "hin", "chi_sim", "jpn"].map(
     (lang) =>
       "@tesseract.js-data/" +
       lang +

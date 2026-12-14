@@ -33,7 +33,7 @@ export function verdict(d: Screening, bn: boolean) {
     c &&
     !c.conflict &&
     c.evidence.length === 4 &&
-    d.pages === 1 &&
+    !c.unbound &&
     c.evidence.every(Boolean) &&
     !risks &&
     !d.links.length &&
@@ -64,7 +64,7 @@ export function verdict(d: Screening, bn: boolean) {
       ? bn
         ? "নথিতে তথ্য মিলেছে · অনুমোদন বাকি"
         : "Document checks consistent · clearance pending"
-      : risks || c?.conflict
+      : risks || c?.conflict || c?.unbound || (c && d.ocr.length)
         ? bn
           ? "পর্যালোচনা প্রয়োজন"
           : "Review required"

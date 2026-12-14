@@ -252,8 +252,10 @@ export async function auditPdf(
   if (d.unread.length || d.clipped)
     para(t.partial + " " + d.unread.join(", "), 10, amber);
   if (!d.links.length && !d.clearance) para(t.none);
-  for (const item of t.clearance.items)
-    para(pageRef(1) + "   " + item, 10, ink);
+  for (const [i, item] of t.clearance.items.entries()) {
+    const refs = t.clearance.pages(i);
+    para((refs ? t.m.page + " " + refs + "   " : "") + item, 10, ink);
+  }
   room(225);
   section("02   " + t.findings);
   if (d.clearance || !d.findings.length)

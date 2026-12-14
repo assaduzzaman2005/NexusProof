@@ -33,9 +33,11 @@ export function ReviewChecks({
       {!d.links.length && !d.clearance && <p>{t.none}</p>}
       {c && (
         <ul>
-          {t.clearance.items.map((item) => (
+          {t.clearance.items.map((item, i) => (
             <li key={item}>
-              {t.m.page} 1 · {item}
+              {t.clearance.pages(i) &&
+                t.m.page + " " + t.clearance.pages(i) + " · "}
+              {item}
             </li>
           ))}
           {Object.entries(c.issues)
