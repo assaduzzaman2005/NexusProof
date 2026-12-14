@@ -38,7 +38,16 @@ export function clearanceText(lang: Language, c?: Clearance) {
   return {
     status: a[0],
     method: methods[lang],
-    pages: (i: number) => c?.sources?.[i]?.join(", ") ?? "1",
+    pages: (i: number) => {
+      const values = c?.sources?.[i];
+      if (!values) return "1";
+      if (
+        values.length > 1 &&
+        values[values.length - 1] - values[0] === values.length - 1
+      )
+        return values[0] + "–" + values[values.length - 1];
+      return values.join(", ");
+    },
     items: c?.unbound
       ? []
       : (c?.evidence.map(

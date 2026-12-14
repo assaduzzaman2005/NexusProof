@@ -1809,7 +1809,7 @@ export function NexusProofApp() {
                       <span>{{en:"Scan language",bn:"স্ক্যানের ভাষা",ar:"لغة المسح",es:"Idioma del escaneo",fr:"Langue du scan",de:"Scansprache",zh:"扫描语言",ja:"スキャン言語",hi:"स्कैन की भाषा"}[lang]} · OCR</span>
                       <select className="rounded-lg border px-3 py-2" value={scanLanguage || (lang==="en" || lang==="bn" ? "auto" : lang)}
                         onChange={e=>setScanLanguage(e.target.value as Language | "auto")}>
-                        <option value="auto">English + বাংলা</option>
+                        <option value="auto">English + বাংলা · Auto</option>
                         {SUPPORTED_LANGUAGES.map(({code,nativeName})=><option key={code} value={code}>{nativeName}{!["en","zh","ja"].includes(code)?" + English":""}</option>)}
                       </select>
                     </label>

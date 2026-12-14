@@ -508,7 +508,7 @@ export function DocumentResult({
         dir={locale === "ar" ? "rtl" : "ltr"}
       >
         <small>
-          NexusProof · {detail.case_id} · {data.pages} {words.page}{" "}
+          NexusProof · {detail.case_id} · {report.pages} {data.pages}{" "}
           {data.ocr.length ? " · OCR " + data.ocr.length : ""}
         </small>
         <h1>{detail.title_en}</h1>
