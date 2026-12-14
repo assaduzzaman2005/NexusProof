@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong><a href="https://nexus-proof.vercel.app/">Open NexusProof</a></strong> &nbsp; · &nbsp;
-  <strong><a href="https://raw.githubusercontent.com/assaduzzaman2005/NexusProof/main/docs/media/nexusproof-demo.mp4">Watch the 60-second demo</a></strong> &nbsp; · &nbsp;
+  <strong><a href="#demo">Watch the 60-second demo</a></strong> &nbsp; · &nbsp;
   <a href="#seven-sample-cases">Sample PDFs</a> &nbsp; · &nbsp;
   <a href="PROJECT_REVIEW.md">Verification notes</a>
 </p>
@@ -30,7 +30,11 @@ NexusProof traces payments, compares bidder identifiers and checks for multiple 
 | 06 | [Collateral and dates](demo_test_pdfs/06_Subsidy_Collateral_Double_Pledge_and_Deceased_Signatory.pdf) | One parcel has multiple reported claims. A filing follows a recorded death. |
 | 07 | [Identity check](demo_test_pdfs/07_Human_Review_Fuzzy_Name_87pct_Missing_NID_Hold.pdf) | A missing identifier requires human review. Keep the names separate. |
 
-[Demo video in this repository](docs/media/nexusproof-demo.mp4) · MP4 · 720p · English captions. The video walks through the seven report excerpts in order and shows how to change the export language.
+## Demo
+
+[![Animated walkthrough of the seven cases from upload to export](docs/media/walkthrough.gif)](docs/media/nexusproof-demo.mp4)
+
+[Open the full video](docs/media/nexusproof-demo.mp4) · MP4 · 720p · English captions. The video walks through the seven report excerpts in order and shows how to change the export language.
 
 ## One language for the report and map
 
