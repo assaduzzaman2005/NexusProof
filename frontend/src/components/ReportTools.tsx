@@ -78,10 +78,8 @@ export function ReportTools({
       </button>
       {busy && <small role="status">{t.audit}…</small>}
       {error && (
-        <small role="alert">
-          {bn
-            ? "PDF তৈরি হয়নি। প্রিন্ট ব্যবহার করুন।"
-            : "PDF generation failed. Use Print."}
+        <small role="alert" lang={lang} dir="auto">
+          {t.generationError}
         </small>
       )}
       {file &&
@@ -180,15 +178,13 @@ function PdfViewer({
           <Download size={17} />
           {t.download}
         </a>
-        <button aria-label={t.m.exit} onClick={close}>
+        <button aria-label={t.closePreview} onClick={close}>
           <X size={17} />
         </button>
       </div>
       <div>
         {bad ? (
-          <p role="alert">
-            {t.download} · {name}
-          </p>
+          <p role="alert">{t.previewError}</p>
         ) : !doc ? (
           <p role="status">{t.view}…</p>
         ) : (
@@ -196,26 +192,28 @@ function PdfViewer({
         )}
       </div>
       <div>
-        <button disabled={page === 1} onClick={() => go(page - 1)}>
-          {t.m.prev}
+        <button disabled={bad || page === 1} onClick={() => go(page - 1)}>
+          {t.prevPage}
         </button>
-        {page} / {doc?.numPages ?? "…"}
+        <span role="status" dir="ltr">
+          {page} / {doc?.numPages ?? "…"}
+        </span>
         <button
-          disabled={!doc || page === doc.numPages}
+          disabled={bad || !doc || page === doc.numPages}
           onClick={() => go(page + 1)}
         >
-          {t.m.next}
+          {t.nextPage}
         </button>
         <button
           aria-label={t.m.zoomOut}
-          disabled={scale <= 1}
+          disabled={bad || !doc || scale <= 1}
           onClick={() => zoom(scale - 0.5)}
         >
           −
         </button>
         <button
           aria-label={t.m.zoomIn}
-          disabled={scale >= 3}
+          disabled={bad || !doc || scale >= 3}
           onClick={() => zoom(scale + 0.5)}
         >
           +
