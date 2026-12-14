@@ -618,3 +618,85 @@ body:has(.case-map[data-full="true"]) {
     break-after: avoid;
   }
 }
+
+.studio .relation-canvas {
+  background: radial-gradient(ellipse, #fcfffd, #e6f2ef);
+  border-color: #c3d9d3;
+  box-shadow: inset 0 2px 12px #143a3010;
+}
+.relation-canvas .entity-card {
+  --line: #638980;
+  --wash: #e5efeb;
+  --tone: #294941;
+  border-color: var(--line);
+  border-width: 1.5px;
+  box-shadow:
+    0 4px 0 var(--wash),
+    0 8px 14px #13382a16;
+  transition:
+    border-color 0.24s,
+    box-shadow 0.24s;
+}
+.relation-canvas .entity-card[data-direction="from"] {
+  --line: #077d6a;
+  --wash: #d5f7ed;
+  --tone: #005649;
+}
+.relation-canvas .entity-card[data-direction="to"] {
+  --line: #30537c;
+  --wash: #deecfa;
+  --tone: #173e66;
+}
+.relation-canvas .entity-card[data-active="true"] {
+  box-shadow:
+    0 0 0 4px var(--wash),
+    0 9px 20px #0e35391f;
+}
+.relation-canvas .entity-card div:not(.react-flow__handle) {
+  background: var(--wash);
+  color: var(--tone);
+}
+.entity-card div > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.entity-card div > svg {
+  flex: none;
+}
+.entity-card footer {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  height: 43px;
+}
+.entity-card footer b,
+.trace-source .route-id {
+  display: inline-grid;
+  place-items: center;
+  background: var(--tone, #005649);
+  color: white;
+  font: 600 12px/1 monospace;
+  min-width: 26px;
+  height: 24px;
+  border-radius: 7px;
+}
+.trace-source .route-id:last-of-type {
+  background: #173e66;
+}
+.trace-source strong {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.relation-canvas .entity-card .react-flow__handle {
+  background: var(--line);
+  box-shadow: 0 0 0 2px white;
+}
+.relation-canvas .react-flow__edge-text {
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .relation-canvas .react-flow__edge-path {
+    animation: none !important;
+  }
+}

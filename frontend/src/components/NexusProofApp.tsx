@@ -1,5 +1,6 @@
 "use client";
 
+import {EvidenceFlow} from "./EvidenceFlow";
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
@@ -2024,6 +2025,7 @@ export function NexusProofApp() {
                 </div>
                 </Reveal>
                 <Rail mission={policy.mission} bn={bn} runs={runHistory} open={handleOpenHistoryRun} show={()=>{window.scrollTo({top:0});setShowHistory(true);setView("dashboard");}}/>
+                <EvidenceFlow lang={lang}/>
               </motion.section>
             )}
 

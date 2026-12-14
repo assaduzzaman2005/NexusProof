@@ -44,6 +44,7 @@ type Entity = Node<{
   active: boolean;
   type: string;
   index: number;
+  direction?: "from" | "to";
 }>;
 const sides = [Position.Top, Position.Right, Position.Bottom, Position.Left];
 function EntityCard({ data: e }: NodeProps<Entity>) {
@@ -56,7 +57,12 @@ function EntityCard({ data: e }: NodeProps<Entity>) {
           ? Fingerprint
           : Landmark;
   return (
-    <div className="entity-card" data-active={e.active} title={e.name}>
+    <div
+      className="entity-card"
+      data-direction={e.direction}
+      data-active={e.active}
+      title={e.name}
+    >
       {sides.map((side) => (
         <span key={side}>
           <Handle id={side} type="source" position={side} />
@@ -65,10 +71,13 @@ function EntityCard({ data: e }: NodeProps<Entity>) {
       ))}
       <div>
         <Icon size={16} />
-        {e.role}
+        <span>{e.role}</span>
         <GripHorizontal size={16} />
       </div>
-      <strong dir="auto">{e.name}</strong>
+      <footer>
+        <b>{String(e.index + 1).padStart(2, "0")}</b>
+        <strong dir="auto">{e.name}</strong>
+      </footer>
     </div>
   );
 }
@@ -189,10 +198,17 @@ function Canvas({ d, s, lang }: { d: Screening; s: Sheet; lang: Language }) {
       targetHandle: sides[opposite ? side : (side + 2) % 4],
       type: opposite ? "default" : "straight",
       label: "#" + (s.ids[i] + 1) + " · " + short(mapRelation(e, t), 16),
-      labelStyle: { fontSize: 14, fontWeight: 600, fill: color },
+      labelStyle: {
+        fontSize: 13,
+        fontWeight: 650,
+        fill: i === picked ? "#ffffff" : color,
+      },
       labelBgPadding: [9, 6] as [number, number],
-      labelBgBorderRadius: 7,
-      labelBgStyle: { stroke: color },
+      labelBgBorderRadius: 13,
+      labelBgStyle: {
+        stroke: i === picked ? color : "#c2d5ce",
+        fill: i === picked ? color : "#ffffff",
+      },
       animated: i === picked,
       style: { strokeWidth: i === picked ? 2.8 : 1.8, stroke: color },
       markerEnd: { type: MarkerType.ArrowClosed, color },
@@ -205,12 +221,18 @@ function Canvas({ d, s, lang }: { d: Screening; s: Sheet; lang: Language }) {
         <div className="relation-canvas" dir="ltr">
           <ReactFlow
             nodeTypes={nodeTypes}
-            nodes={nodes.map((n) => ({
+            nodes={nodes.map<Entity>((n) => ({
               ...n,
               data: {
                 ...n.data,
                 role: mapRole(n.data.name, links, t),
                 active: [l.from, l.to].includes(n.data.name),
+                direction:
+                  n.data.name === l.from
+                    ? "from"
+                    : n.data.name === l.to
+                      ? "to"
+                      : undefined,
               },
             }))}
             edges={edges}
@@ -237,7 +259,7 @@ function Canvas({ d, s, lang }: { d: Screening; s: Sheet; lang: Language }) {
             zoomActivationKeyCode={null}
             zoomOnPinch={false}
           >
-            <Background gap={20} color="#bdcec7" />
+            <Background gap={20} color="#bad1ca" />
           </ReactFlow>
         </div>
         <MapZoom lang={lang} />
@@ -273,7 +295,14 @@ function Canvas({ d, s, lang }: { d: Screening; s: Sheet; lang: Language }) {
         aria-live="polite"
       >
         <strong dir="ltr">
-          <bdi>{l.from}</bdi> <ArrowRight size={16} /> <bdi>{l.to}</bdi>
+          <span className="route-id">
+            {String(names.indexOf(l.from) + 1).padStart(2, "0")}
+          </span>
+          <bdi>{l.from}</bdi> <ArrowRight size={16} />{" "}
+          <span className="route-id">
+            {String(names.indexOf(l.to) + 1).padStart(2, "0")}
+          </span>
+          <bdi>{l.to}</bdi>
         </strong>
         <small>
           {t.page + " "}

@@ -191,7 +191,8 @@ export async function auditPdf(
   function section(s: string) {
     room(76);
     y += 6;
-    pdf.setDrawColor("#bfd5cc").line(L, y, R, y);
+    pdf.setLineWidth(0.55).setDrawColor("#bfd5cc").line(L, y, R, y);
+    pdf.setFillColor(teal).rect(L, y - 1, 34, 2, "F");
     y += 10;
     para(s, 13, teal, true);
   }
@@ -203,17 +204,29 @@ export async function auditPdf(
   });
   para(t.source, 10, teal, true);
   para(title, 15, ink, true);
-  para(
-    [
-      t.pages + " " + d.pages,
-      "OCR " + d.ocr.length,
-      t.m.links + " " + d.links.length,
-      t.flags + " " + v.risks,
-    ].join(" / "),
-    10,
-    muted,
-  );
-  room(47);
+  const metrics = [
+    [t.pages, d.pages],
+    ["OCR", d.ocr.length],
+    [t.m.links, d.links.length],
+    [t.flags, v.risks],
+  ] as const;
+  room(100);
+  metrics.forEach(([label, value], i) => {
+    const cell = (width + 6) / 4,
+      left = L + (lang === "ar" ? 3 - i : i) * cell;
+    pdf.setFillColor("#edf5f3").roundedRect(left, y, cell - 6, 43, 5, 5, "F");
+    draw(label, left + 9, y + 14, 9, muted, true, cell - 24);
+    draw(
+      String(value),
+      left + 9,
+      y + 34,
+      15,
+      i === 3 && value ? amber : ink,
+      true,
+      cell - 24,
+    );
+  });
+  y += 50;
   pdf
     .setFillColor(v.risks || v.incomplete ? "#fff0dc" : "#e5f6ef")
     .roundedRect(L, y, width, 36, 6, 6, "F");
@@ -332,16 +345,27 @@ export async function auditPdf(
         );
       const mx = (a + u) / 2 + ox,
         my = (b + v) / 2 + oy;
-      pdf.roundedRect(mx - 17, my - 7, 34, 14, 3, 3, "F");
+      pdf.roundedRect(mx - 17, my - 7, 34, 14, 6, 6, "F");
       draw("#" + (s.ids[i] + 1), mx - 11, my + 3, 9, "#ffffff", true, 24);
     }
-    for (const name of names) {
+    for (const [ordinal, name] of names.entries()) {
       const [x, z] = point(name);
       pdf
+        .setLineWidth(0.8)
         .setDrawColor("#67a090")
         .setFillColor("#ffffff")
         .roundedRect(x - 68, z - 25, 136, 50, 7, 7, "FD");
-      draw(mapRole(name, links, t.m), x - 60, z - 5, 9, teal, false, 120);
+      pdf.setFillColor(ink).roundedRect(x - 60, z - 18, 20, 15, 4, 4, "F");
+      draw(
+        String(ordinal + 1).padStart(2, "0"),
+        x - 56,
+        z - 7,
+        9,
+        "#ffffff",
+        true,
+        14,
+      );
+      draw(mapRole(name, links, t.m), x - 35, z - 7, 9, teal, true, 94);
       draw(short(name, 18), x - 60, z + 12, 10, ink, true, 120);
     }
     y += 221;
@@ -382,6 +406,7 @@ export async function auditPdf(
       .setDrawColor("#bfd5cc")
       .setLineWidth(0.7)
       .line(L, H - 44, R, H - 44);
+    pdf.setFillColor(teal).rect(L, H - 45, (width * i) / count, 1.5, "F");
     draw("NexusProof    /    " + id, L, H - 25, 9, muted);
     draw(i + " / " + count, R - 47, H - 25, 9, muted);
   }
