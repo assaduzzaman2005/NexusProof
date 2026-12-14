@@ -9,6 +9,10 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans-arabic": "^5.3.1",
+    "@fontsource-variable/noto-sans-devanagari": "^5.3.2",
+    "@fontsource-variable/noto-sans-jp": "^5.3.2",
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
     "@tesseract.js-data/ben": "^1.0.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@types/qrcode": "^1.5.6",

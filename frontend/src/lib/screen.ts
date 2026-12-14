@@ -46,11 +46,18 @@ export type Screening = {
   hash: string;
 };
 
+// Keep ZWJ and ZWNJ for script shaping and never cut a quoted cluster in half.
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+function excerpt(text: string, limit = 450) {
+  if (text.length <= limit) return text;
+  const boundary = graphemes.segment(text).containing(limit)?.index ?? limit;
+  return text.slice(0, boundary) + "…";
+}
 const normalize = (s: string) =>
   s
     .normalize("NFKC")
     .replace(/[০-৯]/g, (c) => String(c.charCodeAt(0) - 2534))
-    .replace(/[\u200b-\u200d]/g, "")
+    .replace(/\u200b/g, "")
     .replace(/[\u2010-\u2013]/g, "-")
     .replace(/(\bNID\s*[:#-]?\s*|জাতীয় পরিচয়পত্র\s*)\d{8,17}/gi, "$1••••");
 const clean = (s: string) =>
@@ -73,7 +80,7 @@ function party(raw: string, sender = false) {
   return clean(
     s.match(/\b(?:COMP|ACCT|ACC|BIDDER)-[\w-]+/i)?.[0] ||
       s.replace(/\s*\([^)]*\)/g, "").replace(/^pump supplier /i, ""),
-  ).slice(0, 85);
+  );
 }
 function evidence(lines: Link[]): Source[] {
   return lines.map(({ page, quote, linkId }) => ({ page, quote, linkId }));
@@ -292,7 +299,7 @@ export function screen(
         checks.rows++;
         const get = (p: RegExp) =>
           cells[header.findIndex((s) => p.test(s))] || "";
-        const src = { page, quote: line.slice(0, 450) },
+        const src = { page, quote: excerpt(line) },
           rawDate = get(/date|তারিখ/),
           date = dateOf(rawDate);
         if (rawDate && !date) gap("date", page);
@@ -468,7 +475,7 @@ export function screen(
         clipped = true;
         continue;
       }
-      const src = { page, quote: s.slice(0, 450) },
+      const src = { page, quote: excerpt(s) },
         date = dateOf(s);
       const no =
         /\b(?:did not|never|failed to|not|cancelled|rejected|proposed|intends to|will)\s+(?:\w+ ){0,2}(?:pay|transfer|send|pledge|share|bid)|করেনি|হয়নি|পাঠায়নি|পাঠায়নি/i.test(
@@ -666,7 +673,7 @@ export function screen(
             "payment",
             out[0].to,
             out[0].from,
-            { page, quote: (stamp + ret[0]).slice(0, 250) },
+            { page, quote: excerpt(stamp + ret[0], 250) },
             ret[1],
             returned,
           );

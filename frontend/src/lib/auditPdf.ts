@@ -14,13 +14,29 @@ export async function auditPdf(
   { data: d, title, id, bn }: ReportInput,
   renderer?: Renderer,
 ) {
-  if (!renderer) await document.fonts.ready;
   const make = renderer?.canvas ?? (() => document.createElement("canvas"));
   const family =
     renderer?.family ??
     getComputedStyle(document.documentElement)
-      .getPropertyValue("--font-bn")
+      .getPropertyValue("--evidence-font")
       .trim();
+  if (!renderer) {
+    // Load only the unicode subsets actually needed, including off-screen evidence.
+    const sample = Array.from(
+      new Set(
+        (title + JSON.stringify(d) + (bn ? "বাংলা যাচাই" : "")).match(
+          /[^\x00-\x7f]/gu,
+        ) ?? [],
+      ),
+    ).join("");
+    if (sample)
+      await Promise.all(
+        [400, 600].map((weight) =>
+          document.fonts.load(weight + " 16px " + family, sample),
+        ),
+      );
+    await document.fonts.ready;
+  }
   const pdf = new jsPDF({
     format: "a4",
     unit: "pt",
@@ -75,13 +91,17 @@ export async function auditPdf(
     }
     const canvas = make(),
       scale = 3;
-    canvas.width = Math.ceil((n + 5) * scale);
+    const fit = Math.min(1, (max - 4) / Math.max(n, 1));
+    canvas.width = Math.ceil((n * fit + 6) * scale);
     canvas.height = Math.ceil(size * 2 * scale);
     const c = canvas.getContext("2d")!;
     c.scale(scale, scale);
     c.font = font(size, bold);
     c.fillStyle = color;
-    c.fillText(s, 2, size * 1.28, max - 3);
+    c.textAlign = "left";
+    c.direction = /^[^\p{L}]*\p{Script=Arabic}/u.test(s) ? "rtl" : "ltr";
+    c.scale(fit, fit);
+    c.fillText(s, 2 / fit, (size * 1.28) / fit);
     pdf.addImage(
       canvas.toDataURL("image/png"),
       "PNG",

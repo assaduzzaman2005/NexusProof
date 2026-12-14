@@ -1,18 +1,19 @@
 import { useState } from "react";
 import type { Screening } from "@/lib/screen";
-import { relation } from "@/lib/caseMap";
-import { labels } from "@/lib/documentAnalysis";
+import { mapTip, mapText, mapRelation, findingText } from "@/lib/mapLocale";
+import type { Language } from "@/lib/i18n";
 import { ArrowRight } from "lucide-react";
 
 export function CaseLedger({
   data: d,
-  bn,
+  lang,
   timeline,
 }: {
   data: Screening;
-  bn: boolean;
+  lang: Language;
   timeline: boolean;
 }) {
+  const t = mapText[lang];
   const [query, search] = useState(""),
     [type, filter] = useState("all");
   const q = query.trim().toLowerCase();
@@ -22,7 +23,7 @@ export function CaseLedger({
     type: String(e.type),
     from: e.from,
     to: e.to,
-    value: relation(e, bn),
+    value: mapRelation(e, t),
     page: e.page,
     quote: e.quote,
   }));
@@ -38,7 +39,7 @@ export function CaseLedger({
             id: "F" + (i + 1),
             date: "",
             type: "finding",
-            from: labels[f.kind][+bn],
+            from: findingText(f.kind, t),
             to: "",
             value: f.path.join(" · "),
             page: src.page,
@@ -59,43 +60,27 @@ export function CaseLedger({
       <div className="trace-toolbar">
         <input
           type="search"
-          aria-label={bn ? "অনুসন্ধান" : "Search records"}
-          placeholder={bn ? "নাম, তারিখ, অঙ্ক" : "Search party, date or amount"}
+          aria-label={t.search}
+          placeholder={t.search}
           value={query}
           onChange={(e) => search(e.target.value)}
         />
         <select
-          aria-label={bn ? "ফিল্টার" : "Filter"}
+          aria-label={t.filter}
           value={type}
           onChange={(e) => filter(e.target.value)}
         >
           {["all", "payment", "bid", "pledge"].map((v, i) => (
             <option key={v} value={v}>
-              {
-                (bn
-                  ? ["সব", "লেনদেন", "দরপত্র", "বন্ধক"]
-                  : ["All records", "Payments", "Bids", "Collateral"])[i]
-              }
+              {[t.all, t.payment, t.bid, t.pledge][i]}
             </option>
           ))}
         </select>
       </div>
-      {timeline && (
-        <p>
-          {bn
-            ? "তারিখ অনুযায়ী সাজানো। তারিখহীন তথ্য শেষে পৃষ্ঠা অনুযায়ী দেখানো হয়েছে।"
-            : "Dated events appear first. Undated records follow in source-page order."}
-        </p>
-      )}
+      {timeline && <p>{mapTip("order", lang)}</p>}
       {!rows.length && (
         <p role="status">
-          {list.length
-            ? bn
-              ? "মিল পাওয়া যায়নি।"
-              : "No matching records."
-            : bn
-              ? "নথিতে সময়ক্রম তৈরির মতো ঘটনা পাওয়া যায়নি।"
-              : "No events could be extracted for a timeline."}{" "}
+          {mapTip("empty", lang)}{" "}
           {list.length > 0 && (
             <button
               onClick={() => {
@@ -103,7 +88,7 @@ export function CaseLedger({
                 filter("all");
               }}
             >
-              {bn ? "ফিল্টার মুছুন" : "Clear filters"}
+              {t.clear}
             </button>
           )}
         </p>
@@ -111,16 +96,17 @@ export function CaseLedger({
       <ol className={timeline ? "audit-line" : "audit-rows"}>
         {rows.map((e) => (
           <li key={e.id}>
-            <time>{e.date || (bn ? "তারিখ নেই" : "Undated")}</time>
+            <time>{e.date || t.undated}</time>
             <div>
               <strong>
-                {e.from} {e.to && <ArrowRight size={15} />} {e.to}
+                <bdi>{e.from}</bdi> {e.to && <ArrowRight size={15} />}{" "}
+                <bdi>{e.to}</bdi>
               </strong>
               <small>
-                {e.id} · {e.value} · {bn ? "পৃষ্ঠা " : "Page "}
+                {e.id} · {e.value} · {t.page + " "}
                 {e.page}
               </small>
-              {timeline && <blockquote>{e.quote}</blockquote>}
+              {timeline && <blockquote dir="auto">{e.quote}</blockquote>}
             </div>
           </li>
         ))}

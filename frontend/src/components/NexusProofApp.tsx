@@ -2042,7 +2042,7 @@ export function NexusProofApp() {
             )}
 
             {step === "result" && caseDetail?.screening && (
-              <DocumentResult key={caseDetail.case_id} detail={caseDetail} bn={bn} reset={handleResetToIntake} />
+              <DocumentResult key={caseDetail.case_id} detail={caseDetail} lang={lang} reset={handleResetToIntake} />
             )}
             {step === "result" && caseDetail && !caseDetail.screening && (
               <motion.section

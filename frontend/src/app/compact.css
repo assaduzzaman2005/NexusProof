@@ -290,3 +290,52 @@
     max-inline-size: 90ch;
   }
 }
+
+/* Dashboard navigation stays distinct from the report tabs. */
+.studio .portfolio-switch {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  width: min(100%, 402px);
+  grid-column: 1 / -1;
+  margin-block: 18px;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #8aa9a0;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 3px 8px #123d3210;
+}
+.studio .portfolio-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #23463f;
+  line-height: 1.4;
+}
+.portfolio-switch svg {
+  flex-shrink: 0;
+}
+.studio .portfolio-switch button:hover {
+  background: #e5f4ec;
+}
+.studio .portfolio-switch button[aria-pressed="true"] {
+  color: white;
+  background: #074e43;
+  box-shadow: 0 2px 4px #07352d24;
+}
+.portfolio-switch button[aria-pressed="true"] svg {
+  color: #95f1cb;
+}
+@media (max-width: 420px) {
+  .studio .portfolio-switch button {
+    gap: 5px;
+    font-size: 14px;
+    padding-inline: 4px;
+  }
+}

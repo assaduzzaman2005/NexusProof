@@ -1,5 +1,7 @@
 "use client";
 import { explanation } from "@/lib/auditText";
+import { mapText, findingText } from "@/lib/mapLocale";
+import { SUPPORTED_LANGUAGES, type Language } from "@/lib/i18n";
 import { CaseLedger } from "./CaseLedger";
 import { CaseWork } from "./CaseWork";
 import { ReportTools } from "./ReportTools";
@@ -339,11 +341,17 @@ export function Portfolio({
           {bn ? "নতুন যাচাই" : "New verification"} <ArrowRight size={17} />
         </button>
       </div>
-      <div className="desk-tabs">
+      <div
+        className="portfolio-switch"
+        role="group"
+        aria-label={bn ? "ড্যাশবোর্ডের বিভাগ" : "Dashboard sections"}
+      >
         <button aria-pressed={!advanced} onClick={() => setAdvanced(false)}>
+          <ClipboardList size={18} aria-hidden="true" />
           {bn ? "আমার যাচাই" : "My checks"}
         </button>
         <button aria-pressed={advanced} onClick={() => setAdvanced(true)}>
+          <Landmark size={18} aria-hidden="true" />
           {bn ? "রেজিস্ট্রি ও কেস" : "Registry & cases"}
         </button>
       </div>
@@ -414,13 +422,23 @@ export function Portfolio({
 
 export function DocumentResult({
   detail,
-  bn,
+  lang,
   reset,
 }: {
   detail: CaseDetail;
-  bn: boolean;
+  lang: Language;
   reset: () => void;
 }) {
+  const bn = lang === "bn";
+  const [changeLanguage, setChangeLanguage] = useState<{
+    app: Language;
+    map: Language;
+  }>();
+  if (changeLanguage && changeLanguage.app !== lang)
+    setChangeLanguage(undefined);
+  const override = changeLanguage?.app === lang ? changeLanguage.map : null;
+  const locale = override ?? lang;
+  const words = mapText[locale];
   const data = detail.screening!;
   const [tab, setTab] = useState(data.links.length ? 2 : 0);
 
@@ -441,9 +459,7 @@ export function DocumentResult({
     };
   }, []);
 
-  const titles = bn
-    ? ["প্রমাণ", "সংযোগ", "ইআর গ্রাফ", "সময়ক্রম"]
-    : ["Evidence", "Links", "ER diagram", "Timeline"];
+  const titles = [words.evidence, words.links, words.diagram, words.timeline];
   const icons = [ClipboardList, Layers, Network, CalendarDays];
   const ordered = data.findings;
   return (
@@ -464,6 +480,7 @@ export function DocumentResult({
           {bn ? "নতুন যাচাই" : "New verification"}
         </button>
         <ReportTools
+          key={lang}
           data={data}
           bn={bn}
           title={detail.title_en}
@@ -518,7 +535,7 @@ export function DocumentResult({
                   });
                 }}
               >
-                {labels[f.kind][+bn]}
+                {findingText(f.kind, words)}
               </button>
             ))}
           </div>
@@ -529,7 +546,32 @@ export function DocumentResult({
             : "Document screening only. No registry confirmation or clearance."}
         </p>
         <ReviewChecks data={data} bn={bn} />
-        <div className="desk-tabs no-print">
+        <div className="map-language no-print">
+          <label>
+            {mapText[lang].language}
+            <select
+              value={override ?? ""}
+              onChange={(e) =>
+                setChangeLanguage(
+                  e.target.value
+                    ? { app: lang, map: e.target.value as Language }
+                    : undefined,
+                )
+              }
+            >
+              <option value="">
+                {bn ? "স্বয়ংক্রিয়" : "Auto"} ·{" "}
+                {SUPPORTED_LANGUAGES.find((x) => x.code === lang)?.nativeName}
+              </option>
+              {SUPPORTED_LANGUAGES.map((x) => (
+                <option key={x.code} value={x.code} lang={x.code}>
+                  {x.nativeName}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="desk-tabs no-print" lang={locale}>
           {[2, 0, 1, 3].map((i) => {
             const t = titles[i];
             const I = icons[i];
@@ -597,9 +639,14 @@ export function DocumentResult({
           </div>
         )}
         {(tab === 1 || tab === 3) && (
-          <CaseLedger key={tab} data={data} timeline={tab === 3} bn={bn} />
+          <CaseLedger
+            key={tab}
+            data={data}
+            timeline={tab === 3}
+            lang={locale}
+          />
         )}
-        {tab === 2 && <MapView data={data} bn={bn} />}
+        {tab === 2 && <MapView data={data} lang={locale} />}
         <small className="hash">SHA-256 · {data.hash}</small>
       </div>
     </section>

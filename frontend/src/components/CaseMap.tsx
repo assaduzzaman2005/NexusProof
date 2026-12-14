@@ -2,7 +2,8 @@
 import { useMemo, useState } from "react";
 import {
   Background,
-  Controls,
+  ReactFlowProvider,
+  useReactFlow,
   ReactFlow,
   MarkerType,
   Position,
@@ -14,6 +15,9 @@ import {
 import {
   Landmark,
   GripHorizontal,
+  Plus,
+  Minus,
+  Maximize,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
@@ -22,16 +26,15 @@ import {
   Fingerprint,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { layout, sheets, short, type Sheet } from "@/lib/caseMap";
 import {
-  layout,
-  role,
-  relation,
-  sheets,
-  guidance,
-  short,
-  type Sheet,
-} from "@/lib/caseMap";
-import { labels } from "@/lib/documentAnalysis";
+  mapTip,
+  mapText,
+  mapRole,
+  mapRelation,
+  findingText,
+} from "@/lib/mapLocale";
+import type { Language } from "@/lib/i18n";
 import type { Screening } from "@/lib/screen";
 import "@xyflow/react/dist/style.css";
 
@@ -65,12 +68,43 @@ function EntityCard({ data: e }: NodeProps<Entity>) {
         {e.role}
         <GripHorizontal size={16} />
       </div>
-      <strong>{short(e.name, 18)}</strong>
+      <strong dir="auto">{e.name}</strong>
     </div>
   );
 }
 const nodeTypes = { entity: EntityCard };
-function Canvas({ d, s, bn }: { d: Screening; s: Sheet; bn: boolean }) {
+function MapZoom({ lang }: { lang: Language }) {
+  const { zoomIn, zoomOut, fitView } = useReactFlow();
+  const t = mapText[lang];
+  return (
+    <div className="map-zoom" dir="ltr">
+      <button
+        aria-label={t.zoomOut}
+        title={t.zoomOut}
+        onClick={() => void zoomOut()}
+      >
+        <Minus size={17} />
+      </button>
+      <button
+        aria-label={t.zoomIn}
+        title={t.zoomIn}
+        onClick={() => void zoomIn()}
+      >
+        <Plus size={17} />
+      </button>
+      <button
+        onClick={() =>
+          void fitView({ padding: 0.12, minZoom: 0.0005, maxZoom: 1.18 })
+        }
+      >
+        <Maximize size={16} />
+        {t.fit}
+      </button>
+    </div>
+  );
+}
+function Canvas({ d, s, lang }: { d: Screening; s: Sheet; lang: Language }) {
+  const t = mapText[lang];
   const { links, names, coords } = useMemo(() => {
     const view = layout(d, s);
     if (window.innerWidth < 640) {
@@ -107,7 +141,7 @@ function Canvas({ d, s, bn }: { d: Screening; s: Sheet; bn: boolean }) {
         data: {
           index: i,
           name,
-          role: role(name, links, bn),
+          role: mapRole(name, links, t),
           active: false,
           type:
             item.type === "pledge" && item.from === name
@@ -154,7 +188,7 @@ function Canvas({ d, s, bn }: { d: Screening; s: Sheet; bn: boolean }) {
       sourceHandle: sides[side],
       targetHandle: sides[opposite ? side : (side + 2) % 4],
       type: opposite ? "default" : "straight",
-      label: "#" + (s.ids[i] + 1) + " · " + short(relation(e, bn), 16),
+      label: "#" + (s.ids[i] + 1) + " · " + short(mapRelation(e, t), 16),
       labelStyle: { fontSize: 14, fontWeight: 600, fill: color },
       labelBgPadding: [9, 6] as [number, number],
       labelBgBorderRadius: 7,
@@ -167,53 +201,57 @@ function Canvas({ d, s, bn }: { d: Screening; s: Sheet; bn: boolean }) {
   });
   return (
     <>
-      <div className="relation-canvas" dir="ltr">
-        <ReactFlow
-          nodeTypes={nodeTypes}
-          nodes={nodes.map((n) => ({
-            ...n,
-            data: {
-              ...n.data,
-              role: role(n.data.name, links, bn),
-              active: [l.from, l.to].includes(n.data.name),
-            },
-          }))}
-          edges={edges}
-          onNodesChange={change}
-          onEdgeClick={(_, e) => pick(+e.id)}
-          onNodeClick={(_, node) => {
-            const options = links
-              .map((e, i) => ([e.from, e.to].includes(node.data.name) ? i : -1))
-              .filter((i) => i >= 0);
-            pick(options[(options.indexOf(picked) + 1) % options.length]);
-          }}
-          fitView
-          fitViewOptions={{ padding: 0.12, minZoom: 0.0005, maxZoom: 1.18 }}
-          minZoom={0.0005}
-          maxZoom={2}
-          nodesConnectable={false}
-          deleteKeyCode={null}
-          zoomOnScroll={false}
-          preventScrolling={false}
-          panOnScroll={false}
-          zoomOnDoubleClick={false}
-          zoomActivationKeyCode={null}
-          zoomOnPinch={false}
-        >
-          <Background gap={20} color="#bdcec7" />
-          <Controls showInteractive={false} />
-        </ReactFlow>
-      </div>
+      <ReactFlowProvider>
+        <div className="relation-canvas" dir="ltr">
+          <ReactFlow
+            nodeTypes={nodeTypes}
+            nodes={nodes.map((n) => ({
+              ...n,
+              data: {
+                ...n.data,
+                role: mapRole(n.data.name, links, t),
+                active: [l.from, l.to].includes(n.data.name),
+              },
+            }))}
+            edges={edges}
+            onNodesChange={change}
+            onEdgeClick={(_, e) => pick(+e.id)}
+            onNodeClick={(_, node) => {
+              const options = links
+                .map((e, i) =>
+                  [e.from, e.to].includes(node.data.name) ? i : -1,
+                )
+                .filter((i) => i >= 0);
+              pick(options[(options.indexOf(picked) + 1) % options.length]);
+            }}
+            fitView
+            fitViewOptions={{ padding: 0.12, minZoom: 0.0005, maxZoom: 1.18 }}
+            minZoom={0.0005}
+            maxZoom={2}
+            nodesConnectable={false}
+            deleteKeyCode={null}
+            zoomOnScroll={false}
+            preventScrolling={false}
+            panOnScroll={false}
+            zoomOnDoubleClick={false}
+            zoomActivationKeyCode={null}
+            zoomOnPinch={false}
+          >
+            <Background gap={20} color="#bdcec7" />
+          </ReactFlow>
+        </div>
+        <MapZoom lang={lang} />
+      </ReactFlowProvider>
       {links.length > 8 ? (
         <select
           className="edge-picker"
-          aria-label={bn ? "সংযোগ বাছুন" : "Select connection"}
+          aria-label={t.select}
           value={picked}
           onChange={(e) => pick(+e.target.value)}
         >
           {links.map((e, i) => (
             <option key={i} value={i}>
-              #{s.ids[i] + 1} · {e.from} → {e.to} · {relation(e, bn)}
+              #{s.ids[i] + 1} · {e.from} → {e.to} · {mapRelation(e, t)}
             </option>
           ))}
         </select>
@@ -221,7 +259,7 @@ function Canvas({ d, s, bn }: { d: Screening; s: Sheet; bn: boolean }) {
         <div className="trace-choices">
           {links.map((e, i) => (
             <button key={i} aria-pressed={picked === i} onClick={() => pick(i)}>
-              #{s.ids[i] + 1} · {relation(e, bn)}
+              #{s.ids[i] + 1} · {mapRelation(e, t)}
             </button>
           ))}
         </div>
@@ -234,25 +272,28 @@ function Canvas({ d, s, bn }: { d: Screening; s: Sheet; bn: boolean }) {
         transition={{ type: "spring", stiffness: 300, damping: 26 }}
         aria-live="polite"
       >
-        <strong>
-          {l.from} <ArrowRight size={16} /> {l.to}
+        <strong dir="ltr">
+          <bdi>{l.from}</bdi> <ArrowRight size={16} /> <bdi>{l.to}</bdi>
         </strong>
         <small>
-          {bn ? "পৃষ্ঠা " : "Page "}
+          {t.page + " "}
           {l.page} {l.date && " · " + l.date} · #{s.ids[picked] + 1}
         </small>
-        <blockquote>{l.quote}</blockquote>
+        <blockquote dir="auto">{l.quote}</blockquote>
       </motion.div>
     </>
   );
 }
 export default function CaseMap({
   data: d,
-  bn,
+  lang,
 }: {
   data: Screening;
-  bn: boolean;
+  lang: Language;
 }) {
+  const t = mapText[lang];
+  const filters = [t.all, t.review, t.payment, t.bid, t.pledge];
+  const views = [t.focus, t.graph, t.steps];
   const [filter, filterBy] = useState("all");
   const [mode, setMode] = useState("focus");
   const [full, toggle] = useState(false);
@@ -279,11 +320,12 @@ export default function CaseMap({
   }, [d, filter, mode]);
   const [index, set] = useState(0);
   const s = groups[index];
-  const label = (a: Sheet) =>
-    a.kind ? labels[a.kind][+bn] : bn ? "অন্যান্য সংযোগ" : "Other links";
+  const label = (a: Sheet) => (a.kind ? findingText(a.kind, t) : t.other);
   return (
     <div
       className="case-map"
+      lang={lang}
+      dir={lang === "ar" ? "rtl" : "ltr"}
       data-full={full}
       onKeyDown={(e) => {
         if (e.key === "Escape") toggle(false);
@@ -291,7 +333,7 @@ export default function CaseMap({
     >
       <div className="map-tools">
         <div>
-          <strong>{bn ? "ভিউ" : "View"}</strong>
+          <strong>{t.view}</strong>
           {["focus", "graph", "steps"].map((m, i) => (
             <button
               key={m}
@@ -302,11 +344,7 @@ export default function CaseMap({
                 set(0);
               }}
             >
-              {
-                (bn
-                  ? ["কেসের পথ", "পুরো নেটওয়ার্ক", "ধাপে ধাপে"]
-                  : ["Case paths", "Full network", "Step by step"])[i]
-              }
+              {views[i]}
             </button>
           ))}
           <button
@@ -316,20 +354,14 @@ export default function CaseMap({
               set(0);
             }}
           >
-            {bn ? "রিসেট" : "Reset layout"}
+            {t.reset}
           </button>
           <button aria-pressed={full} onClick={() => toggle(!full)}>
-            {full
-              ? bn
-                ? "বন্ধ"
-                : "Exit full screen"
-              : bn
-                ? "বড় করুন"
-                : "Full screen"}
+            {full ? t.exit : t.full}
           </button>
         </div>
         <div>
-          <strong>{bn ? "ফিল্টার" : "Filter"}</strong>
+          <strong>{t.filter}</strong>
           {["all", "review", "payment", "bid", "pledge"].map((k, i) => (
             <button
               key={k}
@@ -339,13 +371,7 @@ export default function CaseMap({
                 set(0);
               }}
             >
-              {
-                (bn
-                  ? ["সব", "পর্যালোচনা", "লেনদেন", "দরপত্র", "বন্ধক"]
-                  : ["All", "Needs review", "Payments", "Bids", "Collateral"])[
-                  i
-                ]
-              }
+              {filters[i]}
             </button>
           ))}
         </div>
@@ -357,37 +383,14 @@ export default function CaseMap({
       >
         <strong>
           {
-            (bn
-              ? {
-                  all: "সব",
-                  review: "পর্যালোচনা",
-                  payment: "লেনদেন",
-                  bid: "দরপত্র",
-                  pledge: "বন্ধক",
-                }
-              : {
-                  all: "All",
-                  review: "Needs review",
-                  payment: "Payments",
-                  bid: "Bids",
-                  pledge: "Collateral",
-                })[filter as "all"]
+            filters[
+              ["all", "review", "payment", "bid", "pledge"].indexOf(filter)
+            ]
           }
         </strong>
         <span>
           {new Set(groups.flatMap((g) => g.ids)).size} / {d.links.length}{" "}
-          {bn ? "সংযোগ" : "links"} ·{" "}
-          {mode === "graph"
-            ? bn
-              ? "এক ক্যানভাসে"
-              : "One canvas"
-            : mode === "steps"
-              ? bn
-                ? "তালিকা"
-                : "Step list"
-              : bn
-                ? "কেসের পথ"
-                : "Case paths"}
+          {t.links} · {views[["focus", "graph", "steps"].indexOf(mode)]}
         </span>
         {filter !== "all" && (
           <button
@@ -396,20 +399,18 @@ export default function CaseMap({
               set(0);
             }}
           >
-            {bn ? "ফিল্টার মুছুন" : "Clear filter"}
+            {t.clear}
           </button>
         )}
       </div>
       {!s ? (
-        <p role="status">
-          {bn ? "এই ফিল্টারে সংযোগ নেই।" : "No links match this filter."}
-        </p>
+        <p role="status">{t.empty}</p>
       ) : (
         <>
           {mode !== "graph" && (
             <div className="trace-toolbar">
               <select
-                aria-label={bn ? "মানচিত্র" : "Relationship map"}
+                aria-label={t.map}
                 value={index}
                 onChange={(e) => set(+e.target.value)}
               >
@@ -418,7 +419,7 @@ export default function CaseMap({
                     {i + 1}/{groups.length} ·{" "}
                     {mode === "focus"
                       ? label(a)
-                      : (bn ? "সংযোগ" : "Links") +
+                      : t.links +
                         " " +
                         (i * 36 + 1) +
                         "–" +
@@ -428,14 +429,14 @@ export default function CaseMap({
                 ))}
               </select>
               <button
-                aria-label={bn ? "আগের" : "Previous map"}
+                aria-label={t.prev}
                 disabled={!index}
                 onClick={() => set(index - 1)}
               >
                 <ChevronLeft />
               </button>
               <button
-                aria-label={bn ? "পরবর্তী" : "Next map"}
+                aria-label={t.next}
                 disabled={index === groups.length - 1}
                 onClick={() => set(index + 1)}
               >
@@ -443,7 +444,7 @@ export default function CaseMap({
               </button>
             </div>
           )}
-          {s.kind && <p>{guidance[s.kind][+bn]}</p>}
+          {s.kind && <p>{mapTip(s.kind, lang)}</p>}
           {mode === "steps" ? (
             <ol className="steps">
               {s.ids.map((id) => {
@@ -454,10 +455,10 @@ export default function CaseMap({
                       #{id + 1} · {e.from} → {e.to}
                     </strong>
                     <div>
-                      {relation(e, bn)} · {e.date} {bn ? "পৃষ্ঠা " : "p. "}
+                      {mapRelation(e, t)} · {e.date} {t.page + " "}
                       {e.page}
                     </div>
-                    <blockquote>{e.quote}</blockquote>
+                    <blockquote dir="auto">{e.quote}</blockquote>
                   </li>
                 );
               })}
@@ -467,7 +468,7 @@ export default function CaseMap({
               key={[index, mode, filter, reset, full].join("-")}
               d={d}
               s={s}
-              bn={bn}
+              lang={lang}
             />
           )}
         </>

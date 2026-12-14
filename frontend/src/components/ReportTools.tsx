@@ -7,11 +7,12 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 
 export function ReportTools(input: ReportInput) {
   const { bn, id } = input;
+  const [reportBn, setReportBn] = useState(bn);
   const [file, setFile] = useState<Blob>();
   const [busy, working] = useState(false),
     [error, fail] = useState(false);
   const cached = useRef<{ key: string; pdf: Blob } | null>(null);
-  const name = "NexusProof-" + id + "-" + (bn ? "bn" : "en") + ".pdf";
+  const name = "NexusProof-" + id + "-" + (reportBn ? "bn" : "en") + ".pdf";
   function download(pdf: Blob) {
     const link = document.createElement("a");
     link.download = name;
@@ -29,7 +30,9 @@ export function ReportTools(input: ReportInput) {
       const pdf =
         cached.current?.key === key
           ? cached.current.pdf
-          : await (await import("@/lib/auditPdf")).auditPdf(input);
+          : await (
+              await import("@/lib/auditPdf")
+            ).auditPdf({ ...input, bn: reportBn });
       cached.current = { key, pdf };
       if (preview) setFile(pdf);
       else download(pdf);
@@ -41,6 +44,22 @@ export function ReportTools(input: ReportInput) {
   }
   return (
     <div className="report-tools">
+      <label className="pdf-language">
+        {bn ? "PDF ভাষা" : "PDF"}
+        <select
+          disabled={busy}
+          value={reportBn ? "bn" : "en"}
+          aria-label={bn ? "রিপোর্টের ভাষা" : "PDF language"}
+          onChange={(e) => setReportBn(e.target.value === "bn")}
+        >
+          <option value="en" lang="en">
+            English
+          </option>
+          <option value="bn" lang="bn">
+            বাংলা
+          </option>
+        </select>
+      </label>
       <button disabled={busy} onClick={() => prepare(true)}>
         <FileSearch size={17} />
         {bn ? "PDF দেখুন" : "View PDF"}

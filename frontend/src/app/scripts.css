@@ -1,0 +1,142 @@
+/* Keep complex scripts shaped even inside a different UI language. */
+:root {
+  --evidence-font:
+    var(--font-sans), var(--font-bn), "Noto Sans Devanagari Variable",
+    "Noto Sans Arabic Variable", "Noto Sans SC Variable",
+    "Noto Sans JP Variable", sans-serif;
+}
+:root:lang(ja),
+[lang="ja"] {
+  --evidence-font:
+    var(--font-sans), var(--font-bn), "Noto Sans Devanagari Variable",
+    "Noto Sans Arabic Variable", "Noto Sans JP Variable",
+    "Noto Sans SC Variable", sans-serif;
+}
+.studio,
+.studio .desk :is(input, textarea, select, option, blockquote),
+.studio
+  .doc-result
+  :is(button, span, select, li, strong, bdi, small, div, h1, p),
+.case-paper,
+.case-paper[lang="bn"],
+.case-paper svg text,
+.pdf-reader,
+.studio .react-flow,
+.studio .react-flow__edge-text,
+.studio [lang] {
+  font-family: var(--evidence-font);
+  letter-spacing: normal;
+}
+.studio
+  :is(
+    input,
+    textarea,
+    blockquote,
+    .entity-card,
+    .trace-source,
+    .react-flow__edge-text,
+    .manual-input pre,
+    .case-map strong
+  ) {
+  font-family: var(--evidence-font);
+  letter-spacing: normal;
+  word-break: normal;
+}
+.studio .doc-result .entity-card strong {
+  line-height: 1.65;
+  padding: 6px 10px;
+  font-size: 15px;
+}
+.studio .doc-result .entity-card div:not(.react-flow__handle) {
+  line-height: 1.6;
+  font-size: 13px;
+  padding: 6px 9px;
+  gap: 5px;
+}
+.studio .case-map :is(p, blockquote, button, select),
+.studio .desk-tabs button {
+  line-height: 1.65;
+}
+.studio .doc-result :is(.map-language, .pdf-language) select {
+  padding: 6px 8px;
+  min-height: 38px;
+  color: #153f37;
+  border: 1px solid #9ab7ad;
+  border-radius: 9px;
+  background: white;
+  font-size: 14px;
+}
+.map-language label,
+.pdf-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #264f47;
+  font-size: 14px;
+  font-weight: 600;
+}
+.map-language {
+  margin-top: 14px;
+}
+@media (min-width: 960px) {
+  .map-language {
+    float: inline-end;
+    position: relative;
+    z-index: 1;
+    margin-inline-start: 12px;
+  }
+}
+.studio .report-tools {
+  flex-wrap: wrap;
+}
+.studio .case-map:lang(ar) .trace-toolbar button svg {
+  transform: scaleX(-1);
+}
+.studio .doc-result blockquote {
+  unicode-bidi: plaintext;
+  line-height: 1.8;
+}
+.studio .doc-result .react-flow__edge-text {
+  font-family: var(--evidence-font);
+  letter-spacing: normal;
+}
+.studio
+  :is(.desk, .hero-stage):is(:lang(hi), :lang(ar))
+  :is(h1, h2, button, summary, span, input, textarea, p) {
+  font-family: var(--evidence-font);
+  letter-spacing: normal;
+  line-height: 1.65;
+}
+.studio .desk :is(.audit-line, .audit-rows) strong {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.studio .map-zoom {
+  display: flex;
+  gap: 5px;
+  justify-content: flex-end;
+  margin: 0 0 10px;
+}
+.studio .map-zoom button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  min-height: 38px;
+  gap: 7px;
+  padding: 4px 10px;
+  color: #134f46;
+  background: white;
+  border: 1px solid #96b8ad;
+  border-radius: 10px;
+}
+.studio .map-zoom button:hover {
+  background: #e5f6ef;
+}
+.studio .case-map .trace-source strong {
+  flex-wrap: wrap;
+}
+.studio .case-map .trace-source bdi {
+  overflow-wrap: anywhere;
+}
