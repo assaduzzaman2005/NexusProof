@@ -1670,57 +1670,126 @@ export function NexusProofApp() {
                   <div className="sample-pdf-card" role="region" aria-label={bn?"স্যাম্পল পিডিএফ":"Sample PDF"}>
                     <div className="sample-pdf-head">
                       <FileText size={15} aria-hidden />
-                      <span>{bn ? "স্যাম্পল পিডিএফ" : "Sample PDF"}</span>
+                      <span>{bn ? "Sample PDF (কোনটি কী যাচাই করে)" : "Sample PDFs by Workflow"}</span>
                     </div>
-                    <div className="sample-pdf-list">
+                    <div className="space-y-2.5 px-1 py-1">
                       {[
                         {
-                          file: "01_Forensic_Audit_Circular_Money_Loop_Case4.pdf",
-                          en: "01 · Circular Money Loop",
-                          bn: "০১ · চক্রাকার লেনদেন",
+                          mission: "forensic_audit",
+                          groupEn: "1. Forensic Audit",
+                          groupBn: "১. Forensic Audit (ফরেনসিক অডিট)",
+                          items: [
+                            {
+                              file: "01_Forensic_Audit_Circular_Money_Loop_Case4.pdf",
+                              en: "01 · Circular Money Loop",
+                              bn: "01 · Circular Money Loop",
+                              descEn: "Checks circular payment loops & shared bidder IP",
+                              descBn: "চক্রাকার পেমেন্ট লুপ ও একই বিড IP যাচাই করে",
+                            },
+                            {
+                              file: "02_Forensic_Audit_Benign_Refund_Loop_No_Fraud.pdf",
+                              en: "02 · Benign Refund Loop",
+                              bn: "02 · Benign Refund Loop",
+                              descEn: "Distinguishes valid goods-return refund from fraud",
+                              descBn: "বৈধ রিফান্ড বনাম ফ্রড লুপ পার্থক্য যাচাই করে",
+                            },
+                            {
+                              file: "07_Human_Review_Fuzzy_Name_87pct_Missing_NID_Hold.pdf",
+                              en: "07 · Missing NID Hold",
+                              bn: "07 · Missing NID Hold",
+                              descEn: "Holds 87% fuzzy name match (missing NID) for Human Verification",
+                              descBn: "87% নামের মিল ও NID না থাকায় Human Verification হোল্ড করে",
+                            },
+                          ],
                         },
                         {
-                          file: "02_Forensic_Audit_Benign_Refund_Loop_No_Fraud.pdf",
-                          en: "02 · Benign Refund Loop",
-                          bn: "০২ · সাধারণ রিফান্ড",
+                          mission: "pre_award_clearance",
+                          groupEn: "2. Pre-Award Document Check",
+                          groupBn: "২. Document Check (নথিপত্র যাচাই)",
+                          items: [
+                            {
+                              file: "03_Pre_Award_1Min_Syndicate_Dormant_Shell_Alert.pdf",
+                              en: "03 · Syndicate Shell Alert",
+                              bn: "03 · Syndicate Shell Alert",
+                              descEn: "Checks shared IP/address & shell bidder overlap",
+                              descBn: "প্রতিযোগী দরদাতাদের শেয়ার্ড IP/ঠিকানা ও শেল কোম্পানি যাচাই করে",
+                            },
+                            {
+                              file: "04_Pre_Award_1Min_Clean_Vendor_Green_NOC.pdf",
+                              en: "04 · Clean Vendor NOC",
+                              bn: "04 · Clean Vendor NOC",
+                              descEn: "Verifies clean vendor registration & NOC consistency",
+                              descBn: "ভেন্ডর রেজিস্ট্রেশন ও ক্লিন NOC সামঞ্জস্য যাচাই করে",
+                            },
+                          ],
                         },
                         {
-                          file: "03_Pre_Award_1Min_Syndicate_Dormant_Shell_Alert.pdf",
-                          en: "03 · Syndicate Shell Alert",
-                          bn: "০৩ · শেল-কোম্পানি সতর্কতা",
+                          mission: "pension_prl",
+                          groupEn: "3. Pension & Pending NOC",
+                          groupBn: "৩. Pension & NOC (পেনশন ও NOC)",
+                          items: [
+                            {
+                              file: "05_Pension_PRL_1Min_NOC_Clean_Officer.pdf",
+                              en: "05 · Pension PRL NOC",
+                              bn: "05 · Pension PRL NOC",
+                              descEn: "Verifies officer identity, service record & PRL NOC",
+                              descBn: "কর্মকর্তার পরিচয়, সার্ভিস রেকর্ড ও PRL NOC যাচাই করে",
+                            },
+                          ],
                         },
                         {
-                          file: "04_Pre_Award_1Min_Clean_Vendor_Green_NOC.pdf",
-                          en: "04 · Clean Vendor NOC",
-                          bn: "০৪ · ক্লিন ভেন্ডর NOC",
+                          mission: "subsidy_collateral",
+                          groupEn: "4. Collateral & Data Analysis",
+                          groupBn: "৪. Collateral & Data Analysis (জামানত ও ডেটা বিশ্লেষণ)",
+                          items: [
+                            {
+                              file: "06_Subsidy_Collateral_Double_Pledge_and_Deceased_Signatory.pdf",
+                              en: "06 · Double Pledge & Date",
+                              bn: "06 · Double Pledge & Date",
+                              descEn: "Checks double-pledged collateral & post-mortem date conflict",
+                              descBn: "একই সম্পত্তিতে দ্বৈত বন্ধক ও মৃত্যুর পর স্বাক্ষরের তারিখ যাচাই করে",
+                            },
+                          ],
                         },
-                        {
-                          file: "05_Pension_PRL_1Min_NOC_Clean_Officer.pdf",
-                          en: "05 · Pension PRL NOC",
-                          bn: "০৫ · পেনশন PRL NOC",
-                        },
-                        {
-                          file: "06_Subsidy_Collateral_Double_Pledge_and_Deceased_Signatory.pdf",
-                          en: "06 · Double Pledge & Date",
-                          bn: "০৬ · দ্বৈত বন্ধক ও তারিখ",
-                        },
-                        {
-                          file: "07_Human_Review_Fuzzy_Name_87pct_Missing_NID_Hold.pdf",
-                          en: "07 · Missing NID Hold",
-                          bn: "০৭ · NID অনুপস্থিত",
-                        },
-                      ].map((item) => (
-                        <button
-                          key={item.file}
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() => handleRunSamplePdf(item.file)}
-                          title={item.file}
-                        >
-                          <span>{bn ? item.bn : item.en}</span>
-                          <ArrowRight size={13} aria-hidden />
-                        </button>
-                      ))}
+                      ].map((group) => {
+                        const activeGroup = policy.mission === group.mission;
+                        return (
+                          <div
+                            key={group.mission}
+                            className={`rounded-xl border p-1.5 transition-colors ${
+                              activeGroup
+                                ? "border-[#9ecdb8] bg-[#f3fbf7]"
+                                : "border-[#e7efe9] bg-[#fbfdfb]"
+                            }`}
+                          >
+                            <div className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-[#006957]">
+                              {bn ? group.groupBn : group.groupEn}
+                            </div>
+                            <div className="sample-pdf-list">
+                              {group.items.map((item) => (
+                                <button
+                                  key={item.file}
+                                  type="button"
+                                  disabled={isSubmitting}
+                                  onClick={() => handleRunSamplePdf(item.file)}
+                                  title={item.file}
+                                  className="!items-start"
+                                >
+                                  <span className="flex flex-col text-left">
+                                    <span className="font-semibold text-[#132e29]">
+                                      {bn ? item.bn : item.en}
+                                    </span>
+                                    <span className="mt-0.5 text-[11px] font-normal text-[#4f6661] leading-snug">
+                                      {bn ? item.descBn : item.descEn}
+                                    </span>
+                                  </span>
+                                  <ArrowRight size={13} className="mt-1" aria-hidden />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
