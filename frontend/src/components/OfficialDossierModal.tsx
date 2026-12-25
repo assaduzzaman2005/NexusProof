@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
+
+const DossierErCanvas = dynamic(
+  () => import("./KnowledgeGraphCanvas").then((m) => m.KnowledgeGraphCanvas),
+  { ssr: false }
+);
 import {
   AlertCircle,
   ArrowRight,
@@ -1121,6 +1127,26 @@ export function OfficialDossierModal({
                     {t.dossierLinksWord}
                   </span>
                 </div>
+
+                {/* Live Visual ER Diagram Canvas */}
+                {erData.nodes.length > 0 && (
+                  <div className="rounded-xl border border-[#DCE3F1] bg-white p-2">
+                    <DossierErCanvas
+                      graph={{
+                        nodes: erData.nodes,
+                        edges: erData.edges,
+                        total_nodes_in_graph: erData.nodes.length,
+                        total_edges_in_graph: erData.edges.length,
+                        filtered_nodes_count: erData.nodes.length,
+                        filtered_edges_count: erData.edges.length,
+                        applied_filters: {},
+                      }}
+                      selectedCaseId={caseDetail.case_id}
+                      lang={lang}
+                      maskPii={maskPii}
+                    />
+                  </div>
+                )}
 
                 {/* Colorful ER Entity Cards Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
