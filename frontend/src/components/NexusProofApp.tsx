@@ -248,16 +248,16 @@ function DbOptionIcon({ dbId }: { dbId: string }) {
 const DEFAULT_CIRCULAR_MONEY_LOOP_TITLE =
   "01_Forensic_Audit_Circular_Money_Loop_Case4";
 
-const DEFAULT_CIRCULAR_MONEY_LOOP_TEXT = `NEXUSPROOF DEMO TEST DOCUMENT
-OFFICIAL AUDIT REFERRAL BRIEF — CIRCULAR FINANCIAL FLOW (CASE 4)
-Contract ID: CNT-2025-0004 | Tender: EGP-TND-2025-0004 | Agency: Bangladesh Water Development Board (BWDB, AG-005)
-Project: Canal Excavation & Embankment Protection Infrastructure Works (Lot-BWDB-14).
-Award Amount: BDT 11,85,00,000 (11.85 Crore) awarded on 2025-03-18 to Delta Infrastructure Development Ltd. (COMP-0006, Reg C-160006/2018, BIN 006192837-0101).
-Decision Official: Enayet Sikder (PER-0015, NID 1991551196). Prime Managing Director: Nazmul Huda Sikder (PER-0008, NID 1979661008).
-Observed BFIU Clearing Trail (RTGS): On 2025-04-10 Delta Infrastructure Development Ltd. (COMP-0006) transferred BDT 3,80,00,000 (TX-2025-00007) to Vanguard Engineering Solutions Ltd. (COMP-0007, Reg C-177007/2020, MD Zahidul Alam Bhuiyan PER-0009).
-On 2025-04-14 Vanguard Engineering Solutions Ltd. (COMP-0007) transferred BDT 3,45,00,000 (TX-2025-00008) to Orbit Consultancy & Holdings Ltd. (COMP-0008, Reg C-201008/2023).
-On 2025-04-18 Orbit Consultancy & Holdings Ltd. (COMP-0008) transferred BDT 3,32,00,000 (TX-2025-00009) back to Delta Infrastructure Development Ltd. (COMP-0006).
-Extended Intelligence Notes: Customs Bill of Lading BL-CGP-2025-9311 (HS 8429.52) shows +156% unit price deviation; e-GP Bid IP 103.112.44.19 shared between COMP-0006 and COMP-0008 with 45 kWh/mo meter draw.`;
+const DEFAULT_CIRCULAR_MONEY_LOOP_TEXT = `   NEXUSPROOF   FIELD   INTAKE   NOTE   ---   UNFORMATTED   RAW   TEXT
+  Contract:   CNT-2025-0004   |   Tender:   EGP-TND-2025-0004      Agency:   Bangladesh Water Development Board   (BWDB,   AG-005)
+Project:    Canal Excavation & Embankment Protection Works   (Lot-BWDB-14)   ...   Award:   BDT 11,85,00,000   on   2025-03-18   to   Delta Infrastructure Development Ltd.   (COMP-0006,   Reg C-160006/2018,   BIN 006192837-0101).
+   Official:   Enayet Sikder   (PER-0015,   NID 1991551196)     MD:   Nazmul Huda Sikder   (PER-0008,   NID 1979661008).
+
+  [RTGS   Clearing   Log]     On   2025-04-10    Delta Infrastructure Development Ltd.   (COMP-0006)    transferred    BDT 3,80,00,000    (TX-2025-00007)    to    Vanguard Engineering Solutions Ltd.   (COMP-0007,   Reg C-177007/2020,   MD Zahidul Alam Bhuiyan PER-0009).
+On   2025-04-14     Vanguard Engineering Solutions Ltd.   (COMP-0007)   transferred     BDT 3,45,00,000   (TX-2025-00008)   to   Orbit Consultancy & Holdings Ltd.   (COMP-0008,   Reg C-201008/2023).
+   On   2025-04-18   Orbit Consultancy & Holdings Ltd.   (COMP-0008)   transferred     BDT 3,32,00,000   (TX-2025-00009)   back   to   Delta Infrastructure Development Ltd.   (COMP-0006).
+
+  Misc   Notes:   Customs   BL-CGP-2025-9311   (HS 8429.52)   +156%   unit   price   deviation   ;;;   e-GP   Bid   IP   103.112.44.19   shared   between   COMP-0006   and   COMP-0008   (45 kWh/mo   meter   draw).`;
 
 export function NexusProofApp() {
   const [scanLanguage, setScanLanguage] = useState<Language | "auto" | "">("");
