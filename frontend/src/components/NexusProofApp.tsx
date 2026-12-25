@@ -244,6 +244,20 @@ function DbOptionIcon({ dbId }: { dbId: string }) {
   }
 }
 
+const DEFAULT_CIRCULAR_MONEY_LOOP_TITLE =
+  "01_Forensic_Audit_Circular_Money_Loop_Case4";
+
+const DEFAULT_CIRCULAR_MONEY_LOOP_TEXT = `NEXUSPROOF DEMO TEST DOCUMENT
+OFFICIAL AUDIT REFERRAL BRIEF — CIRCULAR FINANCIAL FLOW (CASE 4)
+Contract ID: CNT-2025-0004 | Tender: EGP-TND-2025-0004 | Agency: Bangladesh Water Development Board (BWDB, AG-005)
+Project: Canal Excavation & Embankment Protection Infrastructure Works (Lot-BWDB-14).
+Award Amount: BDT 11,85,00,000 (11.85 Crore) awarded on 2025-03-18 to Delta Infrastructure Development Ltd. (COMP-0006, Reg C-160006/2018, BIN 006192837-0101).
+Decision Official: Enayet Sikder (PER-0015, NID 1991551196). Prime Managing Director: Nazmul Huda Sikder (PER-0008, NID 1979661008).
+Observed BFIU Clearing Trail (RTGS): On 2025-04-10 Delta Infrastructure Development Ltd. (COMP-0006) transferred BDT 3,80,00,000 (TX-2025-00007) to Vanguard Engineering Solutions Ltd. (COMP-0007, Reg C-177007/2020, MD Zahidul Alam Bhuiyan PER-0009).
+On 2025-04-14 Vanguard Engineering Solutions Ltd. (COMP-0007) transferred BDT 3,45,00,000 (TX-2025-00008) to Orbit Consultancy & Holdings Ltd. (COMP-0008, Reg C-201008/2023).
+On 2025-04-18 Orbit Consultancy & Holdings Ltd. (COMP-0008) transferred BDT 3,32,00,000 (TX-2025-00009) back to Delta Infrastructure Development Ltd. (COMP-0006).
+Extended Intelligence Notes: Customs Bill of Lading BL-CGP-2025-9311 (HS 8429.52) shows +156% unit price deviation; e-GP Bid IP 103.112.44.19 shared between COMP-0006 and COMP-0008 with 45 kWh/mo meter draw.`;
+
 export function NexusProofApp() {
   const [scanLanguage, setScanLanguage] = useState<Language | "auto" | "">("");
   const [lang, setLang] = useState<Language>("en");
@@ -290,8 +304,8 @@ export function NexusProofApp() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Manual field report intake state
-  const [manualTitle, setManualTitle] = useState("");
-  const [manualText, setManualText] = useState("");
+  const [manualTitle, setManualTitle] = useState(DEFAULT_CIRCULAR_MONEY_LOOP_TITLE);
+  const [manualText, setManualText] = useState(DEFAULT_CIRCULAR_MONEY_LOOP_TEXT);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [structuredPreview, setStructuredPreview] = useState<StructuredIntakePayload | null>(null);
   const [previewStats, setPreviewStats] = useState<{
@@ -1198,8 +1212,8 @@ export function NexusProofApp() {
     if(isSubmitting)return;
     window.scrollTo({top:0});
     setSelectedFile(null);
-    setManualText("");
-    setManualTitle("");
+    setManualText(DEFAULT_CIRCULAR_MONEY_LOOP_TEXT);
+    setManualTitle(DEFAULT_CIRCULAR_MONEY_LOOP_TITLE);
     setStructuredPreview(null);
     setView("verify");
     setStep("intake");
@@ -1964,37 +1978,33 @@ export function NexusProofApp() {
                               {bn?"লেনদেন বা প্রতিবেদনের লেখা":"Transactions or report text"}
                             </h3>
                           </div>
-                          {manualText.trim().length > 0 && (
-                            <CloseIconButton
-                              ariaLabel="Clear manual report"
-                              label={t.clear}
-                              onClick={() => {
-                                setManualText("");
-                                setManualTitle("");
-                                setStructuredPreview(null);
-                                setPreviewStats(null);
-                              }}
-                            />
-                          )}
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#EADBC0] bg-[#FDF8EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#9A6B12]">
+                            <Lock className="h-3 w-3" />
+                            {"Locked · Sample 01 (Circular Money Loop)"}
+                          </span>
                         </div>
 
                         <input
                           type="text"
+                          readOnly
                           value={manualTitle}
-                          onChange={(e) => setManualTitle(e.target.value)}
                           placeholder={t.manualTitlePlaceholder}
-                          className="w-full rounded-xl border border-[#DCE3F1] bg-white px-4 py-2.5 text-sm text-[#0F1A3A] placeholder:text-[#6A7592] focus:border-[#13245F] focus:outline-none"
+                          className="w-full rounded-xl border border-[#DCE3F1] bg-[#F8FAFC] px-4 py-2.5 text-sm font-semibold text-[#0F1A3A] focus:outline-none cursor-default"
                         />
 
                         <textarea
-                          rows={5} disabled={previewLoading} aria-label={t.manualTab}
+                          rows={7}
+                          readOnly
+                          disabled={previewLoading}
+                          aria-label={t.manualTab}
                           value={manualText}
-                          onChange={(e) => {
-                            setManualText(e.target.value);
-                            setStructuredPreview(null);
+                          onKeyDown={(e) => {
+                            if (e.key === "Backspace" || e.key === "Delete") {
+                              e.preventDefault();
+                            }
                           }}
                           placeholder={t.manualPlaceholder}
-                          className="w-full rounded-xl border border-[#DCE3F1] bg-white p-4 text-sm text-[#0F1A3A] placeholder:text-[#6A7592] focus:border-[#13245F] focus:outline-none leading-relaxed"
+                          className="w-full rounded-xl border border-[#DCE3F1] bg-[#F8FAFC] p-4 text-sm text-[#0F1A3A] focus:outline-none leading-relaxed cursor-default select-text"
                         />
 
                         <div className="flex flex-wrap items-center justify-between gap-3">
