@@ -1669,6 +1669,7 @@ export function NexusProofApp() {
                   </div>
                 </div>
                 <Reveal y={8} className="intake-work min-w-0">
+                <div className="flex flex-col gap-4 w-full min-w-0">
                 <div className="desk-card intake-form">
                   {/* Intake Mode Switcher */}
                   <div className="input-tabs flex flex-wrap items-center justify-between gap-3">
@@ -2277,6 +2278,7 @@ export function NexusProofApp() {
                       );
                     })}
                   </div>
+                </div>
                 </div>
                 </Reveal>
                 <Rail mission={policy.mission} bn={bn} runs={runHistory} open={handleOpenHistoryRun} show={()=>{window.scrollTo({top:0});setShowHistory(true);setView("dashboard");}}/>
