@@ -45,6 +45,8 @@ import {
   Check,
   Layers,
   FolderOpen,
+  UserCheck,
+  X,
 } from "lucide-react";
 
 import type { CaseDetail, DatabaseVerificationCard } from "@/lib/types";
@@ -796,6 +798,201 @@ export function DocumentResult({
         />
       </div>
       <AuditRecommendations targets={detail.audit_targets} detail={detail} lang={locale} />
+      <HumanVerificationSection detail={enrichedDetail} bn={bn} />
+    </section>
+  );
+}
+
+function HumanVerificationSection({ detail, bn }: { detail: CaseDetail; bn: boolean }) {
+  const s = detail.screening;
+  if (!s) return null;
+
+  const items: Array<{ id: string; title: string; subtitle: string; page?: number }> = [];
+  s.findings.forEach((f, idx) => {
+    items.push({
+      id: `finding-${f.kind}-${idx}`,
+      title: f.path.join(f.kind === "cycle" ? " → " : " · "),
+      subtitle:
+        f.kind === "cycle"
+          ? bn
+            ? "চক্রাকার পেমেন্ট পাথ (Circular Payment Loop)"
+            : "Circular payment loop detected"
+          : f.kind === "syndicate"
+            ? bn
+              ? "শেয়ার্ড বিড তথ্য / সিন্ডিকেট সংকেত"
+              : "Shared bid attribute / coordination signal"
+            : f.kind === "pledge"
+              ? bn
+                ? "একাধিক বন্ধক দাবি (Double Pledge)"
+                : "Multiple collateral pledge claims"
+              : f.kind === "vital"
+                ? bn
+                  ? "মৃত্যু-পরবর্তী স্বাক্ষর তারিখ বিরোধ"
+                  : "Post-mortem signatory date conflict"
+                : f.kind === "identity"
+                  ? bn
+                    ? "অস্পষ্ট পরিচয় / NID অনুপস্থিত"
+                    : "Ambiguous identity / missing NID"
+                  : bn
+                    ? "বৈধ রিফান্ড লুপ"
+                    : "Documented refund path",
+      page: f.sources[0]?.page,
+    });
+  });
+
+  if (items.length === 0) {
+    (detail.node_details || [])
+      .filter((n) => n.node_type !== "BidAttribute")
+      .slice(0, 4)
+      .forEach((n) => {
+        items.push({
+          id: `node-${n.node_id}`,
+          title: n.label_en || n.node_id,
+          subtitle: bn ? "নথিভুক্ত এন্টিটি / রেজিস্ট্রি যাচাই" : "Extracted entity / registry verification",
+        });
+      });
+  }
+
+  if (items.length === 0) return null;
+
+  return <HumanVerificationChecklist caseId={detail.case_id} items={items} bn={bn} />;
+}
+
+function HumanVerificationChecklist({
+  caseId,
+  items,
+  bn,
+}: {
+  caseId: string;
+  items: Array<{ id: string; title: string; subtitle: string; page?: number }>;
+  bn: boolean;
+}) {
+  const [decisions, setDecisions] = useState<Record<string, "approved" | "rejected">>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = window.localStorage.getItem(`nexusproof_hitl_list_${caseId}`);
+      return raw ? (JSON.parse(raw) as Record<string, "approved" | "rejected">) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const toggle = (id: string, choice: "approved" | "rejected") => {
+    setDecisions((prev) => {
+      const next = { ...prev };
+      if (next[id] === choice) {
+        delete next[id];
+      } else {
+        next[id] = choice;
+      }
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(`nexusproof_hitl_list_${caseId}`, JSON.stringify(next));
+      }
+      return next;
+    });
+  };
+
+  const approvedCount = items.filter((it) => decisions[it.id] === "approved").length;
+  const rejectedCount = items.filter((it) => decisions[it.id] === "rejected").length;
+
+  return (
+    <section
+      className="no-print mt-5 rounded-2xl border border-[#EADBC0] bg-gradient-to-r from-[#FFFDF7] to-white p-4 sm:p-5 space-y-3 shadow-xs"
+      aria-label="Human Verification"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F3E7CF] pb-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#9A6B12] text-white">
+            <UserCheck size={17} aria-hidden />
+          </span>
+          <div>
+            <h2 className="text-base font-bold text-[#0F1A3A]">
+              {bn ? "Human Verification (মানব যাচাই)" : "Human Verification (HITL)"}
+            </h2>
+            <p className="text-xs text-[#4A5578]">
+              {bn
+                ? "ফাইল থেকে পাওয়া প্রতিটি টপিক যাচাই করে Approve অথবা Reject দিন"
+                : "Verify each extracted finding/topic from this file and record Approve or Reject"}
+            </p>
+          </div>
+        </div>
+        <span className="rounded-full border border-[#EADBC0] bg-white px-3 py-1 text-xs font-bold text-[#0F1A3A]">
+          {`${approvedCount}/${items.length} Approved${rejectedCount ? ` · ${rejectedCount} Rejected` : ""}`}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {items.map((item) => {
+          const d = decisions[item.id];
+          return (
+            <div
+              key={item.id}
+              className={`rounded-xl border p-3.5 flex flex-col justify-between gap-2.5 bg-white ${
+                d === "approved"
+                  ? "border-[#A7F3D0] bg-[#F0FDF4]/60"
+                  : d === "rejected"
+                    ? "border-[#FECACA] bg-[#FEF2F2]/60"
+                    : "border-[#EADBC0]"
+              }`}
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-xs sm:text-sm font-bold text-[#0F1A3A] wrap-anywhere">
+                    {item.title}
+                  </strong>
+                  {item.page && (
+                    <span className="shrink-0 font-mono text-[10.5px] text-[#6A7592]">
+                      p.{item.page}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-[#4A5578]">{item.subtitle}</p>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F3E7CF]">
+                <span className="text-[11px] font-semibold text-[#6A7592]">
+                  {d === "approved"
+                    ? bn
+                      ? "Approved ✓ (সঠিক)"
+                      : "Approved ✓"
+                    : d === "rejected"
+                      ? bn
+                        ? "Rejected ✗ (বাতিল)"
+                        : "Rejected ✗"
+                      : "Pending"}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => toggle(item.id, "approved")}
+                    aria-pressed={d === "approved"}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer border transition-colors ${
+                      d === "approved"
+                        ? "bg-[#059669] text-white border-[#059669]"
+                        : "bg-white text-[#059669] border-[#A7F3D0] hover:bg-[#ECFDF5]"
+                    }`}
+                  >
+                    <Check size={12} aria-hidden />
+                    <span>Approve</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggle(item.id, "rejected")}
+                    aria-pressed={d === "rejected"}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer border transition-colors ${
+                      d === "rejected"
+                        ? "bg-[#B91C1C] text-white border-[#B91C1C]"
+                        : "bg-white text-[#B91C1C] border-[#FECACA] hover:bg-[#FEF2F2]"
+                    }`}
+                  >
+                    <X size={12} aria-hidden />
+                    <span>Reject</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }

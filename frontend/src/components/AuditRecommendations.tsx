@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   UserCheck,
   Building2,
@@ -11,8 +10,6 @@ import {
   Briefcase,
   CheckCircle2,
   AlertTriangle,
-  Check,
-  X,
 } from "lucide-react";
 import type { Language } from "@/lib/i18n";
 import type { AuditTarget, CaseDetail } from "@/lib/types";
@@ -306,35 +303,6 @@ export function AuditRecommendations({
     : [rc.defaultRole];
   const highCount = resolved.filter((t) => t.priority === "high").length;
 
-  const caseKey = detail?.case_id || "default";
-  const [decisions, setDecisions] = useState<Record<string, "approved" | "rejected">>(() => {
-    if (typeof window === "undefined") return {};
-    try {
-      const raw = window.localStorage.getItem(`nexusproof_topic_hitl_${caseKey}`);
-      return raw ? (JSON.parse(raw) as Record<string, "approved" | "rejected">) : {};
-    } catch {
-      return {};
-    }
-  });
-
-  const toggleDecision = (targetId: string, choice: "approved" | "rejected") => {
-    setDecisions((prev) => {
-      const next = { ...prev };
-      if (next[targetId] === choice) {
-        delete next[targetId];
-      } else {
-        next[targetId] = choice;
-      }
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(`nexusproof_topic_hitl_${caseKey}`, JSON.stringify(next));
-      }
-      return next;
-    });
-  };
-
-  const approvedCount = resolved.filter((t) => decisions[t.id] === "approved").length;
-  const rejectedCount = resolved.filter((t) => decisions[t.id] === "rejected").length;
-
   return (
     <section
       className="mt-6 rounded-2xl border border-[#d4e2da] bg-[#f8fbf9] p-4 sm:p-5"
@@ -354,33 +322,25 @@ export function AuditRecommendations({
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {resolved.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c7ddd2] bg-white px-3 py-1 text-xs font-bold text-[#14362f]">
-              <UserCheck size={13} className="text-[#006957]" aria-hidden />
-              {`Human Verification: ${approvedCount}/${resolved.length} Approved${rejectedCount ? ` · ${rejectedCount} Rejected` : ""}`}
-            </span>
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+            highCount > 0
+              ? "border border-[#f3c677] bg-[#fff3db] text-[#8a4508]"
+              : "border border-[#a7f3d0] bg-[#e6f5ee] text-[#006957]"
+          }`}
+        >
+          {highCount > 0 ? (
+            <>
+              <AlertTriangle size={13} aria-hidden />
+              {rc.priorityBadge(highCount)}
+            </>
+          ) : (
+            <>
+              <CheckCircle2 size={13} aria-hidden />
+              {rc.routineBadge}
+            </>
           )}
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
-              highCount > 0
-                ? "border border-[#f3c677] bg-[#fff3db] text-[#8a4508]"
-                : "border border-[#a7f3d0] bg-[#e6f5ee] text-[#006957]"
-            }`}
-          >
-            {highCount > 0 ? (
-              <>
-                <AlertTriangle size={13} aria-hidden />
-                {rc.priorityBadge(highCount)}
-              </>
-            ) : (
-              <>
-                <CheckCircle2 size={13} aria-hidden />
-                {rc.routineBadge}
-              </>
-            )}
-          </span>
-        </div>
+        </span>
       </div>
 
       {/* Positions to Check */}
@@ -555,48 +515,6 @@ export function AuditRecommendations({
                 <span className="shrink-0 font-mono text-[10.5px] text-[#6d827b]">
                   {`${rc.pagePrefix}${target.page}`}
                 </span>
-              </div>
-
-              <div className="no-print mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#e3ece7] pt-2.5">
-                <span className="text-[11px] font-semibold text-[#526861]">
-                  {decisions[target.id] === "approved"
-                    ? bn
-                      ? "Verified ✓ (তথ্য সঠিক)"
-                      : "Verified ✓"
-                    : decisions[target.id] === "rejected"
-                      ? bn
-                        ? "Rejected ✗ (বাতিল)"
-                        : "Rejected ✗"
-                      : "Human Verification:"}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => toggleDecision(target.id, "approved")}
-                    aria-pressed={decisions[target.id] === "approved"}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer border transition-colors ${
-                      decisions[target.id] === "approved"
-                        ? "bg-[#059669] text-white border-[#059669]"
-                        : "bg-white text-[#059669] border-[#a7f3d0] hover:bg-[#e6f5ee]"
-                    }`}
-                  >
-                    <Check size={12} aria-hidden />
-                    <span>Approve</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleDecision(target.id, "rejected")}
-                    aria-pressed={decisions[target.id] === "rejected"}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer border transition-colors ${
-                      decisions[target.id] === "rejected"
-                        ? "bg-[#b91c1c] text-white border-[#b91c1c]"
-                        : "bg-white text-[#b91c1c] border-[#fecaca] hover:bg-[#fef2f2]"
-                    }`}
-                  >
-                    <X size={12} aria-hidden />
-                    <span>Reject</span>
-                  </button>
-                </div>
               </div>
             </article>
           );
