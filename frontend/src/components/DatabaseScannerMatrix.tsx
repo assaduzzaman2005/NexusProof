@@ -512,7 +512,7 @@ export function DatabaseScannerMatrix({
                   </span>
                 </div>
 
-                <div className="mb-3">
+                <div className="mb-3 flex flex-wrap items-center gap-2">
                   <motion.span
                     key={pillText}
                     initial={{ opacity: 0.7, scale: 0.96 }}
@@ -535,6 +535,11 @@ export function DatabaseScannerMatrix({
                     )}
                     <span>{pillText}</span>
                   </motion.span>
+                  {isScannedDone && !isSkipped && card.match_confidence_pct > 0 && (
+                    <span className="inline-flex items-center rounded-full border border-[#DCE3F1] bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#0F1A3A] shadow-2xs">
+                      {card.match_confidence_pct}% {lang === "bn" ? "মিল" : "match"}
+                    </span>
+                  )}
                 </div>
 
                 <p className="text-xs sm:text-sm leading-relaxed text-[#2B3558]">
