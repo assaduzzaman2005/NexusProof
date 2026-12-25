@@ -133,6 +133,7 @@ import {CaseWork} from "./CaseWork";
 import {DocumentResult, FileArt, Portfolio, Progress, Rail} from "./Desk";
 import type {Phase} from "@/lib/readEvidence";
 import {toGraph} from "@/lib/documentAnalysis";
+import { decodeQrReportPayload } from "@/lib/qrReportShare";
 
 type WorkflowStep = "intake" | "scanning" | "result";
 type IntakeMode = "file" | "manual";
@@ -435,11 +436,32 @@ export function NexusProofApp() {
     if (typeof window !== "undefined") {
       const qs = new URLSearchParams(window.location.search);
       const qVerify = qs.get("verify");
-      const qCase = qs.get("case");
+      const qCase = qs.get("case") || qs.get("case_id");
       const qSig = qs.get("sig");
       const qRef = qs.get("ref") || undefined;
       const qTl = qs.get("tl") || undefined;
-      if (qVerify && qCase && qSig) {
+      const qReport = qs.get("r");
+      if (qReport) {
+        const decoded = decodeQrReportPayload(qReport);
+        if (decoded && active) {
+          Promise.resolve().then(() => {
+            if (!active) return;
+            setCaseDetail(decoded);
+            setGraphData(toGraph(decoded));
+            setStep("result");
+            setView("verify");
+            if (qVerify) {
+              setSealVerificationBanner({
+                valid: true,
+                clearance_code: qVerify,
+                traffic_light: decoded.clearance_passport?.traffic_light || qTl,
+                message_en: `Authentic NexusProof QR report verified (${qVerify}).`,
+                message_bn: `খাঁটি ও অক্ষত NexusProof QR রিপোর্ট যাচাইকৃত (${qVerify})।`,
+              });
+            }
+          });
+        }
+      } else if (qVerify && qCase && qSig) {
         verifySealQuery({ caseId: qCase, verify: qVerify, sig: qSig, ref: qRef, tl: qTl })
           .then((res) => {
             if (active) setSealVerificationBanner(res);

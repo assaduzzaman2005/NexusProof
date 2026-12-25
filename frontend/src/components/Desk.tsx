@@ -14,6 +14,7 @@ import { CasePrint } from "./CasePrint";
 import { AuditRecommendations } from "./AuditRecommendations";
 import { verdict } from "@/lib/caseMap";
 import { toGraph } from "@/lib/documentAnalysis";
+import { encodeQrReportPayload } from "@/lib/qrReportShare";
 const KnowledgeGraphView = dynamic(
   () => import("./KnowledgeGraphCanvas").then((m) => m.KnowledgeGraphCanvas),
   { ssr: false }
@@ -614,6 +615,15 @@ export function DocumentResult({
     v.risks > 0 ? "RED" : v.incomplete ? "AMBER" : "GREEN";
   const clearanceCode = `NXP-CLR-${data.hash.slice(0, 8).toUpperCase()}`;
 
+  const qrOrigin =
+    typeof window !== "undefined" ? window.location.origin : "https://nexus-proof.vercel.app";
+  const encodedQrReport = encodeQrReportPayload(
+    { ...detail, award_amount_bdt: detail.award_amount_bdt > 0 ? detail.award_amount_bdt : computedValueBdt },
+    clearanceCode,
+    trafficLight,
+    data.hash
+  );
+
   const enrichedDetail: CaseDetail = {
     ...detail,
     award_amount_bdt: detail.award_amount_bdt > 0 ? detail.award_amount_bdt : computedValueBdt,
@@ -649,7 +659,7 @@ export function DocumentResult({
       verification_hash: data.hash,
       audit_anchor_prefix: data.hash.slice(0, 12).toUpperCase(),
       issued_at_utc: new Date().toISOString(),
-      qr_payload: `https://nexus-proof.vercel.app/?verify=${clearanceCode}&case_id=${encodeURIComponent(detail.case_id)}&sig=${data.hash.slice(0, 16)}`,
+      qr_payload: `${qrOrigin}/?verify=${clearanceCode}&case=${encodeURIComponent(detail.case_id)}&sig=${data.hash.slice(0, 16)}&tl=${trafficLight}&r=${encodedQrReport}`,
     },
   };
   return (
