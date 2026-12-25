@@ -18,6 +18,14 @@ const KnowledgeGraphView = dynamic(
   () => import("./KnowledgeGraphCanvas").then((m) => m.KnowledgeGraphCanvas),
   { ssr: false }
 );
+const DatabaseMatrixView = dynamic(
+  () => import("./DatabaseScannerMatrix").then((m) => m.DatabaseScannerMatrix),
+  { ssr: false }
+);
+const VisualDossierView = dynamic(
+  () => import("./OfficialDossierModal").then((m) => m.OfficialDossierModal),
+  { ssr: false }
+);
 import {
   CalendarDays,
   ArrowRight,
@@ -466,8 +474,14 @@ export function DocumentResult({
     };
   }, []);
 
-  const titles = [words.evidence, words.links, words.diagram, words.timeline];
-  const icons = [ClipboardList, Layers, Network, CalendarDays];
+  const titles = [
+    words.evidence,
+    words.links,
+    words.diagram,
+    words.timeline,
+    bn ? "Visual Dossier (PDF)" : "Visual Dossier (PDF)",
+  ];
+  const icons = [ClipboardList, Layers, Network, CalendarDays, FileText];
   const ordered = data.findings;
   return (
     <section className="desk doc-result">
@@ -557,7 +571,7 @@ export function DocumentResult({
           {SUPPORTED_LANGUAGES.find((x) => x.code === locale)?.nativeName}
         </p>
         <div className="desk-tabs no-print" lang={locale}>
-          {[2, 0, 1, 3].map((i) => {
+          {[2, 0, 1, 3, 4].map((i) => {
             const t = titles[i];
             const I = icons[i];
             return (
@@ -634,7 +648,26 @@ export function DocumentResult({
             maskPii={false}
           />
         )}
+        {tab === 4 && (
+          <VisualDossierView
+            caseDetail={detail}
+            lang={locale}
+            excludedDbs={[]}
+            maskPii={false}
+          />
+        )}
         <small className="hash">SHA-256 · {data.hash}</small>
+      </div>
+      <div className="no-print mt-4">
+        <DatabaseMatrixView
+          mode="completed"
+          activeIndex={5}
+          cards={detail.database_verification_matrix || []}
+          extendedCards={detail.extended_verification_matrix || []}
+          lang={locale}
+          excludedDbs={[]}
+          zeroCopyTokenized={true}
+        />
       </div>
       <AuditRecommendations targets={detail.audit_targets} detail={detail} lang={locale} />
     </section>
