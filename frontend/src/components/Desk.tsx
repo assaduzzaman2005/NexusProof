@@ -409,20 +409,18 @@ function Rows({ runs, open, bn }: HistoryProps) {
 }
 
 export function Portfolio({
-  initiallyExpanded,
   runs,
   open,
   bn,
   start,
   children,
 }: HistoryProps & {
-  initiallyExpanded: boolean;
+  initiallyExpanded?: boolean;
   start: () => void;
   children: React.ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const [expanded, expand] = useState(initiallyExpanded);
   const [advanced, setAdvanced] = useState(false);
   const groups = ["all", "cycle", "syndicate", "pledge", "other"];
   const titles = bn
@@ -498,7 +496,6 @@ export function Portfolio({
                   aria-pressed={filter === k}
                   onClick={() => {
                     setFilter(k);
-                    expand(true);
                   }}
                 >
                   {titles[i]}
@@ -514,15 +511,10 @@ export function Portfolio({
               );
             })}
           </div>
-          <details
-            className="desk-card case-list queue-fold"
-            open={expanded}
-            onToggle={(e) => expand(e.currentTarget.open)}
-          >
-            <summary>
-              {bn ? "যাচাইয়ের তালিকা" : "Verification history"} ·{" "}
-              {visible.length} <ChevronRight size={18} />
-            </summary>
+          <section className="desk-card case-list" aria-label={bn ? "যাচাইয়ের তালিকা" : "Verification history"}>
+            <h3 className="text-base font-bold text-[#0F1A3A] mb-2">
+              {bn ? "যাচাইয়ের তালিকা" : "Verification history"} · {visible.length}
+            </h3>
             <p>
               {bn
                 ? "প্রতিটি নতুন যাচাইয়ে DOC- দিয়ে আলাদা কেস আইডি তৈরি হয়। ফাইল, পক্ষের নাম বা আইডির অংশ লিখুন।"
@@ -544,7 +536,7 @@ export function Portfolio({
             ) : (
               <p>{bn ? "কোনো যাচাই পাওয়া যায়নি।" : "No matching checks."}</p>
             )}
-          </details>
+          </section>
         </>
       )}
     </section>

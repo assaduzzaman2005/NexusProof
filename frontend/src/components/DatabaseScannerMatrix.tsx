@@ -537,7 +537,17 @@ export function DatabaseScannerMatrix({
                   </motion.span>
                   {isScannedDone && !isSkipped && card.match_confidence_pct > 0 && (
                     <span className="inline-flex items-center rounded-full border border-[#DCE3F1] bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#0F1A3A] shadow-2xs">
-                      {card.match_confidence_pct}% {lang === "bn" ? "মিল" : "match"}
+                      {card.match_confidence_pct}% {({
+                        en: "match",
+                        bn: "মিল",
+                        ar: "تطابق",
+                        es: "coincidencia",
+                        fr: "correspondance",
+                        de: "Übereinstimmung",
+                        hi: "मिलान",
+                        zh: "匹配",
+                        ja: "一致",
+                      } as Record<string, string>)[lang] || "match"}
                     </span>
                   )}
                 </div>

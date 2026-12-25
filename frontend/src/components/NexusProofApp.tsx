@@ -1706,7 +1706,19 @@ export function NexusProofApp() {
                   <div className="sample-pdf-card !p-2" role="region" aria-label={bn?"স্যাম্পল পিডিএফ":"Sample PDFs"}>
                     <div className="sample-pdf-head !px-1.5 !pb-1.5 !mb-1.5">
                       <FileText size={14} aria-hidden />
-                      <span className="text-[12px]">{bn ? "Sample PDFs" : "Sample PDFs"}</span>
+                      <span className="text-[12px]">
+                        {{
+                          en: "Sample PDFs",
+                          bn: "স্যাম্পল PDF",
+                          ar: "ملفات PDF نموذجية",
+                          es: "PDFs de muestra",
+                          fr: "PDF exemples",
+                          de: "Beispiel-PDFs",
+                          hi: "नमूना PDF",
+                          zh: "示例 PDF",
+                          ja: "サンプル PDF",
+                        }[lang]}
+                      </span>
                     </div>
                     <div className="space-y-1.5">
                       {[
@@ -1755,7 +1767,7 @@ export function NexusProofApp() {
                           ],
                         },
                         {
-                          mission: "pension_prl",
+                          mission: "pension_noc",
                           groupEn: "Pending NOC",
                           groupBn: "Pending NOC",
                           items: [
@@ -1768,7 +1780,7 @@ export function NexusProofApp() {
                           ],
                         },
                         {
-                          mission: "subsidy_collateral",
+                          mission: "subsidy_shield",
                           groupEn: "Data & Collateral",
                           groupBn: "Data & Collateral",
                           items: [
@@ -2107,7 +2119,19 @@ export function NexusProofApp() {
                         className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE3F1] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F1A3A] hover:border-[#13245F] cursor-pointer"
                       >
                         <Database className="h-3.5 w-3.5 text-[#4A5578]" />
-                        <span>{lang === "bn" ? "রেজিস্ট্রি ফিল্টার" : "Registry filters"}</span>
+                        <span>
+                          {{
+                            en: "Registry filters",
+                            bn: "রেজিস্ট্রি ফিল্টার",
+                            ar: "مرشحات السجلات",
+                            es: "Filtros de registro",
+                            fr: "Filtres des registres",
+                            de: "Registerfilter",
+                            hi: "रजिस्ट्री फ़िल्टर",
+                            zh: "注册库筛选",
+                            ja: "台帳フィルター",
+                          }[lang]}
+                        </span>
                         <ChevronDown
                           className={`h-3.5 w-3.5 text-[#4A5578] transition-transform duration-200 ${
                             showDbScope ? "rotate-180" : ""

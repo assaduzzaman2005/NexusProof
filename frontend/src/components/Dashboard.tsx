@@ -550,7 +550,7 @@ export function Dashboard({
       {/* Row: case portfolio + registry mesh */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Reveal y={26} tilt={4} className="lg:col-span-7">
-          <details className="queue-fold"><summary>{d.casesTitle} · {mergedCases.length} <span>⌄</span></summary>
+          <details open className="queue-fold"><summary>{d.casesTitle} · {mergedCases.length} <span>⌄</span></summary>
           <input type="search" placeholder={lang==="bn"?"নাম, কেস আইডি বা চুক্তি":"Name, case ID or contract"} value={lookup} onChange={e=>{setLookup(e.target.value);setQueueFilter("all")}}/>
           <Panel
             title={d.casesTitle}

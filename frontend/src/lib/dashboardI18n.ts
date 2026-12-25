@@ -473,7 +473,7 @@ const TABLE: Record<Language, DashboardText> = {
   ja: JA,
 };
 
-const TRACKER_EXTRA: Record<"en" | "bn", Required<Pick<
+const TRACKER_EXTRA: Record<Language, Required<Pick<
   DashboardText,
   | "queueTabPending"
   | "queueTabDone"
@@ -513,10 +513,101 @@ const TRACKER_EXTRA: Record<"en" | "bn", Required<Pick<
     uploadedTag: "লাইভ আপলোড",
     deleteBtn: "মুছুন",
   },
+  ar: {
+    queueTabPending: "قائمة الانتظار",
+    queueTabDone: "مكتمل",
+    queueTabAll: "الكل",
+    markDoneBtn: "اكتمل التحقيق",
+    reopenBtn: "إعادة فتح",
+    doneBadge: "مكتمل",
+    notePlaceholder: "ملاحظة اختيارية...",
+    noPendingQueue: "اكتملت جميع القضايا في قائمة الانتظار.",
+    noCompletedQueue: "لا توجد قضايا مكتملة بعد.",
+    uploadedTag: "رفع مباشر",
+    deleteBtn: "حذف",
+  },
+  es: {
+    queueTabPending: "Pendientes",
+    queueTabDone: "Completados",
+    queueTabAll: "Todos",
+    markDoneBtn: "Investigación Lista",
+    reopenBtn: "Reabrir",
+    doneBadge: "Completado",
+    notePlaceholder: "Nota opcional...",
+    noPendingQueue: "Todos los casos han completado la investigación.",
+    noCompletedQueue: "Aún no hay casos completados.",
+    uploadedTag: "Carga en vivo",
+    deleteBtn: "Eliminar",
+  },
+  fr: {
+    queueTabPending: "En attente",
+    queueTabDone: "Terminés",
+    queueTabAll: "Tous",
+    markDoneBtn: "Enquête terminée",
+    reopenBtn: "Rouvrir",
+    doneBadge: "Terminé",
+    notePlaceholder: "Note optionnelle...",
+    noPendingQueue: "Tous les dossiers en attente sont terminés.",
+    noCompletedQueue: "Aucun dossier terminé pour le moment.",
+    uploadedTag: "Import direct",
+    deleteBtn: "Supprimer",
+  },
+  de: {
+    queueTabPending: "Ausstehend",
+    queueTabDone: "Abgeschlossen",
+    queueTabAll: "Alle",
+    markDoneBtn: "Prüfung fertig",
+    reopenBtn: "Wieder öffnen",
+    doneBadge: "Abgeschlossen",
+    notePlaceholder: "Optionale Notiz...",
+    noPendingQueue: "Alle Fälle in der Warteschlange wurden geprüft.",
+    noCompletedQueue: "Noch keine abgeschlossenen Fälle.",
+    uploadedTag: "Live-Upload",
+    deleteBtn: "Löschen",
+  },
+  hi: {
+    queueTabPending: "लंबित कतार",
+    queueTabDone: "पूर्ण",
+    queueTabAll: "सभी",
+    markDoneBtn: "जांच पूर्ण",
+    reopenBtn: "फिर खोलें",
+    doneBadge: "जांच पूर्ण",
+    notePlaceholder: "वैकल्पिक टिप्पणी...",
+    noPendingQueue: "कतार के सभी मामलों की जांच पूरी हो गई है।",
+    noCompletedQueue: "अभी तक कोई मामला पूर्ण नहीं है।",
+    uploadedTag: "लाइव अपलोड",
+    deleteBtn: "हटाएं",
+  },
+  zh: {
+    queueTabPending: "待处理队列",
+    queueTabDone: "已完成",
+    queueTabAll: "全部",
+    markDoneBtn: "完成核查",
+    reopenBtn: "重新打开",
+    doneBadge: "已完成",
+    notePlaceholder: "可选备注...",
+    noPendingQueue: "队列中所有案件均已核查完毕。",
+    noCompletedQueue: "尚无已完成的案件。",
+    uploadedTag: "实时上传",
+    deleteBtn: "删除",
+  },
+  ja: {
+    queueTabPending: "保留キュー",
+    queueTabDone: "完了",
+    queueTabAll: "すべて",
+    markDoneBtn: "調査完了",
+    reopenBtn: "再開",
+    doneBadge: "調査完了",
+    notePlaceholder: "任意のメモ...",
+    noPendingQueue: "キュー内の全案件の調査が完了しました。",
+    noCompletedQueue: "完了した案件はまだありません。",
+    uploadedTag: "ライブアップロード",
+    deleteBtn: "削除",
+  },
 };
 
 export function getDashboardText(lang: Language): DashboardText & typeof TRACKER_EXTRA.en {
   const base = TABLE[lang] || EN;
-  const extra = lang === "bn" ? TRACKER_EXTRA.bn : TRACKER_EXTRA.en;
+  const extra = TRACKER_EXTRA[lang] || TRACKER_EXTRA.en;
   return { ...extra, ...base };
 }
