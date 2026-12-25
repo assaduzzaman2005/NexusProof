@@ -571,6 +571,7 @@ export function DocumentResult({
   const words = mapText[locale];
   const data = detail.screening!;
   const [tab, setTab] = useState(data.links.length ? 2 : 0);
+  const [showVisualPdfModal, setShowVisualPdfModal] = useState(false);
 
   const [print, setPrint] = useState(false);
   const v = verdict(data, bn);
@@ -624,6 +625,38 @@ export function DocumentResult({
           />,
           document.body,
         )}
+      {showVisualPdfModal &&
+        createPortal(
+          <div
+            className="no-print fixed inset-0 z-[120] overflow-y-auto bg-slate-900/65 p-3 sm:p-6 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Visual PDF Dossier"
+          >
+            <div className="mx-auto max-w-5xl rounded-3xl border border-[#DCE3F1] bg-white p-4 sm:p-6 shadow-2xl">
+              <div className="mb-4 flex items-center justify-between border-b border-[#DCE3F1] pb-3">
+                <strong className="text-sm sm:text-base font-bold text-[#0F1A3A]">
+                  {bn ? "৩-পৃষ্ঠার ফরেনসিক ভিজ্যুয়াল ডসিয়ার (View PDF)" : "3-Page Visual Forensic Dossier (View PDF)"}
+                </strong>
+                <button
+                  type="button"
+                  onClick={() => setShowVisualPdfModal(false)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE3F1] bg-[#F5F8FE] px-3 py-1.5 text-xs font-bold text-[#0F1A3A] hover:bg-[#E8EDF8] cursor-pointer"
+                >
+                  <X size={15} />
+                  <span>{bn ? "বন্ধ করুন" : "Close"}</span>
+                </button>
+              </div>
+              <VisualDossierView
+                caseDetail={enrichedDetail}
+                lang={locale}
+                excludedDbs={[]}
+                maskPii={false}
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
       <div className="desk-title no-print">
         <button onClick={reset}>
           <ArrowLeft size={17} />
@@ -632,6 +665,7 @@ export function DocumentResult({
         <ReportTools
           key={locale}
           onLanguage={(map) => setChangeLanguage({ app: lang, map })}
+          onView={() => setShowVisualPdfModal(true)}
           data={data}
           bn={locale === "bn"}
           lang={locale}

@@ -9,8 +9,9 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 
 export function ReportTools({
   onLanguage,
+  onView,
   ...input
-}: ReportInput & { onLanguage: (lang: Language) => void }) {
+}: ReportInput & { onLanguage: (lang: Language) => void; onView?: () => void }) {
   const { bn, id } = input;
   const lang = input.lang ?? (bn ? "bn" : "en");
   const t = reportLocale(lang, input.data);
@@ -64,7 +65,7 @@ export function ReportTools({
           ))}
         </select>
       </label>
-      <button disabled={busy} onClick={() => prepare(true)}>
+      <button disabled={busy} onClick={() => (onView ? onView() : prepare(true))}>
         <FileSearch size={17} />
         {t.view}
       </button>
