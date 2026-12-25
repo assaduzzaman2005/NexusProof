@@ -42,16 +42,16 @@ export function encodeQrReportPayload(
   const s = detail.screening;
   const compact: CompactQrReport = {
     id: detail.case_id,
-    t: (detail.title_en || detail.case_id).slice(0, 72),
+    t: (detail.title_en || detail.case_id).slice(0, 36),
     c: clearanceCode,
     tl: trafficLight,
-    h: hash.slice(0, 16),
+    h: hash.slice(0, 8),
     v: detail.award_amount_bdt || 0,
-    f: (s?.findings || []).slice(0, 6).map((f) => ({
+    f: (s?.findings || []).slice(0, 4).map((f) => ({
       k: f.kind,
-      p: f.path.slice(0, 5),
+      p: f.path.slice(0, 4),
     })),
-    l: (s?.links || []).slice(0, 8).map((lk) => ({
+    l: (s?.links || []).slice(0, 5).map((lk) => ({
       f: lk.from,
       t: lk.to,
       y: lk.type,

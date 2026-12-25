@@ -1,6 +1,8 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
 import { appendStoredAuditEntry } from "@/lib/localCaseStore";
+import type { Language } from "@/lib/i18n";
+import { getAll9L } from "@/lib/uiAll9L";
 import {
   ChevronDown,
   Copy,
@@ -56,14 +58,17 @@ export function useInvestigation(id: string) {
 export function CaseWork({
   id,
   bn,
+  lang,
   compact = false,
   initial,
 }: {
   id: string;
   bn: boolean;
+  lang?: Language;
   compact?: boolean;
   initial?: Investigation;
 }) {
+  const ui = getAll9L(lang ?? (bn ? "bn" : "en"));
   const current = useInvestigation(id) ?? initial;
   const done = current?.status === "completed";
   const [draft, edit] = useState("");
@@ -107,10 +112,10 @@ export function CaseWork({
         <summary>
           <MessageSquare size={16} />
           <span>
-            {bn ? "মন্তব্য" : "Comments"} ({notes.length})
+            {ui.commentsWord} ({notes.length})
           </span>
           <b data-done={done}>
-            {done ? (bn ? "সম্পন্ন" : "Completed") : bn ? "চলমান" : "Open"}
+            {done ? ui.statusDone : ui.statusOpen}
           </b>
           <ChevronDown size={15} />
         </summary>

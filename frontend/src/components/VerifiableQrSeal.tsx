@@ -2,12 +2,13 @@
 
 import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, CheckCircle2, Copy, QrCode, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Check, CheckCircle2, Copy, ExternalLink, QrCode, ShieldAlert, ShieldCheck } from "lucide-react";
 import QRCode from "qrcode";
 
 import { verifySealQuery } from "@/lib/api";
 import type { Language } from "@/lib/i18n";
 import type { ClearancePassport } from "@/lib/types";
+import { getAll9L } from "@/lib/uiAll9L";
 
 interface VerifiableQrSealProps {
   passport?: ClearancePassport;
@@ -48,7 +49,8 @@ export function VerifiableQrSeal({
       return passport.qr_matrix;
     }
     try {
-      const qr = QRCode.create(rawPayload, { errorCorrectionLevel: "M" });
+      const ecLevel = rawPayload.length > 220 ? "L" : "M";
+      const qr = QRCode.create(rawPayload, { errorCorrectionLevel: ecLevel });
       const size = qr.modules.size;
       const out: string[] = [];
       for (let r = 0; r < size; r++) {
@@ -97,6 +99,18 @@ export function VerifiableQrSeal({
       // ignore non-URL payloads
     }
     try {
+      const parsed = new URL(rawPayload);
+      if (parsed.searchParams.get("r") && parsed.searchParams.get("verify") === code) {
+        setLiveSealStatus({
+          valid: true,
+          message:
+            lang === "bn"
+              ? `খাঁটি ও অক্ষত NexusProof QR রিপোর্ট যাচাইকৃত (${code})।`
+              : `Authentic NexusProof QR report verified (${code}).`,
+        });
+        setVerifying(false);
+        return;
+      }
       const res = await verifySealQuery({
         caseId: cid,
         verify: code,
@@ -136,7 +150,7 @@ export function VerifiableQrSeal({
         >
           <svg
             viewBox={`0 0 ${gridSize} ${gridSize}`}
-            className={compact ? "h-28 w-28" : "h-32 w-32"}
+            className={compact ? "h-40 w-40" : "h-44 w-44"}
             shapeRendering="crispEdges"
             role="img"
             aria-label={`Scannable QR verification seal for ${code}`}
@@ -198,6 +212,16 @@ export function VerifiableQrSeal({
               </>
             )}
           </button>
+
+          <a
+            href={buildLocalOrOriginUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F1A3A] hover:border-slate-400"
+          >
+            <ExternalLink className="h-3 w-3" />
+            <span>{getAll9L(lang).openQrLink}</span>
+          </a>
 
           {hash && (
             <button

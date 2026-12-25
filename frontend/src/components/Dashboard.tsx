@@ -39,6 +39,7 @@ import {
   removeStoredUploadedCase,
 } from "@/lib/localCaseStore";
 import { getDashboardText } from "@/lib/dashboardI18n";
+import { getAll9L } from "@/lib/uiAll9L";
 import { ALL_DATABASE_OPTIONS, getDatabaseDisplayMeta, type Language } from "@/lib/i18n";
 import { formatPlainStatus } from "@/lib/plainLanguage";
 import type {
@@ -432,7 +433,7 @@ export function Dashboard({
               {d.title}
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-[#4A5578] sm:text-base">{system?.demo_mode
-              ? (lang === "bn" ? "ডেমো ডেটা · নমুনা কেস, রেজিস্ট্রি ও যাচাইয়ের ইতিহাস" : "Demo data · Reference cases, registries and review history")
+              ? getAll9L(lang).demoBanner
               : d.subtitle}</p>
           </div>
           <div className="flex items-center gap-3">

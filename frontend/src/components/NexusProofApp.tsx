@@ -134,6 +134,7 @@ import {DocumentResult, FileArt, Portfolio, Progress, Rail} from "./Desk";
 import type {Phase} from "@/lib/readEvidence";
 import {toGraph} from "@/lib/documentAnalysis";
 import { decodeQrReportPayload } from "@/lib/qrReportShare";
+import { getAll9L } from "@/lib/uiAll9L";
 
 type WorkflowStep = "intake" | "scanning" | "result";
 type IntakeMode = "file" | "manual";
@@ -1669,7 +1670,7 @@ export function NexusProofApp() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
             >
-              <Portfolio initiallyExpanded={showHistory} bn={bn} runs={runHistory} open={entry=>{setView("verify");handleOpenHistoryRun(entry);}} start={handleResetToIntake}>
+              <Portfolio initiallyExpanded={showHistory} bn={bn} lang={lang} runs={runHistory} open={entry=>{setView("verify");handleOpenHistoryRun(entry);}} start={handleResetToIntake}>
               <Dashboard
                 lang={lang}
                 openingCaseId={openingCaseId}
@@ -2009,12 +2010,12 @@ export function NexusProofApp() {
                           <div className="flex items-center gap-2">
                             <PenLine className="h-4 w-4 text-[#9A6B12]" />
                             <h3 className="text-sm font-bold text-[#0F1A3A]">
-                              {bn?"লেনদেন বা প্রতিবেদনের লেখা":"Transactions or report text"}
+                              {getAll9L(lang).reportTextHeading}
                             </h3>
                           </div>
                           <span className="inline-flex items-center gap-1 rounded-full border border-[#EADBC0] bg-[#FDF8EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#9A6B12]">
                             <Lock className="h-3 w-3" />
-                            {"Locked · Sample 01 (Circular Money Loop)"}
+                            {getAll9L(lang).lockedSampleBadge}
                           </span>
                         </div>
 
@@ -2322,7 +2323,7 @@ export function NexusProofApp() {
                   </motion.button>
                 </div>
                 </Reveal>
-                <Rail mission={policy.mission} bn={bn} runs={runHistory} open={handleOpenHistoryRun} show={()=>{window.scrollTo({top:0});setShowHistory(true);setView("dashboard");}}/>
+                <Rail mission={policy.mission} bn={bn} lang={lang} runs={runHistory} open={handleOpenHistoryRun} show={()=>{window.scrollTo({top:0});setShowHistory(true);setView("dashboard");}}/>
                 <GovAssuranceSections lang={lang}/>
                 <EvidenceFlow lang={lang}/>
               </motion.section>

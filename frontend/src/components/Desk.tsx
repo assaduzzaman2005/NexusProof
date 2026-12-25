@@ -3,6 +3,8 @@
 import { mapText, findingText } from "@/lib/mapLocale";
 import { reportLocale } from "@/lib/reportLocale";
 import { SUPPORTED_LANGUAGES, type Language } from "@/lib/i18n";
+import { getDashboardText } from "@/lib/dashboardI18n";
+import { getAll9L } from "@/lib/uiAll9L";
 import { CaseLedger } from "./CaseLedger";
 import { CaseWork } from "./CaseWork";
 import { ReportTools } from "./ReportTools";
@@ -171,6 +173,7 @@ import type { RunHistoryEntry } from "./NexusProofApp";
 
 type HistoryProps = {
   bn: boolean;
+  lang?: Language;
   runs: RunHistoryEntry[];
   open: (entry: RunHistoryEntry) => void;
 };
@@ -258,10 +261,12 @@ const kindIcons = {
 export function Rail({
   mission,
   bn,
+  lang,
   runs,
   open,
   show,
 }: { show: () => void; mission: string } & HistoryProps) {
+  const ui = getAll9L(lang ?? (bn ? "bn" : "en"));
   const priority =
     mission === "pension_noc"
       ? "identity"
@@ -316,10 +321,17 @@ export function Rail({
       (order.includes(a) ? order.indexOf(a) : 9) -
       (order.includes(b) ? order.indexOf(b) : 9),
   );
+  const checkLabel9L: Record<string, string> = {
+    cycle: ui.checkMoneyLoops,
+    syndicate: ui.checkBidCoord,
+    pledge: ui.checkDoublePledge,
+    identity: ui.checkIdentity,
+    vital: ui.checkDateConflicts,
+  };
   return (
     <aside className="desk-rail">
       <section className="desk-card scope-info">
-        <h2>{bn ? "যা খোঁজা হবে" : "What we check"}</h2>
+        <h2>{ui.whatWeCheck}</h2>
         {sorted.map(([k, enLabel, bnLabel, enDetail, bnDetail]) => {
           const I = kindIcons[k];
           return (
@@ -328,7 +340,7 @@ export function Rail({
                 <b>
                   <I size={18} />
                 </b>
-                {bn ? bnLabel : enLabel}
+                {checkLabel9L[k] || (bn ? bnLabel : enLabel)}
                 <ChevronRight size={16} />
               </summary>
               <p>{bn ? bnDetail : enDetail}</p>
@@ -338,7 +350,7 @@ export function Rail({
       </section>
       <details className="desk-card latest queue-fold">
         <summary>
-          {bn ? "সাম্প্রতিক যাচাই" : "Recent checks"} · {runs.length}{" "}
+          {ui.recentChecks} · {runs.length}{" "}
           <ChevronRight size={17} />
         </summary>
         <div>
@@ -347,7 +359,7 @@ export function Rail({
           </button>
         </div>
         {runs.length ? (
-          <Rows bn={bn} runs={runs.slice(0, 3)} open={open} />
+          <Rows bn={bn} lang={lang} runs={runs.slice(0, 3)} open={open} />
         ) : (
           <p>
             <FolderOpen size={20} />
@@ -361,7 +373,8 @@ export function Rail({
   );
 }
 
-function Rows({ runs, open, bn }: HistoryProps) {
+function Rows({ runs, open, bn, lang }: HistoryProps) {
+  const ui = getAll9L(lang ?? (bn ? "bn" : "en"));
   return (
     <div className="run-list">
       {runs.map((r) => (
@@ -385,23 +398,16 @@ function Rows({ runs, open, bn }: HistoryProps) {
             </span>
             <em data-risk={r.alertsCount > 0}>
               {r.caseDetail.demo_reference
-                ? bn
-                  ? "ডেমো"
-                  : "Demo"
+                ? ui.demoTag
                 : r.alertsCount
                   ? r.alertsCount +
-                    (bn
-                      ? " সংকেত"
-                      : r.alertsCount === 1
-                        ? " signal"
-                        : " signals")
-                  : bn
-                    ? "দেখুন"
-                    : "Review"}
+                    " " +
+                    (r.alertsCount === 1 ? ui.signalWord : ui.signalsWord)
+                  : ui.reviewWord}
             </em>
             <ChevronRight size={15} />
           </button>
-          <CaseWork bn={bn} id={r.caseId} compact />
+          <CaseWork bn={bn} lang={lang} id={r.caseId} compact />
         </div>
       ))}
     </div>
@@ -412,6 +418,7 @@ export function Portfolio({
   runs,
   open,
   bn,
+  lang,
   start,
   children,
 }: HistoryProps & {
@@ -422,16 +429,11 @@ export function Portfolio({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [advanced, setAdvanced] = useState(false);
+  const resolvedLang = lang ?? (bn ? "bn" : "en");
+  const ui = getAll9L(resolvedLang);
+  const dash = getDashboardText(resolvedLang);
   const groups = ["all", "cycle", "syndicate", "pledge", "other"];
-  const titles = bn
-    ? ["সব যাচাই", "অর্থচক্র", "দরপত্র", "বন্ধক", "অন্যান্য"]
-    : [
-        "All checks",
-        "Money loops",
-        "Bid coordination",
-        "Double pledging",
-        "Other",
-      ];
+  const titles = ui.filterTitles;
   function matches(r: RunHistoryEntry, k: string) {
     const kinds = r.caseDetail.screening?.findings.map((f) => f.kind) || [];
     if (k === "all") return true;
@@ -459,7 +461,7 @@ export function Portfolio({
     <section className="desk portfolio">
       <div className="desk-title">
         <div>
-          <h1>{bn ? "ড্যাশবোর্ড" : "Dashboard"}</h1>
+          <h1>{dash.title}</h1>
           <p>
             {bn
               ? "এই ব্রাউজারে রাখা সর্বশেষ ২০টি যাচাই"
@@ -467,21 +469,21 @@ export function Portfolio({
           </p>
         </div>
         <button className="desk-primary" onClick={start}>
-          {bn ? "নতুন যাচাই" : "New verification"} <ArrowRight size={17} />
+          {ui.newVerification} <ArrowRight size={17} />
         </button>
       </div>
       <div
         className="portfolio-switch"
         role="group"
-        aria-label={bn ? "ড্যাশবোর্ডের বিভাগ" : "Dashboard sections"}
+        aria-label={dash.title}
       >
         <button aria-pressed={!advanced} onClick={() => setAdvanced(false)}>
           <ClipboardList size={18} aria-hidden="true" />
-          {bn ? "আমার যাচাই" : "My checks"}
+          {ui.myChecks}
         </button>
         <button aria-pressed={advanced} onClick={() => setAdvanced(true)}>
           <Landmark size={18} aria-hidden="true" />
-          {bn ? "রেজিস্ট্রি ও কেস" : "Registry & cases"}
+          {ui.registryCases}
         </button>
       </div>
       {advanced && children}
@@ -511,30 +513,26 @@ export function Portfolio({
               );
             })}
           </div>
-          <section className="desk-card case-list" aria-label={bn ? "যাচাইয়ের তালিকা" : "Verification history"}>
+          <section className="desk-card case-list" aria-label={ui.verificationHistory}>
             <h3 className="text-base font-bold text-[#0F1A3A] mb-2">
-              {bn ? "যাচাইয়ের তালিকা" : "Verification history"} · {visible.length}
+              {ui.verificationHistory} · {visible.length}
             </h3>
-            <p>
-              {bn
-                ? "প্রতিটি নতুন যাচাইয়ে DOC- দিয়ে আলাদা কেস আইডি তৈরি হয়। ফাইল, পক্ষের নাম বা আইডির অংশ লিখুন।"
-                : "New checks receive a DOC- case ID. Search by title, party, filename or any part of the ID."}
-            </p>
+            <p>{ui.historySearchHint}</p>
             <div>
               <label>
                 <Search size={16} />
                 <input
                   type="search"
-                  placeholder={bn ? "নাম বা আইডি" : "Search files or IDs"}
+                  placeholder={ui.searchFilesIds}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
               </label>
             </div>
             {visible.length ? (
-              <Rows runs={visible} open={open} bn={bn} />
+              <Rows runs={visible} open={open} bn={bn} lang={resolvedLang} />
             ) : (
-              <p>{bn ? "কোনো যাচাই পাওয়া যায়নি।" : "No matching checks."}</p>
+              <p>{ui.noMatchingChecks}</p>
             )}
           </section>
         </>
@@ -589,7 +587,7 @@ export function DocumentResult({
     words.links,
     words.diagram,
     words.timeline,
-    bn ? "Visual Dossier (PDF)" : "Visual Dossier (PDF)",
+    getAll9L(locale).visualDossierTab,
   ];
   const icons = [ClipboardList, Layers, Network, CalendarDays, FileText];
   const ordered = data.findings;
@@ -702,7 +700,7 @@ export function DocumentResult({
       <div className="desk-title no-print">
         <button onClick={reset}>
           <ArrowLeft size={17} />
-          {bn ? "নতুন যাচাই" : "New verification"}
+          {getAll9L(locale).newVerification}
         </button>
         <ReportTools
           key={locale}
@@ -735,7 +733,7 @@ export function DocumentResult({
           {data.ocr.length ? " · OCR " + data.ocr.length : ""}
         </small>
         <h1>{detail.title_en}</h1>
-        <CaseWork id={detail.case_id} bn={bn} />
+        <CaseWork id={detail.case_id} bn={bn} lang={locale} />
         <div className="decision" data-flag={!!v.risks || v.incomplete}>
           <ShieldQuestion size={25} />
           <div>
@@ -874,12 +872,12 @@ export function DocumentResult({
         />
       </div>
       <AuditRecommendations targets={detail.audit_targets} detail={detail} lang={locale} />
-      <HumanVerificationSection detail={enrichedDetail} bn={bn} />
+      <HumanVerificationSection detail={enrichedDetail} bn={bn} lang={locale} />
     </section>
   );
 }
 
-function HumanVerificationSection({ detail, bn }: { detail: CaseDetail; bn: boolean }) {
+function HumanVerificationSection({ detail, bn, lang }: { detail: CaseDetail; bn: boolean; lang: Language }) {
   const s = detail.screening;
   if (!s) return null;
 
@@ -931,18 +929,20 @@ function HumanVerificationSection({ detail, bn }: { detail: CaseDetail; bn: bool
 
   if (items.length === 0) return null;
 
-  return <HumanVerificationChecklist caseId={detail.case_id} items={items} bn={bn} />;
+  return <HumanVerificationChecklist caseId={detail.case_id} items={items} bn={bn} lang={lang} />;
 }
 
 function HumanVerificationChecklist({
   caseId,
   items,
-  bn,
+  lang,
 }: {
   caseId: string;
   items: Array<{ id: string; title: string; subtitle: string; page?: number }>;
   bn: boolean;
+  lang: Language;
 }) {
+  const ui = getAll9L(lang);
   const [decisions, setDecisions] = useState<Record<string, "approved" | "rejected">>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -983,17 +983,15 @@ function HumanVerificationChecklist({
           </span>
           <div>
             <h2 className="text-base font-bold text-[#0F1A3A]">
-              {bn ? "Human Verification (মানব যাচাই)" : "Human Verification (HITL)"}
+              {ui.humanVerifyTitle}
             </h2>
             <p className="text-xs text-[#4A5578]">
-              {bn
-                ? "ফাইল থেকে পাওয়া প্রতিটি টপিক যাচাই করে Approve অথবা Reject দিন"
-                : "Verify each extracted finding/topic from this file and record Approve or Reject"}
+              {ui.humanVerifySub}
             </p>
           </div>
         </div>
         <span className="rounded-full border border-[#EADBC0] bg-white px-3 py-1 text-xs font-bold text-[#0F1A3A]">
-          {`${approvedCount}/${items.length} Approved${rejectedCount ? ` · ${rejectedCount} Rejected` : ""}`}
+          {`${approvedCount}/${items.length} ${ui.approve}${rejectedCount ? ` · ${rejectedCount} ${ui.reject}` : ""}`}
         </span>
       </div>
 
@@ -1027,14 +1025,10 @@ function HumanVerificationChecklist({
               <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F3E7CF]">
                 <span className="text-[11px] font-semibold text-[#6A7592]">
                   {d === "approved"
-                    ? bn
-                      ? "Approved ✓ (সঠিক)"
-                      : "Approved ✓"
+                    ? ui.approvedTag
                     : d === "rejected"
-                      ? bn
-                        ? "Rejected ✗ (বাতিল)"
-                        : "Rejected ✗"
-                      : "Pending"}
+                      ? ui.rejectedTag
+                      : ui.pendingTag}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -1048,7 +1042,7 @@ function HumanVerificationChecklist({
                     }`}
                   >
                     <Check size={12} aria-hidden />
-                    <span>Approve</span>
+                    <span>{ui.approve}</span>
                   </button>
                   <button
                     type="button"
@@ -1061,7 +1055,7 @@ function HumanVerificationChecklist({
                     }`}
                   >
                     <X size={12} aria-hidden />
-                    <span>Reject</span>
+                    <span>{ui.reject}</span>
                   </button>
                 </div>
               </div>
