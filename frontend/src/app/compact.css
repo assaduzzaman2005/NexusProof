@@ -58,8 +58,8 @@
   border-radius: 18px;
 }
 .studio .hero-stage > div.grid {
-  padding: 12px 22px;
-  gap: 6px;
+  padding: 22px 26px;
+  gap: 10px;
   grid-template-columns: 1.3fr 1fr;
 }
 .studio .hero-stage > div.grid > div:first-child {
@@ -81,10 +81,10 @@
   font-size: 12px;
 }
 .studio .hero-stage .orbit-scene {
-  height: 136px;
-  --orbit-r: clamp(110px, 15vw, 176px);
+  height: 168px;
+  --orbit-r: clamp(118px, 15.5vw, 182px);
   --tile-w: 126px;
-  --core: 66px;
+  --core: 68px;
 }
 .studio .hero-stage .orbit-tile > div {
   padding: 6px;
@@ -143,6 +143,12 @@
 @media (min-width: 1110px) {
   .studio .intake-grid {
     grid-template-columns: 216px minmax(0, 1fr) minmax(278px, 25%);
+  }
+  .studio .intake-left-col {
+    grid-column: 1;
+    display: grid;
+    gap: 12px;
+    align-self: start;
   }
   .studio .mission-strip {
     grid-column: 1;
@@ -281,10 +287,11 @@
   }
   .studio .hero-stage > div.grid {
     padding-inline: 2vw;
+    padding-block: 24px;
   }
   .studio .hero-stage .orbit-scene {
-    --orbit-r: 188px;
-    height: 148px;
+    --orbit-r: 192px;
+    height: 178px;
   }
   .studio .doc-result p {
     max-inline-size: 90ch;
@@ -338,4 +345,527 @@
     font-size: 14px;
     padding-inline: 4px;
   }
+}
+
+/* Subtle institutional color enhancements preserving the original NexusProof theme */
+.studio {
+  background:
+    radial-gradient(ellipse 90% 38% at 50% 0%, #e7f3ec 0%, transparent 65%),
+    var(--paper);
+}
+.studio .app-header {
+  border-top: 3px solid #006957;
+  box-shadow: 0 2px 10px -4px #0b3b3014;
+}
+.studio .desk-card,
+.studio .desk-rail :is(section, .latest) {
+  box-shadow: 0 4px 18px -6px #0a3c3012;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.studio .desk-card:hover,
+.studio .desk-rail :is(section, .latest):hover {
+  border-color: #b4cec2;
+}
+.studio .mission-strip button:not([aria-pressed="true"]):hover {
+  background: #ecf8f2;
+  border-color: #7db3a1;
+}
+.studio .dropzone {
+  background: linear-gradient(180deg, #f7fbf8 0%, #edf7f2 100%);
+  border-color: #7eb3a2;
+}
+.studio .dropzone:is(:hover, .drag) {
+  background: linear-gradient(180deg, #ebf8f1 0%, #dff3e8 100%);
+  border-color: #006957;
+}
+.studio .intake-form .shimmer-cta {
+  background: linear-gradient(135deg, #006957 0%, #057a65 100%);
+  box-shadow: 0 6px 16px -4px #00695738;
+}
+.studio .intake-form .shimmer-cta:hover:not(:disabled) {
+  background: linear-gradient(135deg, #005748 0%, #046856 100%);
+  box-shadow: 0 8px 20px -4px #0069574d;
+}
+
+/* Active header nav pill (Verify / Dashboard) matching the emerald theme */
+.studio .app-header nav > div {
+  background: #eef4f0;
+  border: 1px solid #d4e0d9;
+  border-radius: 12px;
+  padding: 3px;
+}
+.studio .app-header nav button {
+  color: #36524b;
+  border-radius: 9px;
+}
+.studio .app-header nav button:not([aria-current="page"]):hover {
+  color: #006957;
+  background: #e1f5eb99;
+}
+.studio .app-header nav button[aria-current="page"] {
+  color: #ffffff !important;
+}
+.studio .app-header nav button[aria-current="page"] > span.absolute {
+  background: linear-gradient(135deg, #006957 0%, #057a65 100%) !important;
+  box-shadow: 0 4px 12px -3px #00695755 !important;
+  border-radius: 9px;
+}
+
+/* Security-safe institutional index sections */
+.gov-index-extra {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 16px;
+  margin-top: 4px;
+}
+.gov-band {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 4px 18px -6px #0a3c3010;
+}
+.gov-band-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.gov-band-head h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+}
+.gov-pill-tag {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e6f4ee;
+  color: #006957;
+  border: 1px solid #c3e2d4;
+}
+.gov-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.gov-mini-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: #f8fbf9;
+  border: 1px solid #dfeae4;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.gov-mini-card:hover {
+  border-color: #9bc4b4;
+  background: #f2faf6;
+}
+.gov-mini-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #e1f5eb;
+  color: #006957;
+}
+.gov-icon-teal {
+  background: #e4f2f4;
+  color: #0b5d69;
+}
+.gov-mini-card strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.gov-mini-card p {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--mute);
+  margin: 0;
+}
+.gov-sop-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.gov-sop-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f6fbf8 0%, #eef7f2 100%);
+  border: 1px solid #cde2d7;
+}
+.gov-sop-list svg {
+  flex: none;
+  margin-top: 2px;
+  color: #006957;
+}
+.gov-sop-list strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #005647;
+}
+.gov-sop-list span {
+  display: block;
+  font-size: 12px;
+  color: var(--mute);
+  margin-top: 2px;
+}
+.gov-footer {
+  background: #eef4f0;
+  border: 1px solid #d4e0d9;
+  border-radius: 14px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gov-footer-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #294842;
+}
+.gov-footer-status svg {
+  flex: none;
+  margin-top: 2px;
+  color: #006957;
+}
+.gov-footer-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4f6661;
+}
+@media (max-width: 1024px) {
+  .gov-grid-4,
+  .gov-sop-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .gov-grid-4,
+  .gov-sop-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Dashboard: Metric row (All checks, Money loops, Bid coordination, Double pledging, Other) */
+.studio .metric-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.studio .metric-row button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 15px 16px;
+  border-radius: 15px;
+  background: #ffffff;
+  border: 1px solid #d4e2da;
+  border-top: 3px solid #006957;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: start;
+  box-shadow: 0 4px 14px -6px #0a3c3012;
+  transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+.studio .metric-row button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -10px #0a3c3024;
+  background: #f6fbf8;
+}
+.studio .metric-row button strong {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.studio .metric-row button span {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #e6f0ea;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.studio .metric-row button span i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #006957;
+  transition: width 0.35s ease;
+}
+/* Subtle per-category accents aligned with the emerald institutional theme */
+.studio .metric-row button:nth-child(1) {
+  border-top-color: #006957;
+}
+.studio .metric-row button:nth-child(1) span i {
+  background: linear-gradient(90deg, #006957, #10b981);
+}
+.studio .metric-row button:nth-child(2) {
+  border-top-color: #d97706;
+}
+.studio .metric-row button:nth-child(2) span i {
+  background: linear-gradient(90deg, #d97706, #f59e0b);
+}
+.studio .metric-row button:nth-child(3) {
+  border-top-color: #0f766e;
+}
+.studio .metric-row button:nth-child(3) span i {
+  background: linear-gradient(90deg, #0f766e, #14b8a6);
+}
+.studio .metric-row button:nth-child(4) {
+  border-top-color: #b45309;
+}
+.studio .metric-row button:nth-child(4) span i {
+  background: linear-gradient(90deg, #b45309, #eab308);
+}
+.studio .metric-row button:nth-child(5) {
+  border-top-color: #475569;
+}
+.studio .metric-row button:nth-child(5) span i {
+  background: linear-gradient(90deg, #475569, #64748b);
+}
+.studio .metric-row button[aria-pressed="true"] {
+  background: linear-gradient(180deg, #eaf7f0 0%, #ffffff 100%);
+  border-color: #006957;
+  box-shadow: 0 0 0 1px #00695733, 0 10px 24px -10px #00695733;
+}
+@media (max-width: 1024px) {
+  .studio .metric-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .studio .metric-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Dashboard -> Registry & cases (overview) aligned with emerald institutional theme */
+.studio .overview-title {
+  background: linear-gradient(135deg, #063830 0%, #095246 100%);
+  border: 1px solid #166a5c;
+  box-shadow: 0 12px 28px -16px #06383088;
+}
+.studio .overview .desk-primary,
+.studio .portfolio .desk-primary {
+  background: linear-gradient(135deg, #006957 0%, #047c67 100%);
+  color: #ffffff;
+  border: 1px solid #005a4a;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.studio .overview [class*="bg-[#13245F]"] {
+  background: linear-gradient(135deg, #006957 0%, #047c67 100%) !important;
+  color: #ffffff !important;
+}
+.studio .overview [class*="bg-[#E8EDF8]"] {
+  background-color: #e6f2ec !important;
+  color: #074e43 !important;
+}
+.studio .overview [class*="border-[#DCE3F1]"] {
+  border-color: #d2e2da !important;
+}
+.studio .overview [class*="bg-[#F5F8FE]"],
+.studio .overview [class*="bg-[#F8FAFC]"] {
+  background-color: #f4faf6 !important;
+}
+
+/* Dashboard -> Verification history: outer tinted box, gradient case cards, off-white comment box */
+.studio .desk-card.case-list.queue-fold {
+  background: #eaf4ef;
+  border-color: #c5ddd1;
+}
+.studio .desk-card.case-list.queue-fold label {
+  background: #fbfcfa;
+  border-color: #c8ded3;
+}
+.studio .case-list .run-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+}
+.studio .case-list .history-row {
+  background: linear-gradient(135deg, #ffffff 0%, #edf7f2 100%);
+  border: 1px solid #c7ddd2;
+  border-inline-start: 4px solid #006957;
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: 0 4px 14px -6px #0a3c3018;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.studio .case-list .history-row:hover {
+  border-color: #82b8a4;
+  box-shadow: 0 8px 20px -8px #00695724;
+}
+.studio .case-list .history-row > button {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.studio .case-list .history-row > button:hover {
+  background: #dff2e8;
+  border-color: #9ecdb8;
+}
+.studio .case-list .history-row > button:hover strong,
+.studio .case-list .history-row > button:hover > svg:first-child {
+  color: #006957;
+}
+.studio .case-list .history-row .case-work details {
+  background: #fbfcfa;
+  border: 1px solid #d7e3dc;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.studio .case-list .history-row .case-work textarea {
+  background: #ffffff;
+}
+
+/* Left sidebar Sample PDF shortcut box (same width as mission-strip) */
+.studio .intake-left-col {
+  display: grid;
+  gap: 12px;
+  align-self: start;
+}
+@media (max-width: 1109px) {
+  .studio .intake-left-col {
+    grid-column: 1 / -1;
+  }
+}
+.studio .sample-pdf-card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 8px;
+  box-shadow: 0 4px 18px -6px #0a3c3012;
+}
+.studio .sample-pdf-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 8px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #e7efe9;
+  font-size: 13px;
+  font-weight: 700;
+  color: #006957;
+}
+.studio .sample-pdf-list {
+  display: grid;
+  gap: 4px;
+}
+.studio .sample-pdf-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  text-align: start;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: #f7fbf8;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.studio .sample-pdf-list button svg {
+  flex: none;
+  color: #6b887e;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+.studio .sample-pdf-list button:hover:not(:disabled) {
+  background: #e6f5ee;
+  border-color: #9ecdb8;
+  color: #006957;
+}
+.studio .sample-pdf-list button:hover:not(:disabled) svg {
+  color: #006957;
+  transform: translateX(2px);
+}
+
+/* Report top Comments box colorful institutional styling */
+.studio .doc-result .case-work details {
+  background: linear-gradient(135deg, #e8f6ef 0%, #eff7fb 100%);
+  border: 1px solid #9fd0bd;
+  border-inline-start: 4px solid #006957;
+  border-radius: 13px;
+  padding: 11px 15px;
+  box-shadow: 0 3px 12px -6px #00695729;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.studio .doc-result .case-work details:hover {
+  border-color: #006957;
+  box-shadow: 0 6px 16px -6px #00695736;
+}
+.studio .doc-result .case-work summary {
+  color: #0a3c32;
+  font-weight: 600;
+}
+.studio .doc-result .case-work summary svg:first-child {
+  color: #006957;
+}
+.studio .doc-result .case-work summary b {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #92400e;
+  border: 1px solid #f59e0b88;
+}
+.studio .doc-result .case-work summary b[data-done="true"] {
+  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+  color: #065f46;
+  border-color: #10b98188;
+}
+.studio .doc-result .case-work textarea {
+  border-color: #8cc2ad;
+  background: #ffffff;
+}
+.studio .doc-result .case-work button:not(:disabled):hover {
+  background: #006957;
+  color: #ffffff;
+  border-color: #005a4a;
+}
+.studio .case-list .history-row .case-work summary:hover {
+  color: #006957;
+}
+.studio .case-list .history-row .case-work button:not(:disabled):hover {
+  background: #006957;
+  color: #ffffff;
+  border-color: #005a4a;
 }

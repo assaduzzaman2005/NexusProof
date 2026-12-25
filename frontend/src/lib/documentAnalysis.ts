@@ -1,4 +1,5 @@
 import { verdict } from "./caseMap";
+import { extractAuditTargets } from "./auditRecommendations";
 import { screen, type Kind } from "./screen";
 import type {
   CaseDetail,
@@ -137,8 +138,10 @@ export function analyzePages(
       verification_gaps: [disclaimer],
     },
   };
+  const auditTargets = extractAuditTargets(pages, result);
   const detail: CaseDetail = {
     screening: result,
+    audit_targets: auditTargets,
     case_id: id,
     title_bn: filename,
     title_en: filename,

@@ -113,3 +113,14 @@ npx tsx scripts/check-clearance.ts
 python scripts/make-scan-fixtures.py ../scan-fixtures
 npx tsx scripts/check-scans.ts ../scan-fixtures
 ```
+
+## System Architecture, AI Pipeline & Governance Controls
+
+- **Domain Problem & Solution:** Public procurement and financial oversight require tracing multi-hop circular money loops, shared bidder infrastructure (IP/device/address), double-pledged collateral, and post-mortem signatory conflicts across fragmented registries—without making automated guilt accusations. NexusProof pairs deterministic graph screening with source-page citations and human-in-the-loop (HITL) review.
+- **System Architecture:** Next.js 16 (App Router + ReactFlow ER Diagram + PDF.js/Tesseract.js client intake) communicating over a same-origin guarded proxy (`/api/proxy/[...path]`) with a FastAPI + SQLite (WAL mode) forensic backend (`backend/main.py`).
+- **AI & Forensic Pipeline:** Hybrid OCR + BERT/NER entity extraction (`backend/ocr_ner_service.py`, `backend/ml/ocr_ner_pipeline.py`) paired with deterministic rule-based cycle, syndicate, pledge, and vital-status verification (`frontend/src/lib/screen.ts`, `backend/engine_service.py`) and 9-language A4 PDF dossier export.
+- **Governance, Security & Auditability:**
+  - **Tamper-Evident Audit Chain:** Every review, unmask, and upload event is appended to a SHA-256 hash-chained SQLite log serialized via `BEGIN IMMEDIATE` + thread lock (`backend/database.py`, verifiable via `/api/security/verify-seal`).
+  - **Four-Eyes PII Protection:** Sensitive identifiers (NID, e-TIN, BIN) remain masked by default; unmasking requires an explicit warrant reference and supervisor approval ID.
+  - **Proxy & Header Hardening:** Same-origin enforcement, `timingSafeEqual` Basic operator auth for protected writes, body-size caps (`frontend/src/lib/requestGuard.ts`), strict CORS, security headers, and env-configured HMAC seal secrets (`NEXUSPROOF_SEAL_SECRET`).
+  - **Backend Setup:** `pip install -r requirements.txt && uvicorn backend.main:app --host 127.0.0.1 --port 8000` (health check at `/health` and `/api/health`).

@@ -48,12 +48,10 @@ export function getApiBase(): string {
     clearStaleTunnelOverride();
     const local = window.localStorage.getItem("nexusproof_api_url")?.trim();
     if (local && validEndpoint(local)) return local.replace(/\/+$/, "");
-    if (isDeployedOrigin()) {
-      return SAME_ORIGIN_PROXY_BASE;
-    }
+    return SAME_ORIGIN_PROXY_BASE;
   }
   return (
-    process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://127.0.0.1:8000"
+    process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || SAME_ORIGIN_PROXY_BASE
   );
 }
 

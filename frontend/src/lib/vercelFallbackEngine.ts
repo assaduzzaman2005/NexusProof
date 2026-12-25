@@ -6,8 +6,9 @@ import { buildForensicPdfBytes } from "./forensicPdfGenerator";
 import type { CaseDetail } from "./types";
 
 function computeStatelessSealSig(caseId: string, tl: string, refCaseId: string): string {
+  const sealSecret = process.env.NEXUSPROOF_SEAL_SECRET || "NEXUSPROOF-DEV-SEAL-V2";
   return crypto
-    .createHmac("sha256", "NXP-SEAL-V2")
+    .createHmac("sha256", sealSecret)
     .update(`${caseId}|${tl}|${refCaseId}`)
     .digest("hex");
 }
@@ -1020,6 +1021,7 @@ export async function handleVercelFallback(
     let parsed: {
       case_id?: string;
       node_id?: string;
+      warrant_reference?: string;
       warrant_no?: string;
       investigator_id?: string;
       supervisor_id?: string;
@@ -1029,33 +1031,34 @@ export async function handleVercelFallback(
     } catch {
       parsed = {};
     }
-    const warrant = (parsed.warrant_no || "").trim();
+    const warrant = (parsed.warrant_reference || parsed.warrant_no || "").trim();
+    const inv = (parsed.investigator_id || "INV-2026-884").trim();
     const sup = (parsed.supervisor_id || "").trim();
     if (warrant.length < 4 || sup.length < 3) {
       return {
         status: 400,
-        body: { detail: "Valid Court/ACC Warrant Number and Supervisor Approval ID are required for Four-Eyes PII unmasking." },
+        body: { detail: "Valid Court/ACC Warrant Reference and Supervisor Approval ID are required for Four-Eyes PII unmasking." },
       };
     }
-    const node = parsed.node_id ? nodeById.get(parsed.node_id) : undefined;
-    const rawId = node?.nid_10_digit || node?.bin_14_digit || node?.company_reg_no || "NID-AUTH-VERIFIED-9042";
+    const cid = parsed.case_id || "CASE_4_TRUE_FINANCIAL_CYCLE";
     const auditEntry = appendFallbackAudit(
-      parsed.investigator_id || "INVESTIGATOR-01",
+      inv,
       "FOUR_EYES_PII_UNMASKED",
-      parsed.case_id || parsed.node_id || "CASE",
+      cid,
       `Authorized PII unmask under warrant ${warrant} approved by ${sup}.`,
-      { warrant_no: warrant, supervisor_id: sup, node_id: parsed.node_id }
+      { warrant_reference: warrant, supervisor_id: sup, node_id: parsed.node_id }
     );
     return {
       status: 200,
       body: {
         authorized: true,
-        case_id: parsed.case_id || "",
-        node_id: parsed.node_id || "",
-        unmasked_identifier: rawId,
-        warrant_no: warrant,
+        case_id: cid,
+        warrant_reference: warrant,
+        investigator_id: inv,
         supervisor_id: sup,
-        audit_hash: auditEntry.curr_hash,
+        audit_log_id: auditEntry.log_id,
+        audit_chain_hash: auditEntry.curr_hash,
+        unmasked_case_detail: buildCaseDetailFallback(cid) || buildCaseDetailFallback("CASE_4_TRUE_FINANCIAL_CYCLE"),
       },
     };
   }

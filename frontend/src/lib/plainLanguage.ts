@@ -95,6 +95,10 @@ export const PLAIN_NODE_ROLES_EN: Record<string, string> = {
   Official: "Approving Decision Official",
   Contract: "Procurement Contract",
   Company: "Registered Corporate Entity",
+  Party: "Bidder / Counterparty",
+  BidAttribute: "Shared Bid IP / Device",
+  Lender: "Lender / Bank",
+  Collateral: "Pledged Collateral",
   Person: "Beneficial Owner / Individual",
   Address: "Registered Office Address",
 };
@@ -104,6 +108,10 @@ export const PLAIN_NODE_ROLES_BN: Record<string, string> = {
   Official: "অনুমোদনকারী সরকারি কর্মকর্তা",
   Contract: "সরকারি ক্রয় চুক্তি",
   Company: "নিবন্ধিত ব্যবসায়িক প্রতিষ্ঠান",
+  Party: "দরদাতা / সংশ্লিষ্ট প্রতিষ্ঠান",
+  BidAttribute: "অভিন্ন বিড আইপি / ডিভাইস",
+  Lender: "ঋণদাতা ব্যাংক / সংস্থা",
+  Collateral: "বন্ধকী সম্পত্তি / দলিল",
   Person: "মালিক / সংশ্লিষ্ট ব্যক্তি",
   Address: "নিবন্ধিত অফিস ঠিকানা",
 };
@@ -356,7 +364,7 @@ export function getPlainEdgeLabel(
 
 export function getPlainNodeRole(nodeType: string, lang: Language = "en"): string {
   const map = NODE_ROLES_9L[lang] || NODE_ROLES_9L.en;
-  return map[nodeType] || nodeType;
+  return map[nodeType] || NODE_ROLES_9L.en[nodeType] || nodeType;
 }
 
 const CITATION_LABELS_9L: Record<Language, { docFallback: string; pageWord: string; recWord: string }> = {

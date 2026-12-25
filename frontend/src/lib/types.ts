@@ -327,7 +327,25 @@ export interface FourEyesUnmaskResponse {
   unmasked_case_detail: CaseDetail;
 }
 
+export interface AuditTarget {
+  id: string;
+  name: string;
+  kind: "person" | "company";
+  positionEn: string;
+  positionBn: string;
+  priority: "high" | "medium" | "routine";
+  nid?: string;
+  phone?: string;
+  tradeLicense?: string;
+  regNo?: string;
+  binTin?: string;
+  page: number;
+  reasonEn: string;
+  reasonBn: string;
+}
+
 export interface CaseDetail {
+  audit_targets?: AuditTarget[];
   screening?: import("./screen").Screening;
   demo_reference?: string;
   case_id: string;

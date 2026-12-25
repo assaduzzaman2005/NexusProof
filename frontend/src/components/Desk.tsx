@@ -11,8 +11,13 @@ import { useState, useEffect } from "react";
 import { createPortal, flushSync } from "react-dom";
 import dynamic from "next/dynamic";
 import { CasePrint } from "./CasePrint";
+import { AuditRecommendations } from "./AuditRecommendations";
 import { verdict } from "@/lib/caseMap";
-const MapView = dynamic(() => import("./CaseMap"), { ssr: false });
+import { toGraph } from "@/lib/documentAnalysis";
+const KnowledgeGraphView = dynamic(
+  () => import("./KnowledgeGraphCanvas").then((m) => m.KnowledgeGraphCanvas),
+  { ssr: false }
+);
 import {
   CalendarDays,
   ArrowRight,
@@ -621,9 +626,17 @@ export function DocumentResult({
             lang={locale}
           />
         )}
-        {tab === 2 && <MapView data={data} lang={locale} />}
+        {tab === 2 && (
+          <KnowledgeGraphView
+            graph={toGraph(detail)}
+            selectedCaseId={detail.case_id}
+            lang={locale}
+            maskPii={false}
+          />
+        )}
         <small className="hash">SHA-256 · {data.hash}</small>
       </div>
+      <AuditRecommendations targets={detail.audit_targets} detail={detail} lang={locale} />
     </section>
   );
 }

@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import hmac
+import os
 from typing import Any, Dict, List, Optional, Set
 
 try:
@@ -17,7 +18,10 @@ except ImportError:
 
 from backend.connectors.registry_connectors import compute_zero_copy_token
 
-_PASSPORT_SIGNING_KEY = b"NEXUSPROOF-DETERMINISTIC-SOVEREIGN-SEAL-V2"
+_PASSPORT_SIGNING_KEY = os.getenv(
+    "NEXUSPROOF_SEAL_SECRET",
+    "NEXUSPROOF-DEV-SEAL-V2",
+).encode("utf-8")
 
 
 def build_iso_qr_matrix(payload: str) -> List[str]:

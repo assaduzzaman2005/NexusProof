@@ -1,6 +1,8 @@
 "use client";
 
 import {EvidenceFlow} from "./EvidenceFlow";
+import {GovAssuranceSections} from "./GovAssuranceSections";
+import {AuditRecommendations} from "./AuditRecommendations";
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
@@ -320,7 +322,7 @@ export function NexusProofApp() {
     subsidy_shield: bn ? "একই সম্পদে একাধিক সক্রিয় ঋণদাবি খুঁজুন।" : "Check whether multiple lenders have active claims on one asset.",
     forensic_audit: bn ? "লেনদেনের পথ, দরদাতার যোগসূত্র ও বন্ধক যাচাই করুন।" : "Trace payments, bidder connections and collateral claims."
   }[policy.mission];
-  const [remote,setRemote]=useState(false);
+  const [remote, setRemote] = useState(true);
   const [apiPingMsg, setApiPingMsg] = useState("");
 
   // Execution & result state
@@ -412,7 +414,7 @@ export function NexusProofApp() {
       if (active) {
         setNavigationReady(true);
         setApiEndpoint(getApiBase());
-        setRemote(!!window.localStorage.getItem("nexusproof_api_url") && getApiBase()!=="/api/proxy");
+        setRemote(true);
       }
     });
 
@@ -702,6 +704,119 @@ export function NexusProofApp() {
     setStep("result");
   }, [pendingResult, pendingGraph, pendingUpload, setCaseDetail, setGraphData, setUploadedDoc, setActiveTab, setStep]);
 
+  async function runLocalVerification(overrideFile?: File) {
+    const startTime = performance.now();
+    const activeFile = overrideFile ?? selectedFile;
+    const input = (overrideFile || intakeMode === "file") && activeFile ? activeFile : manualText.trim();
+    const { readEvidence } = await import("@/lib/readEvidence");
+    const result = await readEvidence(
+      input,
+      manualTitle.trim(),
+      setPhase,
+      scanLanguage || (lang === "en" || lang === "bn" ? "auto" : lang)
+    );
+    const detail = result.live_case_detail!;
+    const first =
+      policy.mission === "subsidy_shield"
+        ? "pledge"
+        : policy.mission === "pre_award_clearance"
+          ? "syndicate"
+          : policy.mission === "pension_noc"
+            ? "identity"
+            : "cycle";
+    detail.screening!.findings.sort((a, b) => Number(b.kind === first) - Number(a.kind === first));
+    const graph = toGraph(detail);
+    setLastSourceKind(overrideFile ? "file" : intakeMode);
+    recordVerificationRun({
+      sourceKind: overrideFile ? "file" : intakeMode,
+      sourceLabel: result.filename,
+      detail,
+      graph,
+      uploaded: result,
+      usedExcludedDbs: [],
+    });
+    setCaseDetail(detail);
+    setGraphData(graph);
+    setUploadedDoc(result);
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.max(280, 1100 - (performance.now() - startTime)))
+    );
+    setStep("result");
+  }
+
+  async function handleRunSamplePdf(filename: string) {
+    if (isSubmitting) return;
+    setErrorMessage(null);
+    setGuardMessage(null);
+    setIntakeMode("file");
+    setPhase({ stage: "read" });
+    setIsSubmitting(true);
+    setScanIndex(0);
+    setPendingResult(null);
+    setPendingGraph(null);
+    setPendingUpload(null);
+    setStep("scanning");
+    try {
+      window.scrollTo({ top: 0 });
+      const res = await fetch(`/sample-pdfs/${encodeURIComponent(filename)}`);
+      if (!res.ok) {
+        throw new Error(`Could not load sample PDF (${res.status}).`);
+      }
+      const blob = await res.blob();
+      const file = new File([blob], filename, { type: "application/pdf" });
+      setSelectedFile(file);
+      setLastSourceKind("file");
+      try {
+        const uploadRes = await uploadDocument(file, undefined, excludedDbs);
+        setPendingUpload(uploadRes);
+        const resolvedCaseId =
+          uploadRes.linked_case_id || uploadRes.live_case_detail?.case_id || "";
+        let detail = uploadRes.live_case_detail || null;
+        if (!detail && resolvedCaseId) {
+          const analysis = await runAnalysis([resolvedCaseId], excludedDbs);
+          detail = analysis.results[0] || (await fetchCaseDetail(resolvedCaseId, excludedDbs));
+        } else if (uploadRes.linked_case_id && !detail) {
+          detail = await fetchCaseDetail(uploadRes.linked_case_id, excludedDbs);
+        }
+        if (!detail) {
+          throw new Error("Could not produce verification result for the sample PDF.");
+        }
+        let resolvedGraph: GraphResponse | null = null;
+        try {
+          resolvedGraph = await fetchGraph({
+            caseId: detail.case_id,
+            excludedDbs,
+          });
+        } catch {
+          resolvedGraph = toGraph(detail);
+        }
+        setPendingGraph(resolvedGraph);
+        setPendingResult(detail);
+        recordVerificationRun({
+          sourceKind: "file",
+          sourceLabel: file.name,
+          detail,
+          graph: resolvedGraph,
+          uploaded: uploadRes,
+          usedExcludedDbs: excludedDbs,
+        });
+        fetchConnectorStatus()
+          .then((conn) => setConnectorStatus(conn))
+          .catch(() => {});
+        setDashboardRefreshKey((k) => k + 1);
+      } catch {
+        await runLocalVerification(file);
+      }
+    } catch (err) {
+      setStep("intake");
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not run sample PDF."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   async function handleRunVerification() {
     setErrorMessage(null);
     setGuardMessage(null);
@@ -725,20 +840,8 @@ export function NexusProofApp() {
     try {
 
       window.scrollTo({top:0});
-      if(!remote){
-        const startTime=performance.now();
-        const input=intakeMode==="file"&&selectedFile?selectedFile:manualText.trim();
-        const {readEvidence}=await import("@/lib/readEvidence");
-        const result=await readEvidence(input,manualTitle.trim(),setPhase,scanLanguage || (lang==="en" || lang==="bn" ? "auto" : lang));
-        const detail=result.live_case_detail!;
-        const first=policy.mission==="subsidy_shield"?"pledge":policy.mission==="pre_award_clearance"?"syndicate":policy.mission==="pension_noc"?"identity":"cycle";
-        detail.screening!.findings.sort((a,b)=>Number(b.kind===first)-Number(a.kind===first));
-        const graph=toGraph(detail);
-        setLastSourceKind(intakeMode);
-        recordVerificationRun({sourceKind:intakeMode,sourceLabel:result.filename,detail,graph,uploaded:result,usedExcludedDbs:[]});
-        setCaseDetail(detail);setGraphData(graph);setUploadedDoc(result);
-        await new Promise(resolve=>setTimeout(resolve,Math.max(280,1100-(performance.now()-startTime))));
-        setStep("result");
+      if (!remote) {
+        await runLocalVerification();
         return;
       }
       const minWait = Promise.resolve();
@@ -867,6 +970,25 @@ export function NexusProofApp() {
         }).catch(() => {});
       }
     } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      const isNetworkFailure =
+        remote &&
+        (err instanceof TypeError || /failed to fetch|network|econnrefused|fetch/i.test(msg));
+      if (isNetworkFailure) {
+        try {
+          setRemote(false);
+          await runLocalVerification();
+          return;
+        } catch (localErr) {
+          setStep("intake");
+          setErrorMessage(
+            localErr instanceof Error
+              ? localErr.message
+              : "Verification failed. Please verify the input and try again."
+          );
+          return;
+        }
+      }
       setStep("intake");
       setErrorMessage(
         err instanceof Error
@@ -1540,9 +1662,67 @@ export function NexusProofApp() {
                    excludedDbs={excludedDbs} paused={paused||view==="dashboard"||step!=="intake"}/>
                   <button className="pause-net" aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(bn?"▶ চালু":"▶ Play"):(bn?"Ⅱ বিরতি":"Ⅱ Pause")}</button>
                 </div>
-                <div className="mission-strip" role="group" aria-label={bn?"যাচাইয়ের ধরন":"Verification workflow"}>
-                  {missionOptions.map(([id,label,Icon])=><motion.button key={id} whileHover={{y:-3}} whileTap={{scale:.97}} transition={springSnappy} aria-pressed={policy.mission===id} onClick={()=>{setErrorMessage(null);updatePolicyConfig({...policy,mission:id});}}>
-                  <Icon size={20}/><span>{id==="forensic_audit"&&<small>{bn?"মূল কার্যক্রম":"PRIMARY"}</small>}{label}</span>{policy.mission===id&&<Check size={17}/>}</motion.button>)}
+                <div className="intake-left-col">
+                  <div className="mission-strip" role="group" aria-label={bn?"যাচাইয়ের ধরন":"Verification workflow"}>
+                    {missionOptions.map(([id,label,Icon])=><motion.button key={id} whileHover={{y:-3}} whileTap={{scale:.97}} transition={springSnappy} aria-pressed={policy.mission===id} onClick={()=>{setErrorMessage(null);updatePolicyConfig({...policy,mission:id});}}>
+                    <Icon size={20}/><span>{id==="forensic_audit"&&<small>{bn?"মূল কার্যক্রম":"PRIMARY"}</small>}{label}</span>{policy.mission===id&&<Check size={17}/>}</motion.button>)}
+                  </div>
+                  <div className="sample-pdf-card" role="region" aria-label={bn?"স্যাম্পল পিডিএফ":"Sample PDF"}>
+                    <div className="sample-pdf-head">
+                      <FileText size={15} aria-hidden />
+                      <span>{bn ? "স্যাম্পল পিডিএফ" : "Sample PDF"}</span>
+                    </div>
+                    <div className="sample-pdf-list">
+                      {[
+                        {
+                          file: "01_Forensic_Audit_Circular_Money_Loop_Case4.pdf",
+                          en: "01 · Circular Money Loop",
+                          bn: "০১ · চক্রাকার লেনদেন",
+                        },
+                        {
+                          file: "02_Forensic_Audit_Benign_Refund_Loop_No_Fraud.pdf",
+                          en: "02 · Benign Refund Loop",
+                          bn: "০২ · সাধারণ রিফান্ড",
+                        },
+                        {
+                          file: "03_Pre_Award_1Min_Syndicate_Dormant_Shell_Alert.pdf",
+                          en: "03 · Syndicate Shell Alert",
+                          bn: "০৩ · শেল-কোম্পানি সতর্কতা",
+                        },
+                        {
+                          file: "04_Pre_Award_1Min_Clean_Vendor_Green_NOC.pdf",
+                          en: "04 · Clean Vendor NOC",
+                          bn: "০৪ · ক্লিন ভেন্ডর NOC",
+                        },
+                        {
+                          file: "05_Pension_PRL_1Min_NOC_Clean_Officer.pdf",
+                          en: "05 · Pension PRL NOC",
+                          bn: "০৫ · পেনশন PRL NOC",
+                        },
+                        {
+                          file: "06_Subsidy_Collateral_Double_Pledge_and_Deceased_Signatory.pdf",
+                          en: "06 · Double Pledge & Date",
+                          bn: "০৬ · দ্বৈত বন্ধক ও তারিখ",
+                        },
+                        {
+                          file: "07_Human_Review_Fuzzy_Name_87pct_Missing_NID_Hold.pdf",
+                          en: "07 · Missing NID Hold",
+                          bn: "০৭ · NID অনুপস্থিত",
+                        },
+                      ].map((item) => (
+                        <button
+                          key={item.file}
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={() => handleRunSamplePdf(item.file)}
+                          title={item.file}
+                        >
+                          <span>{bn ? item.bn : item.en}</span>
+                          <ArrowRight size={13} aria-hidden />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
                 <Reveal y={8} className="intake-work min-w-0">
                 <div className="desk-card intake-form">
@@ -2025,6 +2205,7 @@ export function NexusProofApp() {
                 </div>
                 </Reveal>
                 <Rail mission={policy.mission} bn={bn} runs={runHistory} open={handleOpenHistoryRun} show={()=>{window.scrollTo({top:0});setShowHistory(true);setView("dashboard");}}/>
+                <GovAssuranceSections lang={lang}/>
                 <EvidenceFlow lang={lang}/>
               </motion.section>
             )}
@@ -2487,6 +2668,8 @@ export function NexusProofApp() {
                   </div>
                   </Reveal>
                 )}
+
+                <AuditRecommendations targets={caseDetail.audit_targets} detail={caseDetail} lang={lang} />
 
                 {/* Tabbed Details: Money Flow & Timeline | AI Reasoning & Evidence | 3-Page PDF Preview */}
                 <div id="results-tabs-anchor" className="space-y-4">

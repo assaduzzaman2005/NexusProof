@@ -759,77 +759,74 @@ export function Dashboard({
           </Panel></details>
         </Reveal>
 
-        <Reveal y={26} tilt={4} delay={0.08} className="lg:col-span-5">
-          <Panel
-            title={d.meshTitle}
-            subtitle={d.meshSub}
-            accent="#0F9D8F"
-            icon={<ScanLine className="h-5 w-5" />}
-            right={
-              connectors && (
-                <span className="shrink-0 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1 font-mono text-[11px] font-bold text-[#047857]">
-                  {connectors.connected_count + (connectors.extended_connected_count || 0)}/
-                  {connectors.total_mesh_count || meshRows.length}
-                </span>
-              )
-            }
-          >
-            {loading ? (
-              <SkeletonRows count={6} />
-            ) : meshRows.length === 0 ? (
-              <p className="py-8 text-center text-sm text-[#6A7592]">{d.noData}</p>
-            ) : (
-              <ul className="space-y-3.5">
-                {meshRows.map(({ item, core }, i) => {
-                  const color =
-                    (item.db_code && SPECTRUM[item.db_code]) || item.accent_color || "#2B59E8";
-                  const pct = Math.max(3, Math.round(((item.records_indexed || 0) / maxRecords) * 100));
-                  return (
-                    <li key={item.connector_id}>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: color }}
-                          />
-                          <span className="truncate text-[13px] font-semibold text-[#0F1A3A]">
-                            {meshName(item)}
-                          </span>
-                          <span
-                            className={`shrink-0 rounded-md px-1.5 py-px font-mono text-[9.5px] font-bold uppercase tracking-wider ${
-                              core ? "bg-[#E8EDF8] text-[#13245F]" : "bg-[#FDF8EE] text-[#9A670D]"
-                            }`}
-                          >
-                            {core ? d.coreTag : d.globalTag}
-                          </span>
-                        </span>
-                        <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#2B3558]">
-                          {(item.records_indexed || 0).toLocaleString()}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E8EDF8]">
-                        <motion.div
-                          initial={{ width: 0 }}
-                          whileInView={{ width: `${pct}%` }}
-                          viewport={{ once: true }}
-                          transition={{ duration: 0.9, delay: 0.1 + i * 0.05, ease: [0.16, 1, 0.3, 1] }}
-                          className="h-full rounded-full"
-                          style={{ background: `linear-gradient(90deg, ${color}, ${color}aa)` }}
-                        />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Panel>
-        </Reveal>
-      </div>
-
-      {/* Row: evidence + system health + audit trail */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="flex flex-col gap-5 lg:col-span-5">
-          <Reveal y={26} tilt={4}>
+          <Reveal y={26} tilt={4} delay={0.08}>
+            <Panel
+              title={d.meshTitle}
+              subtitle={d.meshSub}
+              accent="#0F9D8F"
+              icon={<ScanLine className="h-5 w-5" />}
+              right={
+                connectors && (
+                  <span className="shrink-0 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1 font-mono text-[11px] font-bold text-[#047857]">
+                    {connectors.connected_count + (connectors.extended_connected_count || 0)}/
+                    {connectors.total_mesh_count || meshRows.length}
+                  </span>
+                )
+              }
+            >
+              {loading ? (
+                <SkeletonRows count={6} />
+              ) : meshRows.length === 0 ? (
+                <p className="py-8 text-center text-sm text-[#6A7592]">{d.noData}</p>
+              ) : (
+                <ul className="space-y-3.5">
+                  {meshRows.map(({ item, core }, i) => {
+                    const color =
+                      (item.db_code && SPECTRUM[item.db_code]) || item.accent_color || "#2B59E8";
+                    const pct = Math.max(3, Math.round(((item.records_indexed || 0) / maxRecords) * 100));
+                    return (
+                      <li key={item.connector_id}>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: color }}
+                            />
+                            <span className="truncate text-[13px] font-semibold text-[#0F1A3A]">
+                              {meshName(item)}
+                            </span>
+                            <span
+                              className={`shrink-0 rounded-md px-1.5 py-px font-mono text-[9.5px] font-bold uppercase tracking-wider ${
+                                core ? "bg-[#E8EDF8] text-[#13245F]" : "bg-[#FDF8EE] text-[#9A670D]"
+                              }`}
+                            >
+                              {core ? d.coreTag : d.globalTag}
+                            </span>
+                          </span>
+                          <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#2B3558]">
+                            {(item.records_indexed || 0).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E8EDF8]">
+                          <motion.div
+                            initial={{ width: 0 }}
+                            whileInView={{ width: `${pct}%` }}
+                            viewport={{ once: true }}
+                            transition={{ duration: 0.9, delay: 0.1 + i * 0.05, ease: [0.16, 1, 0.3, 1] }}
+                            className="h-full rounded-full"
+                            style={{ background: `linear-gradient(90deg, ${color}, ${color}aa)` }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Panel>
+          </Reveal>
+
+          <Reveal y={26} tilt={4} delay={0.1}>
             <Panel
               title={d.evidenceTitle}
               subtitle={d.evidenceSub}
@@ -886,7 +883,7 @@ export function Dashboard({
             </Panel>
           </Reveal>
 
-          <Reveal y={26} tilt={4} delay={0.08}>
+          <Reveal y={26} tilt={4} delay={0.12}>
             <Panel
               title={d.sysTitle}
               subtitle={d.sysSub}
@@ -940,8 +937,10 @@ export function Dashboard({
             </Panel>
           </Reveal>
         </div>
+      </div>
 
-        <Reveal y={26} tilt={4} delay={0.12} className="lg:col-span-7">
+      {/* Full-width Row: audit trail */}
+      <Reveal y={26} tilt={4} delay={0.14}>
           <Panel
             title={d.auditTitle}
             subtitle={d.auditSub}
@@ -983,7 +982,6 @@ export function Dashboard({
             )}
           </Panel>
         </Reveal>
-      </div>
       </motion.div>
     </section>
   );

@@ -178,6 +178,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     )
 
 
+@app.get("/health")
 @app.get("/api/health")
 def health_check():
     return {"status": "ok", "service": "nexusproof-api", "version": "1.4.0"}
@@ -375,12 +376,18 @@ def get_documents():
     return list_uploaded_documents()
 
 
+@app.delete("/api/cases/{case_id}")
 @app.delete("/api/documents/{doc_id}")
-def remove_document(doc_id: str, actor: str = Query(default="ANALYST-CONSOLE")):
-    deleted = delete_uploaded_document(doc_id=doc_id, actor=actor)
+def remove_document(
+    doc_id: Optional[str] = None,
+    case_id: Optional[str] = None,
+    actor: str = Query(default="ANALYST-CONSOLE"),
+):
+    target_id = doc_id or case_id or ""
+    deleted = delete_uploaded_document(doc_id=target_id, actor=actor)
     if not deleted:
-        raise HTTPException(status_code=404, detail=f"Document '{doc_id}' not found.")
-    return {"status": "deleted", "doc_id": doc_id}
+        raise HTTPException(status_code=404, detail=f"Document '{target_id}' not found.")
+    return {"status": "deleted", "doc_id": target_id}
 
 
 @app.post("/api/reports/structure-preview", response_model=ManualReportPreviewResponse)

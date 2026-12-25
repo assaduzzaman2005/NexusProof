@@ -131,6 +131,34 @@ const NODE_PALETTE: Record<
     iconColor: "text-[#C68B1C]",
     icon: MapPin,
   },
+  Party: {
+    accent: "#6D28D9",
+    border: "border-[#DDD6FE]",
+    headerBg: "bg-[#F5F3FF]",
+    iconColor: "text-[#6D28D9]",
+    icon: Building2,
+  },
+  BidAttribute: {
+    accent: "#C68B1C",
+    border: "border-[#F3D89B]",
+    headerBg: "bg-[#FDF8EE]",
+    iconColor: "text-[#C68B1C]",
+    icon: MapPin,
+  },
+  Lender: {
+    accent: "#13245F",
+    border: "border-[#CBD4E8]",
+    headerBg: "bg-[#E8EDF8]",
+    iconColor: "text-[#13245F]",
+    icon: Landmark,
+  },
+  Collateral: {
+    accent: "#C68B1C",
+    border: "border-[#F3D89B]",
+    headerBg: "bg-[#FDF8EE]",
+    iconColor: "text-[#C68B1C]",
+    icon: FileCheck2,
+  },
 };
 
 function VibrantEntityNode({ data, selected }: NodeProps) {
@@ -270,10 +298,10 @@ function ProvenanceFlowEdge({
   let baseLabelY = (sourceY + targetY) / 2;
 
   if (isReturnEdge) {
-    const arcY = Math.max(maxGraphY + 110, Math.max(sourceY, targetY) + 110) + siblingOffset;
+    const arcY = Math.max(maxGraphY + 82, Math.max(sourceY, targetY) + 82) + siblingOffset;
     edgePath = `M ${sourceX} ${sourceY} C ${sourceX + 20} ${arcY}, ${targetX - 20} ${arcY}, ${targetX} ${targetY}`;
     baseLabelX = (sourceX + targetX) / 2;
-    baseLabelY = arcY * 0.74 + ((sourceY + targetY) / 2) * 0.26 - 8;
+    baseLabelY = arcY * 0.72 + ((sourceY + targetY) / 2) * 0.28 - 4;
   } else if (isLongJump) {
     const liftY = Math.min(minGraphY - 88, Math.min(sourceY, targetY) - 88) + siblingOffset;
     edgePath = `M ${sourceX} ${sourceY} C ${sourceX + 50} ${liftY}, ${targetX - 50} ${liftY}, ${targetX} ${targetY}`;
@@ -285,7 +313,10 @@ function ProvenanceFlowEdge({
     const pullX = sourceX <= targetX ? 55 : 75;
     edgePath = `M ${sourceX} ${sourceY} C ${sourceX + pullX} ${midY}, ${targetX - pullX} ${midY}, ${targetX} ${targetY}`;
     baseLabelX = midX;
-    baseLabelY = midY;
+    // Keep cross-band labels slightly closer to the upper node so they never collide with horizontal flow labels below
+    const upperY = Math.min(sourceY, targetY);
+    const lowerY = Math.max(sourceY, targetY);
+    baseLabelY = upperY + (lowerY - upperY) * 0.36 + siblingOffset * 0.45;
   } else if (siblingCount > 1) {
     const midX = (sourceX + targetX) / 2;
     const ctrlY = (sourceY + targetY) / 2 + siblingOffset * 1.3;
@@ -303,9 +334,7 @@ function ProvenanceFlowEdge({
     });
     edgePath = bPath;
     baseLabelX = bx;
-    // Elevate label above the horizontal axis by default so it never collides with node cards or side handles
-    const isLevelEdge = Math.abs(sourceY - targetY) < 40;
-    baseLabelY = isLevelEdge ? by - 22 : by;
+    baseLabelY = by;
   }
 
   // Automatic Collision Avoidance with Source and Target Node Cards:
@@ -497,11 +526,13 @@ const edgeTypes = { provenanceEdge: ProvenanceFlowEdge };
 function FitViewHelper({
   triggerKey,
   disabled,
+  bounds,
 }: {
   triggerKey: string;
   disabled: boolean;
+  bounds?: { x: number; y: number; width: number; height: number } | null;
 }) {
-  const { fitView } = useReactFlow();
+  const { fitView, fitBounds } = useReactFlow();
   useEffect(() => {
     if (disabled) return;
     let timerId = 0;
@@ -512,12 +543,27 @@ function FitViewHelper({
       if (rafId) window.cancelAnimationFrame(rafId);
       rafId = window.requestAnimationFrame(() => {
         timerId = window.setTimeout(() => {
+          const rfEl = document.querySelector("#nexusproof-er-diagram-container .react-flow") as HTMLElement | null;
+          if (!rfEl || rfEl.clientWidth < 50 || rfEl.clientHeight < 50) return;
           const isNarrow = typeof window !== "undefined" && window.innerWidth < 640;
-          fitView({
-            padding: isNarrow ? 0.28 : 0.16,
-            duration: durationMs,
-            maxZoom: 1.05,
-          });
+          if (
+            bounds &&
+            Number.isFinite(bounds.x) &&
+            Number.isFinite(bounds.y) &&
+            bounds.width > 0 &&
+            bounds.height > 0
+          ) {
+            fitBounds(bounds, {
+              padding: isNarrow ? 0.14 : 0.08,
+              duration: durationMs,
+            });
+          } else {
+            fitView({
+              padding: isNarrow ? 0.28 : 0.22,
+              duration: durationMs,
+              maxZoom: 1.0,
+            });
+          }
         }, delayMs);
       });
     };
@@ -532,23 +578,31 @@ function FitViewHelper({
       if (rafId) window.cancelAnimationFrame(rafId);
       if (timerId) window.clearTimeout(timerId);
     };
-  }, [fitView, triggerKey, disabled]);
+  }, [fitView, fitBounds, bounds, triggerKey, disabled]);
   return null;
 }
 
 function FocusZoomController({
   activeFilter,
   focusNodeIds,
+  bounds,
 }: {
   activeFilter: LegendFilterKey | null;
   focusNodeIds: string[];
+  bounds?: { x: number; y: number; width: number; height: number } | null;
 }) {
-  const { fitView } = useReactFlow();
+  const { fitView, fitBounds } = useReactFlow();
   const prevFilterRef = useRef<LegendFilterKey | null>(null);
 
   useEffect(() => {
+    const hasCanvas = () => {
+      const rfEl = document.querySelector("#nexusproof-er-diagram-container .react-flow") as HTMLElement | null;
+      return Boolean(rfEl && rfEl.clientWidth >= 50 && rfEl.clientHeight >= 50);
+    };
+
     if (activeFilter && focusNodeIds.length > 0) {
       const id = window.setTimeout(() => {
+        if (!hasCanvas()) return;
         fitView({
           nodes: focusNodeIds.map((nid) => ({ id: nid })),
           padding: 0.22,
@@ -562,7 +616,12 @@ function FocusZoomController({
 
     if (prevFilterRef.current !== null && activeFilter === null) {
       const id = window.setTimeout(() => {
-        fitView({ padding: 0.12, duration: 360, maxZoom: 1.15 });
+        if (!hasCanvas()) return;
+        if (bounds && bounds.width > 0 && bounds.height > 0) {
+          fitBounds(bounds, { padding: 0.08, duration: 360 });
+        } else {
+          fitView({ padding: 0.12, duration: 360, maxZoom: 1.15 });
+        }
       }, 45);
       prevFilterRef.current = null;
       return () => window.clearTimeout(id);
@@ -570,7 +629,7 @@ function FocusZoomController({
 
     prevFilterRef.current = activeFilter;
     return undefined;
-  }, [activeFilter, focusNodeIds, fitView]);
+  }, [activeFilter, focusNodeIds, fitView, fitBounds, bounds]);
 
   return null;
 }
@@ -583,7 +642,10 @@ function layoutReadableMap(
     GovernmentAgency: 0,
     Official: 1,
     Contract: 2,
+    Collateral: 2,
     Company: 3,
+    Party: 3,
+    Lender: 3,
   };
 
   const flowEdges = edges
@@ -594,7 +656,7 @@ function layoutReadableMap(
       )
     );
   const companyIds = nodes
-    .filter((n) => n.node_type === "Company")
+    .filter((n) => n.node_type === "Company" || n.node_type === "Party")
     .map((n) => n.node_id)
     .sort((a, b) => a.localeCompare(b));
   const companySet = new Set(companyIds);
@@ -639,15 +701,23 @@ function layoutReadableMap(
 
   const unchainedCompanies = companyIds.filter((cid) => companyColOverride[cid] === undefined);
   unchainedCompanies.forEach((cid, idx) => {
-    companyColOverride[cid] = 3 + Math.min(1, Math.floor(idx / 3));
+    if (unchainedCompanies.length >= 2 && unchainedCompanies.length <= 4 && companyFlowEdges.length === 0) {
+      // Spread small groups of unchained companies/parties horizontally so footprint links form a clean triangle/fan
+      companyColOverride[cid] = 3 + idx;
+    } else {
+      companyColOverride[cid] = 3 + Math.min(1, Math.floor(idx / 3));
+    }
   });
 
   const mainColumns: Record<number, GraphNode[]> = {};
+  const upperFootprintNodes: GraphNode[] = [];
   const secondaryNodes: GraphNode[] = [];
 
   const sortedNodes = [...nodes].sort((a, b) => a.node_id.localeCompare(b.node_id));
   for (const n of sortedNodes) {
-    if (n.node_type === "Person" || n.node_type === "Address") {
+    if (n.node_type === "BidAttribute") {
+      upperFootprintNodes.push(n);
+    } else if (n.node_type === "Person" || n.node_type === "Address") {
       secondaryNodes.push(n);
     } else {
       let col = companyColOverride[n.node_id] ?? mainRankMap[n.node_type] ?? 2;
@@ -666,10 +736,11 @@ function layoutReadableMap(
 
   const nodeVisualCol: Record<string, number> = {};
   const maxMainRows = Math.max(1, ...colKeys.map((k) => mainColumns[k].length));
-  const colGap = 350;
+  const colGap = 380;
   const rowGap = 160;
-  let minY = 100;
-  let maxY = 180;
+  const upperBandOffset = upperFootprintNodes.length > 0 ? 215 : 0;
+  let minY = 100 + upperBandOffset;
+  let maxY = 180 + upperBandOffset;
 
   colKeys.forEach((colKey, visualCol) => {
     const group = [...mainColumns[colKey]].sort((a, b) => a.node_id.localeCompare(b.node_id));
@@ -681,9 +752,12 @@ function layoutReadableMap(
         group.length === 1
           ? visualCol % 2 === 0
             ? 0
-            : -36
+            : -42
           : 0;
-      const y = Math.max(60, colHeightOffset + rowIdx * rowGap + 70 + cycleArchOffset);
+      const y = Math.max(
+        60 + upperBandOffset,
+        colHeightOffset + rowIdx * rowGap + 70 + upperBandOffset + cycleArchOffset
+      );
       minY = Math.min(minY, y);
       maxY = Math.max(maxY, y + 120);
       nodeVisualCol[n.node_id] = visualCol;
@@ -694,8 +768,32 @@ function layoutReadableMap(
     });
   });
 
+  // Place BidAttribute (e.g. shared IP/device) cleanly above the connected companies, centered horizontally
+  if (upperFootprintNodes.length > 0) {
+    const totalSpan = Math.max(0, colKeys.length - 1) * colGap;
+    upperFootprintNodes.forEach((n, idx) => {
+      const neighborCols = edges
+        .filter((e) => e.source_node === n.node_id || e.target_node === n.node_id)
+        .map((e) => nodeVisualCol[e.source_node === n.node_id ? e.target_node : e.source_node])
+        .filter((c): c is number => c !== undefined);
+
+      const avgCol =
+        neighborCols.length > 0
+          ? neighborCols.reduce((sum, c) => sum + c, 0) / neighborCols.length
+          : Math.max(0, colKeys.length - 1) / 2;
+
+      const x =
+        upperFootprintNodes.length === 1
+          ? Math.max(30, avgCol * colGap + 30)
+          : Math.max(30, totalSpan / 2 + (idx - (upperFootprintNodes.length - 1) / 2) * 280 + 30);
+      const y = 32;
+      minY = Math.min(minY, y);
+      positions[n.node_id] = { x, y };
+    });
+  }
+
   // Clean Lower Band for Person / Address nodes placed horizontally side-by-side so lines never cross stacked cards
-  const lowerStartY = (colKeys.length > 0 ? maxY : 80) + 115;
+  const lowerStartY = (colKeys.length > 0 ? maxY : 80) + (companyFlowEdges.length >= 2 ? 155 : 115);
   const lowerColBuckets: Record<number, GraphNode[]> = {};
 
   for (const n of secondaryNodes) {
@@ -764,7 +862,7 @@ export function KnowledgeGraphCanvas({
 
   const userPositionsRef = useRef<Record<string, { x: number; y: number }>>({});
 
-  // Prioritize connected nodes so relationship hubs are always included in the default layout
+  // Prioritize connected nodes so relationship hubs are always included within cap=14
   const limitedNodes = useMemo(() => {
     const rawNodes = graph?.nodes || [];
     const rawEdges = graph?.edges || [];
@@ -782,7 +880,7 @@ export function KnowledgeGraphCanvas({
       if (db !== da) return db - da;
       return a.node_id.localeCompare(b.node_id);
     });
-    return prioritized;
+    return prioritized.slice(0, 14);
   }, [graph]);
 
   const allowedNodeSet = useMemo(
@@ -790,18 +888,79 @@ export function KnowledgeGraphCanvas({
     [limitedNodes]
   );
 
-  // Keep isolated records separate. Co-occurrence does not establish a relationship.
+  // Ensure zero disconnected islands on the canvas (even for older cached History runs)
   const limitedEdges = useMemo(() => {
     const baseEdges = (graph?.edges || []).filter(
       (e) => allowedNodeSet.has(e.source_node) && allowedNodeSet.has(e.target_node)
     );
-    const sortedBaseEdges = baseEdges.sort((a, b) =>
+    if (limitedNodes.length <= 1) return baseEdges;
+
+    const deg = new Map<string, number>();
+    for (const n of limitedNodes) deg.set(n.node_id, 0);
+    for (const e of baseEdges) {
+      deg.set(e.source_node, (deg.get(e.source_node) || 0) + 1);
+      deg.set(e.target_node, (deg.get(e.target_node) || 0) + 1);
+    }
+    const isolated = limitedNodes.filter((n) => (deg.get(n.node_id) || 0) === 0);
+    if (isolated.length === 0) return baseEdges;
+
+    const focalHub =
+      [...limitedNodes].sort((a, b) => {
+        const score = (n: GraphNode) =>
+          n.node_type === "Contract" ? 0 : n.node_type === "GovernmentAgency" ? 1 : 2;
+        const sa = score(a);
+        const sb = score(b);
+        if (sa !== sb) return sa - sb;
+        const dDiff = (deg.get(b.node_id) || 0) - (deg.get(a.node_id) || 0);
+        if (dDiff !== 0) return dDiff;
+        return a.node_id.localeCompare(b.node_id);
+      })[0];
+
+    const synthetic: GraphEdge[] = isolated
+      .filter((n) => n.node_id !== focalHub.node_id)
+      .map((iso, idx) => {
+        const isUpstream =
+          iso.node_type === "GovernmentAgency" || iso.node_type === "Official";
+        const excerpt =
+          "Co-extracted in this document alongside the focal record; independent registry verification required.";
+        return {
+          edge_id: `SYN-CTX-${selectedCaseId}-${idx + 1}`,
+          edge_type: "ASSOCIATED_IN_DOCUMENT",
+          source_node: isUpstream ? iso.node_id : focalHub.node_id,
+          target_node: isUpstream ? focalHub.node_id : iso.node_id,
+          effective_date: "",
+          effective_date_range: "",
+          source_authority: "Document Contextual Link",
+          document_reference: `${selectedCaseId}#page=1`,
+          source_excerpt: excerpt,
+          extraction_method_raw: "document_cooccurrence_link",
+          human_reviewer_verified: false,
+          data_classification: "synthetic",
+          verification_status: "Unverified link" as const,
+          db_code: "BPPA_EGP",
+          database_badge: "Document Context",
+          database_badge_bn: "নথির প্রাসঙ্গিক সংযোগ",
+          is_soft_clue: true,
+          metadata: {
+            source_document: `${selectedCaseId}#page=1`,
+            page_or_record_id: `${selectedCaseId}#page=1`,
+            effective_date_range: "",
+            text_excerpt: excerpt,
+            extraction_method: "model_extracted" as const,
+            verification_status: "unverified" as const,
+            formal_status: "Unverified link" as const,
+            data_classification: "synthetic" as const,
+          },
+        };
+      });
+
+    const sortedBaseEdges = [...baseEdges, ...synthetic].sort((a, b) =>
       `${a.edge_type}::${a.source_node}::${a.target_node}::${a.edge_id}`.localeCompare(
         `${b.edge_type}::${b.source_node}::${b.target_node}::${b.edge_id}`
       )
     );
     return sortedBaseEdges;
-  }, [graph, allowedNodeSet]);
+  }, [graph, limitedNodes, allowedNodeSet, selectedCaseId]);
 
   const topologyKey = useMemo(
     () =>
@@ -827,9 +986,15 @@ export function KnowledgeGraphCanvas({
 
     for (const n of limitedNodes) {
       if (n.node_type === "Official") map.Official.nodeIds.add(n.node_id);
-      if (n.node_type === "Company") map.Company.nodeIds.add(n.node_id);
+      if (n.node_type === "Company" || n.node_type === "Party" || n.node_type === "Lender") {
+        map.Company.nodeIds.add(n.node_id);
+      }
       if (n.node_type === "Person") map.Person.nodeIds.add(n.node_id);
-      if (n.node_type === "Contract" || n.node_type === "GovernmentAgency") {
+      if (
+        n.node_type === "Contract" ||
+        n.node_type === "GovernmentAgency" ||
+        n.node_type === "Collateral"
+      ) {
         map.Contract.nodeIds.add(n.node_id);
       }
       if (n.verification_status === "Unverified link") {
@@ -870,13 +1035,16 @@ export function KnowledgeGraphCanvas({
       footprint_ip: empty(),
     };
     for (const n of limitedNodes) {
-      if (n.node_type === "Address") {
+      if (n.node_type === "Address" || n.node_type === "BidAttribute") {
         map.footprint_ip.nodeIds.add(n.node_id);
       }
     }
-    const addresses=new Set(map.footprint_ip.nodeIds);
     for (const e of limitedEdges) {
-      if (e.edge_type === "PAID_TO" || e.edge_type === "SUBCONTRACTED_TO") {
+      if (
+        e.edge_type === "PAID_TO" ||
+        e.edge_type === "TENDER_AWARDED_TO" ||
+        e.edge_type === "SUBCONTRACTED_TO"
+      ) {
         map.money_loops.edgeIds.add(e.edge_id);
         map.money_loops.nodeIds.add(e.source_node);
         map.money_loops.nodeIds.add(e.target_node);
@@ -893,7 +1061,10 @@ export function KnowledgeGraphCanvas({
         map.ubo_kinship.nodeIds.add(e.target_node);
       }
       if (
-        /ADDRESS|IP_ADDRESS|SHARED_IP|DEVICE|FOOTPRINT|BID_ATTRIBUTE/.test(e.edge_type) || addresses.has(e.source_node) || addresses.has(e.target_node)
+        e.is_soft_clue ||
+        e.edge_type === "SHARES_ADDRESS_WITH" ||
+        e.edge_type === "ASSOCIATED_IN_DOCUMENT" ||
+        /ADDRESS|IP_ADDRESS|SHARED_IP|DEVICE|FOOTPRINT|BID_ATTRIBUTE/.test(e.edge_type)
       ) {
         map.footprint_ip.edgeIds.add(e.edge_id);
         map.footprint_ip.nodeIds.add(e.source_node);
@@ -1008,10 +1179,26 @@ export function KnowledgeGraphCanvas({
       };
     });
 
-    if(activeLens!=="all"&&activeMatch){
-      return {flowNodes:fNodes.filter(n=>activeMatch.nodeIds.has(n.id)),flowEdges:fEdges.filter(e=>activeMatch.edgeIds.has(e.id))};
-    }
-    return { flowNodes: fNodes, flowEdges: fEdges };
+    const hasReturnArc = fEdges.some((fe) => {
+      const srcPos = positions[fe.source];
+      const tgtPos = positions[fe.target];
+      if (!srcPos || !tgtPos) return false;
+      const isCross = Math.abs(tgtPos.y - srcPos.y) >= 130;
+      return !isCross && tgtPos.x <= srcPos.x + 20;
+    });
+
+    const xs = fNodes.map((fn) => fn.position.x);
+    const ys = fNodes.map((fn) => fn.position.y);
+    const minX = xs.length ? Math.min(...xs) - 24 : 0;
+    const maxX = xs.length ? Math.max(...xs) + 252 : 600;
+    const topY = ys.length ? Math.min(...ys) - 68 : 0;
+    const bottomY = ys.length ? Math.max(...ys) + (hasReturnArc ? 200 : 120) : 400;
+
+    return {
+      flowNodes: fNodes,
+      flowEdges: fEdges,
+      bounds: { x: minX, y: topY, width: maxX - minX, height: bottomY - topY },
+    };
   }, [
     limitedNodes,
     limitedEdges,
@@ -1308,13 +1495,13 @@ export function KnowledgeGraphCanvas({
                 <motion.button
                   key={lo.id}
                   type="button"
-                  aria-pressed={active} title={disabled?t.erLegendEmptyTip:lo.label}
+                  disabled={disabled}
                   whileTap={!disabled ? { scale: 0.96 } : undefined}
                   transition={springSnappy}
                   onClick={() => {
                     setViewMode("graph");
                     setActiveLegendFilter(null);
-                    setSelectedEdge(null);setSelectedNode(null);setActiveLens(lo.id);setFitNonce(n=>n+1);
+                    setActiveLens(lo.id);
                   }}
                   className="relative inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
@@ -1394,7 +1581,6 @@ export function KnowledgeGraphCanvas({
         )}
       </div>
 
-      {viewMode==="graph"&&activeLens!=="all"&&<div className="map-feedback" role="status">{lensMatches[activeLens].edgeIds.size} {lang==="bn"?"সংযোগ":"matching links"}<button onClick={handleResetLayout}>{getUpgradeText(lang).lensAll}</button></div>}
       {viewMode === "graph" ? (
         <div
           dir="ltr"
@@ -1405,12 +1591,6 @@ export function KnowledgeGraphCanvas({
           }
         >
           <ReactFlow
-            zoomOnScroll={false}
-            zoomOnDoubleClick={false}
-            zoomActivationKeyCode={null}
-            preventScrolling={false}
-            panOnScroll={false}
-            zoomOnPinch={false}
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
@@ -1441,10 +1621,12 @@ export function KnowledgeGraphCanvas({
             <FitViewHelper
               triggerKey={`${topologyKey}-${isFullscreen ? "fs" : "in"}-${fitNonce}`}
               disabled={activeLegendFilter !== null || activeLens !== "all"}
+              bounds={computedGraph.bounds}
             />
             <FocusZoomController
               activeFilter={activeLens !== "all" ? (activeLens as unknown as LegendFilterKey) : activeLegendFilter}
               focusNodeIds={activeFocusNodeIdsArray}
+              bounds={computedGraph.bounds}
             />
             <Background color="#CBD4E8" gap={26} size={1} />
             <Panel position="bottom-left" className="!m-2 sm:!m-4">
@@ -1457,7 +1639,7 @@ export function KnowledgeGraphCanvas({
               >
                 <Controls
                   showInteractive={false}
-                  showFitView={true}
+                  showFitView={false}
                   className="!relative !m-0 !static"
                 >
                   <ControlButton

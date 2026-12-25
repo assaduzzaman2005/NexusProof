@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import threading
 from typing import Any, Dict, List, Optional
 import unicodedata
 
@@ -12,8 +13,10 @@ from backend.config import DB_PATH, UPLOADS_DIR
 
 
 def get_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
+    conn = sqlite3.connect(str(DB_PATH), timeout=10.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA busy_timeout=5000;")
     return conn
 
 
@@ -26,6 +29,9 @@ def _compute_log_hash(prev_hash: str, timestamp: str, actor: str, action_type: s
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+_AUDIT_LOCK = threading.Lock()
+
+
 def append_audit_log(
     actor: str,
     action_type: str,
@@ -33,37 +39,42 @@ def append_audit_log(
     summary: str,
     details: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    conn = get_connection()
-    try:
-        cur = conn.cursor()
-        row = cur.execute("SELECT curr_hash FROM audit_logs ORDER BY seq_id DESC LIMIT 1").fetchone()
-        prev_hash = row["curr_hash"] if row else ("0" * 64)
-        ts = _utc_now()
-        curr_hash = _compute_log_hash(prev_hash, ts, actor, action_type, target_id, summary)
-        log_id = f"LOG-{curr_hash[:10].upper()}"
-        details_str = json.dumps(details or {}, ensure_ascii=False)
-        cur.execute(
-            """
-            INSERT INTO audit_logs (log_id, timestamp, actor, action_type, target_id, summary, details_json, prev_hash, curr_hash)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (log_id, ts, actor, action_type, target_id, summary, details_str, prev_hash, curr_hash),
-        )
-        conn.commit()
-        return {
-            "seq_id": cur.lastrowid,
-            "log_id": log_id,
-            "timestamp": ts,
-            "actor": actor,
-            "action_type": action_type,
-            "target_id": target_id,
-            "summary": summary,
-            "details": details or {},
-            "prev_hash": prev_hash,
-            "curr_hash": curr_hash,
-        }
-    finally:
-        conn.close()
+    with _AUDIT_LOCK:
+        conn = get_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            cur = conn.cursor()
+            row = cur.execute("SELECT curr_hash FROM audit_logs ORDER BY seq_id DESC LIMIT 1").fetchone()
+            prev_hash = row["curr_hash"] if row else ("0" * 64)
+            ts = _utc_now()
+            curr_hash = _compute_log_hash(prev_hash, ts, actor, action_type, target_id, summary)
+            log_id = f"LOG-{curr_hash[:10].upper()}"
+            details_str = json.dumps(details or {}, ensure_ascii=False)
+            cur.execute(
+                """
+                INSERT INTO audit_logs (log_id, timestamp, actor, action_type, target_id, summary, details_json, prev_hash, curr_hash)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (log_id, ts, actor, action_type, target_id, summary, details_str, prev_hash, curr_hash),
+            )
+            conn.commit()
+            return {
+                "seq_id": cur.lastrowid,
+                "log_id": log_id,
+                "timestamp": ts,
+                "actor": actor,
+                "action_type": action_type,
+                "target_id": target_id,
+                "summary": summary,
+                "details": details or {},
+                "prev_hash": prev_hash,
+                "curr_hash": curr_hash,
+            }
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
 
 def init_db() -> None:
