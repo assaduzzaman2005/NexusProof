@@ -37,6 +37,9 @@ import {
   Check,
   Layers,
   FolderOpen,
+  UserCheck,
+  X,
+  RotateCcw,
 } from "lucide-react";
 
 import type { CaseDetail } from "@/lib/types";
@@ -447,6 +450,21 @@ export function DocumentResult({
   const words = mapText[locale];
   const data = detail.screening!;
   const [tab, setTab] = useState(data.links.length ? 2 : 0);
+  const [hitlDecision, setHitlDecision] = useState<"pending" | "approved" | "rejected">(() => {
+    if (typeof window === "undefined") return "pending";
+    const saved = window.localStorage.getItem(`nexusproof_hitl_${detail.case_id}`);
+    return saved === "approved" || saved === "rejected" ? saved : "pending";
+  });
+  const setHumanDecision = (next: "pending" | "approved" | "rejected") => {
+    setHitlDecision(next);
+    if (typeof window !== "undefined") {
+      if (next === "pending") {
+        window.localStorage.removeItem(`nexusproof_hitl_${detail.case_id}`);
+      } else {
+        window.localStorage.setItem(`nexusproof_hitl_${detail.case_id}`, next);
+      }
+    }
+  };
 
   const [print, setPrint] = useState(false);
   const v = verdict(data, bn);
@@ -469,6 +487,7 @@ export function DocumentResult({
   const titles = [words.evidence, words.links, words.diagram, words.timeline];
   const icons = [ClipboardList, Layers, Network, CalendarDays];
   const ordered = data.findings;
+  const needsHumanVerification = ordered.some((f) => f.kind === "identity") || v.incomplete;
   return (
     <section className="desk doc-result">
       {print &&
@@ -552,6 +571,82 @@ export function DocumentResult({
         )}
         <p>{report.method}</p>
         <ReviewChecks data={data} bn={bn} lang={locale} />
+        {needsHumanVerification && (
+          <div className="no-print rounded-2xl border border-[#EADBC0] bg-gradient-to-r from-[#FFFDF7] to-white p-4 space-y-3 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-[#9A6B12]" />
+                <strong className="text-sm font-bold text-[#0F1A3A]">
+                  {bn ? "Human Verification (মানব যাচাই)" : "Human Verification (HITL)"}
+                </strong>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  hitlDecision === "approved"
+                    ? "bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]"
+                    : hitlDecision === "rejected"
+                    ? "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]"
+                    : "bg-[#FEF3C7] text-[#9A6B12] border border-[#F3D89B]"
+                }`}
+              >
+                {hitlDecision === "approved"
+                  ? bn
+                    ? "Approved (লিংক অনুমোদিত)"
+                    : "Approved (Link Confirmed)"
+                  : hitlDecision === "rejected"
+                  ? bn
+                    ? "Rejected (আলাদা রাখা হয়েছে)"
+                    : "Rejected (Kept Separate)"
+                  : bn
+                  ? "Pending Human Verification"
+                  : "Pending Human Verification"}
+              </span>
+            </div>
+            <p className="text-xs text-[#4A5578] leading-relaxed">
+              {bn
+                ? "অস্পষ্ট নামের মিল বা NID অনুপস্থিত থাকায় অটো-মার্জ স্থগিত রাখা হয়েছে। Human Verification করে সিদ্ধান্ত দিন:"
+                : "Ambiguous identity match or incomplete evidence held from auto-merging. Record your Human Verification decision:"}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setHumanDecision("approved")}
+                aria-pressed={hitlDecision === "approved"}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer border transition-colors ${
+                  hitlDecision === "approved"
+                    ? "bg-[#059669] text-white border-[#059669]"
+                    : "bg-white text-[#059669] border-[#A7F3D0] hover:bg-[#ECFDF5]"
+                }`}
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>{bn ? "Approve (অনুমোদন)" : "Approve"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setHumanDecision("rejected")}
+                aria-pressed={hitlDecision === "rejected"}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer border transition-colors ${
+                  hitlDecision === "rejected"
+                    ? "bg-[#B91C1C] text-white border-[#B91C1C]"
+                    : "bg-white text-[#B91C1C] border-[#FECACA] hover:bg-[#FEF2F2]"
+                }`}
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>{bn ? "Reject (বাতিল / আলাদা)" : "Reject (Keep Separate)"}</span>
+              </button>
+              {hitlDecision !== "pending" && (
+                <button
+                  type="button"
+                  onClick={() => setHumanDecision("pending")}
+                  className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer border border-[#DCE3F1] bg-white text-[#4A5578] hover:text-[#0F1A3A]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>{bn ? "Reset" : "Reset"}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         <p className="no-print">
           {report.locale} ·{" "}
           {SUPPORTED_LANGUAGES.find((x) => x.code === locale)?.nativeName}

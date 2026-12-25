@@ -5,6 +5,8 @@ import knowledgeGraphRaw from "@/data/nexusproof_knowledge_graph.json";
 import { buildForensicPdfBytes } from "./forensicPdfGenerator";
 import type { CaseDetail } from "./types";
 
+let fallbackReviewStatus: "pending" | "approved" | "rejected" = "pending";
+
 function computeStatelessSealSig(caseId: string, tl: string, refCaseId: string): string {
   const sealSecret = process.env.NEXUSPROOF_SEAL_SECRET || "NEXUSPROOF-DEV-SEAL-V2";
   return crypto
@@ -929,7 +931,21 @@ export async function handleVercelFallback(
   }
 
   if (pathname === "/api/review/queue") {
-    return { status: 200, body: [] };
+    return {
+      status: 200,
+      body: [
+        {
+          review_id: "REV-HITL-001",
+          case_id: "CASE_3_AMBIGUOUS_IDENTITY_HUMAN_REVIEW",
+          entity_label_en: "Md. Kamrul Hasan (87% Fuzzy Name Match — Missing NID)",
+          entity_label_bn: "মোঃ কামরুল হাসান (87% Fuzzy Name Match — NID অনুপস্থিত)",
+          match_confidence: 0.87,
+          status: fallbackReviewStatus,
+          source_document: "07_Human_Review_Fuzzy_Name_87pct_Missing_NID_Hold.pdf#page=1",
+          text_excerpt: "Candidate match held from automatic graph merge pending Human Verification.",
+        },
+      ],
+    };
   }
 
   if (pathname === "/api/security/verify-seal") {
@@ -1008,13 +1024,18 @@ export async function handleVercelFallback(
     } catch {
       parsed = {};
     }
+    if (pathname.endsWith("/reset")) {
+      fallbackReviewStatus = "pending";
+    } else if (parsed.decision === "approved" || parsed.decision === "rejected") {
+      fallbackReviewStatus = parsed.decision;
+    }
     appendFallbackAudit(
       parsed.reviewer || "REVIEWER-01",
       pathname.endsWith("/reset") ? "REVIEW_RESET" : "REVIEW_DECISION_RECORDED",
       parsed.review_id || "QUEUE",
       `${pathname.endsWith("/reset") ? "Reset" : parsed.decision || "Verified"} review item ${parsed.review_id || ""}`
     );
-    return { status: 200, body: { status: "ok", review_id: parsed.review_id || "", decision: parsed.decision || "verified" } };
+    return { status: 200, body: { status: fallbackReviewStatus, review_id: parsed.review_id || "REV-HITL-001", decision: parsed.decision || "approved" } };
   }
 
   if (pathname === "/api/security/four-eyes-unmask" && method === "POST") {

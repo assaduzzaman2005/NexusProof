@@ -104,16 +104,16 @@ export const PLAIN_NODE_ROLES_EN: Record<string, string> = {
 };
 
 export const PLAIN_NODE_ROLES_BN: Record<string, string> = {
-  GovernmentAgency: "ক্রয়কারী সরকারি সংস্থা",
-  Official: "অনুমোদনকারী সরকারি কর্মকর্তা",
-  Contract: "সরকারি ক্রয় চুক্তি",
-  Company: "নিবন্ধিত ব্যবসায়িক প্রতিষ্ঠান",
-  Party: "দরদাতা / সংশ্লিষ্ট প্রতিষ্ঠান",
-  BidAttribute: "একই বিড আইপি / ডিভাইস",
-  Lender: "ঋণদাতা ব্যাংক / সংস্থা",
-  Collateral: "বন্ধকী সম্পত্তি / দলিল",
-  Person: "মালিক / সংশ্লিষ্ট ব্যক্তি",
-  Address: "নিবন্ধিত অফিস ঠিকানা",
+  GovernmentAgency: "Procuring Agency (সরকারি সংস্থা)",
+  Official: "Approving Official (কর্মকর্তা)",
+  Contract: "Procurement Contract (চুক্তি)",
+  Company: "Company / Entity (প্রতিষ্ঠান)",
+  Party: "Bidder / Party (দরদাতা)",
+  BidAttribute: "Shared Bid IP / Device",
+  Lender: "Lender / Bank (ব্যাংক)",
+  Collateral: "Collateral / Asset (বন্ধকী সম্পত্তি)",
+  Person: "Owner / Person (ব্যক্তি)",
+  Address: "Registered Address (ঠিকানা)",
 };
 
 const NODE_ROLES_9L: Record<Language, Record<string, string>> = {
