@@ -598,7 +598,7 @@ export function DocumentResult({
   const icons = [ClipboardList, Layers, Network, CalendarDays, FileText];
   const ordered = data.findings;
   const computedValueBdt = data.links.reduce(
-    (sum, l) => sum + (l.type === "payment" && Number(l.amount) > 0 ? Number(l.amount) : 0),
+    (sum, l) => sum + (Number(l.amount) > 0 ? Number(l.amount) : 0),
     0
   );
   const enrichedDetail: CaseDetail = {
