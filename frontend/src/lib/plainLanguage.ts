@@ -109,7 +109,7 @@ export const PLAIN_NODE_ROLES_BN: Record<string, string> = {
   Contract: "সরকারি ক্রয় চুক্তি",
   Company: "নিবন্ধিত ব্যবসায়িক প্রতিষ্ঠান",
   Party: "দরদাতা / সংশ্লিষ্ট প্রতিষ্ঠান",
-  BidAttribute: "অভিন্ন বিড আইপি / ডিভাইস",
+  BidAttribute: "একই বিড আইপি / ডিভাইস",
   Lender: "ঋণদাতা ব্যাংক / সংস্থা",
   Collateral: "বন্ধকী সম্পত্তি / দলিল",
   Person: "মালিক / সংশ্লিষ্ট ব্যক্তি",

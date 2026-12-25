@@ -199,7 +199,7 @@ function VibrantEntityNode({ data, selected }: NodeProps) {
           <Icon className={`h-3.5 w-3.5 shrink-0 ${palette.iconColor}`} />
           <span
             style={{ color: palette.accent }}
-            className="text-[11px] font-bold tracking-wide wrap-anywhere"
+            className="text-[11.5px] font-bold tracking-wide wrap-anywhere"
           >
             {roleLabel}
           </span>
@@ -208,7 +208,7 @@ function VibrantEntityNode({ data, selected }: NodeProps) {
       </div>
 
       <div className="p-3 space-y-1">
-        <p className="text-[13px] font-bold text-[#0F172A] leading-snug wrap-anywhere">
+        <p className="text-[13.5px] font-bold text-[#0F172A] leading-snug tracking-[-0.01em] wrap-anywhere">
           {displayName}
         </p>
 
@@ -482,7 +482,7 @@ function ProvenanceFlowEdge({
               ? "টেনে সরান বা ক্লিক করে তথ্যসূত্র দেখুন"
               : "Drag pill to reposition • Click to inspect registry source"
           }
-          className={`nopan select-none cursor-grab active:cursor-grabbing rounded-xl border bg-white/95 px-2 py-0.5 shadow-sm transition-shadow max-w-[134px] text-center backdrop-blur-xs ${
+          className={`nopan select-none cursor-grab active:cursor-grabbing rounded-xl border bg-white/95 px-2.5 py-1 shadow-sm transition-shadow max-w-[144px] text-center backdrop-blur-xs ${
             highlightState === "focused"
               ? "border-[#13245F] ring-2 ring-[#D99B26]"
               : selected
@@ -497,7 +497,7 @@ function ProvenanceFlowEdge({
           }`}
         >
           <div
-            className={`text-[10px] sm:text-[10.5px] font-bold leading-tight wrap-anywhere ${
+            className={`text-[11px] font-bold leading-snug wrap-anywhere ${
               isUnverified
                 ? "text-[#9A670D]"
                 : isSoftClue

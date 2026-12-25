@@ -72,6 +72,9 @@ body {
   font-size: 16px;
   line-height: 1.65;
   font-family: var(--font-sans), var(--font-bn), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 ::selection {
