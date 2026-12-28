@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NexusProof web app
 
-## Getting Started
+[Overview](../README.md) · [Samples](../demo_test_pdfs/) · [Optional service setup](../docs/backend.md)
 
-First, run the development server:
+## Run locally
 
-```bash
+Use Node.js 22 or 24 and npm. The default document workflow runs in the browser without a custom backend or Kaggle token.
+
+```sh
+git clone https://github.com/assaduzzaman2005/NexusProof.git
+cd NexusProof/frontend
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [localhost:3000](http://localhost:3000). For a production build, run `npm run build` followed by `npm start`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Reproduce the checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Run these commands from `frontend`. Use a fresh output directory for each PDF run. The export test uses a local canvas renderer. Install system fonts covering the scripts under test when running outside the browser.
 
-## Learn More
+```sh
+npm run lint
+npx tsx scripts/check-languages.ts
+npx tsx scripts/check-reliability.tsx
+npx tsx scripts/check-map.tsx
+npx tsx scripts/check-audit-files.ts ../demo_test_pdfs ../tmp/report-checks
+```
 
-To learn more about Next.js, take a look at the following resources:
+The last command reads the seven fixtures, checks the findings and creates 63 PDFs. It reopens each file to verify the report subject, case ID and page numbers. These tests measure behavior on known inputs. They do not estimate real-world fraud detection accuracy.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Scan fixtures
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Run these checks with Python and PyMuPDF available. Use a new folder for each fixture generation.
 
-## Deploy on Vercel
+```sh
+node scripts/assets.mjs
+npx tsx scripts/check-clearance.ts
+python scripts/make-scan-fixtures.py ../scan-fixtures
+npx tsx scripts/check-scans.ts ../scan-fixtures
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Auto mode selects English and Bengali. Select a scan language explicitly for the other models. Compare OCR output with the page before using a finding. Report language and scan language are separate choices.
