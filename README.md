@@ -12,6 +12,12 @@
 
 NexusProof helps auditors, procurement officers and bank reviewers trace payments, compare bids and check collateral claims. Follow a numbered connection back to the **page, date and quoted evidence** behind it.
 
+## Walkthrough
+
+[![Case 01 in NexusProof, from file selection through the Money Loops filter to a visual dossier](docs/media/investigation.webp)](https://github.com/assaduzzaman2005/NexusProof/releases/download/v0.1.0/nexusproof-demo.mp4)
+
+[Watch the 60-second demo](https://github.com/assaduzzaman2005/NexusProof/releases/download/v0.1.0/nexusproof-demo.mp4) · [Open the full-size map](docs/media/case-01.webp) · [Run this case](demo_test_pdfs/01_Forensic_Audit_Circular_Money_Loop_Case4.pdf)
+
 ## When does a payment loop deserve review?
 
 Run these two files in **Forensic audit**. In both cases, money returns to its starting point. The supporting records change what you should investigate.
@@ -23,12 +29,6 @@ Run these two files in **Forensic audit**. In both cases, money returns to its s
 | **Review required** · Check ownership and the purpose of each transfer. | **Insufficient evidence** · Confirm the refund independently. |
 
 [Download all seven PDFs](https://github.com/assaduzzaman2005/NexusProof/releases/download/v0.1.0/NexusProof-demo-cases.zip)　·　[Case guide and expected findings](demo_test_pdfs/README.md)　·　[বাংলায় পরীক্ষা](demo_test_pdfs/README.md#বাংলায়-পরীক্ষা)
-
-## Walkthrough
-
-[![NexusProof demonstration with sample investigations and report export](docs/media/walkthrough.gif)](https://github.com/assaduzzaman2005/NexusProof/releases/download/v0.1.0/nexusproof-demo.mp4)
-
-[Watch the 60-second demo](https://github.com/assaduzzaman2005/NexusProof/releases/download/v0.1.0/nexusproof-demo.mp4) · 720p · English captions
 
 1. **Upload** a sample document and select **Run verification**. For a scan, choose the document language.
 2. **Trace** the arrows in **ER diagram**. Select a connection to inspect its source. Use **Timeline** to check dates.
